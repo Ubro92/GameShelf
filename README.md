@@ -1,5 +1,7 @@
 # GameShelf
 
+🇮🇹 Italiano · [🇬🇧 English](README.en.md)
+
 Un widget per la **Xbox Game Bar** con tutti i giochi installati sul PC, in un'unica libreria pulita. Gratuito, senza account e senza opzioni a pagamento.
 
 Premi `Win + G`, apri GameShelf, scegli un gioco e avvialo, con mouse, tastiera, touch o controller.
