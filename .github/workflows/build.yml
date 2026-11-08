@@ -15,7 +15,7 @@ jobs:
   build:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: microsoft/setup-msbuild@v2
 
@@ -96,7 +96,7 @@ jobs:
           Copy-Item GameShelf.cer release\GameShelf.cer
           Get-ChildItem release
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: GameShelf-msix
           path: release/*
@@ -104,7 +104,7 @@ jobs:
       # Release automatica a ogni build sul ramo principale (tag v1.0.<n>)
       - name: Publish release
         if: github.event_name != 'pull_request'
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: v1.0.${{ github.run_number }}
           name: GameShelf ${{ env.VERSION }}
