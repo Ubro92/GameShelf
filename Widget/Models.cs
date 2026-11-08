@@ -27,6 +27,7 @@ namespace GameShelf.Widget
     /// <summary>Dati dell'utente: giochi manuali, nascosti, recenti, aspetto, chiave SteamGridDB.</summary>
     public class UserData
     {
+        public int CoverFix;                    // 2 = scartate le copertine ritagliate dal vecchio ripiego orizzontale
         public Dictionary<string, string> Titles = new Dictionary<string, string>(); // titoli ufficiali già risolti (id gioco -> titolo)
         public List<Game> Manual = new List<Game>();
         public HashSet<string> Hidden = new HashSet<string>();

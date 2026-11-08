@@ -84,6 +84,12 @@ namespace GameShelf.Helper
                     case "clipboard":
                         reply = JsonConvert.SerializeObject(new { text = Ui.ClipboardText() });
                         break;
+                    case "savetext":
+                        reply = JsonConvert.SerializeObject(new { path = Ui.SaveText((string)req["name"], (string)req["text"]) });
+                        break;
+                    case "opentext":
+                        reply = JsonConvert.SerializeObject(new { text = Ui.OpenText() });
+                        break;
                     case "pickimage":
                         reply = JsonConvert.SerializeObject(new { data = Ui.PickImageBase64() });
                         break;

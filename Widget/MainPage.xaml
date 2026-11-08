@@ -72,6 +72,12 @@
                             <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE774;" /></MenuFlyoutItem.Icon>
                         </MenuFlyoutItem>
                         <MenuFlyoutSeparator />
+                        <MenuFlyoutSubItem Text="Dati e cache">
+                            <MenuFlyoutSubItem.Icon><FontIcon Glyph="&#xE8B7;" /></MenuFlyoutSubItem.Icon>
+                            <MenuFlyoutItem Text="Esporta giochi aggiunti a mano…" Click="ExportManual_Click" />
+                            <MenuFlyoutItem Text="Importa giochi aggiunti a mano…" Click="ImportManual_Click" />
+                            <MenuFlyoutItem Text="Svuota cache copertine e icone…" Click="ClearCache_Click" />
+                        </MenuFlyoutSubItem>
                         <MenuFlyoutItem Text="Diagnostica…" Click="Diag_Click">
                             <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE9D9;" /></MenuFlyoutItem.Icon>
                         </MenuFlyoutItem>

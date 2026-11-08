@@ -50,24 +50,74 @@ namespace GameShelf.Widget
             catch { return null; }
         }
 
+        const string AssetBase = "https://shared.fastly.steamstatic.com/store_item_assets/";
+        static readonly Dictionary<int, List<string>> portraits = new Dictionary<int, List<string>>();
+
+        /// <summary>
+        /// Copertina verticale dei titoli recenti: ogni immagine ha una sua cartella con hash (diversa da quella dell'header),
+        /// quindi l'indirizzo si chiede al negozio; in mancanza si cerca nella pagina del gioco.
+        /// </summary>
+        static async Task<List<string>> PortraitUrlsAsync(int appid)
+        {
+            lock (portraits) if (portraits.TryGetValue(appid, out var known)) return known;
+            var urls = new List<string>();
+            try
+            {
+                var input = "{\"ids\":[{\"appid\":" + appid + "}],\"context\":{\"language\":\"english\",\"country_code\":\"US\"},\"data_request\":{\"include_assets\":true}}";
+                var json = JObject.Parse(await http.GetStringAsync("https://api.steampowered.com/IStoreBrowseService/GetItems/v1?input_json=" + Uri.EscapeDataString(input)));
+                var assets = json["response"]?["store_items"]?[0]?["assets"];
+                var format = (string)assets?["asset_url_format"];
+                foreach (var key in new[] { "library_capsule", "library_capsule_2x" })
+                {
+                    var file = (string)assets?[key];
+                    if (string.IsNullOrEmpty(file)) continue;
+                    var path = string.IsNullOrEmpty(format)
+                        ? "steam/apps/" + appid + "/" + file
+                        : System.Text.RegularExpressions.Regex.Replace(format, @"\$\{FILENAME\}", file, System.Text.RegularExpressions.RegexOptions.IgnoreCase)
+                            .Replace("${appid}", appid.ToString()).Replace("${APPID}", appid.ToString());
+                    urls.Add(AssetBase + path.Split('?')[0]);
+                }
+            }
+            catch { }
+
+            if (urls.Count == 0)
+            {
+                try
+                {
+                    var req = new HttpRequestMessage(HttpMethod.Get, "https://store.steampowered.com/app/" + appid + "/?l=english");
+                    req.Headers.Add("Cookie", "birthtime=0; lastagecheckage=1-January-1990; wants_mature_content=1");
+                    using (var resp = await http.SendAsync(req))
+                    {
+                        var html = await resp.Content.ReadAsStringAsync();
+                        var m = System.Text.RegularExpressions.Regex.Match(html, "/apps/" + appid + "/([0-9a-f]{40})/library_600x900(?:_2x)?\\.jpg");
+                        if (m.Success)
+                        {
+                            urls.Add(AssetBase + "steam/apps/" + appid + "/" + m.Groups[1].Value + "/library_600x900.jpg");
+                            urls.Add(AssetBase + "steam/apps/" + appid + "/" + m.Groups[1].Value + "/library_600x900_2x.jpg");
+                        }
+                    }
+                }
+                catch { }
+            }
+            if (urls.Count > 0) lock (portraits) portraits[appid] = urls;
+            return urls;
+        }
+
         /// <summary>Indirizzi possibili della copertina, dal migliore al ripiego.</summary>
         public static async Task<List<string>> CoverUrlsAsync(int appid, string format)
         {
-            var dir = await AssetDirAsync(appid);
             var list = new List<string>();
             if (format == "horizontal")
             {
+                var dir = await AssetDirAsync(appid);
                 if (dir != null) list.Add(dir + "header.jpg");
                 list.Add(CoverUrl(appid, "horizontal"));
             }
             else
             {
-                // titoli recenti: nella cartella con hash il file verticale si chiama library_capsule
-                if (dir != null) { list.Add(dir + "library_capsule.jpg"); list.Add(dir + "library_600x900.jpg"); }
+                list.AddRange(await PortraitUrlsAsync(appid));
                 list.Add(CoverUrl(appid, "vertical"));
-                if (dir != null) list.Add(dir + "library_600x900_2x.jpg");
-                if (dir != null) list.Add(dir + "header.jpg");
-                list.Add(CoverUrl(appid, "horizontal"));
+                list.Add(CoverUrl(appid, "horizontal")); // ultimo ripiego (verrà ritagliata)
             }
             return list.Distinct().ToList();
         }

@@ -4,6 +4,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Linq;
+using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
@@ -36,6 +37,62 @@ namespace GameShelf.Helper
 
         public static string ClipboardText() =>
             RunSta(() => Clipboard.ContainsText() ? Clipboard.GetText() : null);
+
+        /// <summary>Finestra di dialogo di sistema in primo piano (il widget nella Game Bar non può aprirle da solo).</summary>
+        static T WithOwner<T>(Func<Form, T> f)
+        {
+            return RunSta(() =>
+            {
+                using (var owner = new Form
+                {
+                    TopMost = true,
+                    ShowInTaskbar = false,
+                    FormBorderStyle = FormBorderStyle.None,
+                    StartPosition = FormStartPosition.Manual,
+                    Location = new Point(-32000, -32000),
+                    Size = new Size(1, 1)
+                })
+                {
+                    owner.Show();
+                    return f(owner);
+                }
+            });
+        }
+
+        /// <summary>"Salva con nome": scrive un file di testo (UTF-8) e restituisce il percorso, o null se annullato.</summary>
+        public static string SaveText(string fileName, string text)
+        {
+            return WithOwner(owner =>
+            {
+                using (var dlg = new SaveFileDialog
+                {
+                    Title = "Esporta giochi aggiunti a mano",
+                    FileName = fileName,
+                    Filter = "File di testo (*.txt)|*.txt",
+                    OverwritePrompt = true
+                })
+                {
+                    if (dlg.ShowDialog(owner) != DialogResult.OK) return null;
+                    File.WriteAllText(dlg.FileName, text ?? "", new UTF8Encoding(true));
+                    return dlg.FileName;
+                }
+            });
+        }
+
+        /// <summary>"Apri file": legge un file di testo, o null se annullato.</summary>
+        public static string OpenText()
+        {
+            return WithOwner(owner =>
+            {
+                using (var dlg = new OpenFileDialog
+                {
+                    Title = "Importa giochi aggiunti a mano",
+                    Filter = "File di testo (*.txt)|*.txt|Tutti i file|*.*",
+                    CheckFileExists = true
+                })
+                    return dlg.ShowDialog(owner) == DialogResult.OK ? File.ReadAllText(dlg.FileName, Encoding.UTF8) : null;
+            });
+        }
 
         /// <summary>Apre "Apri file", ridimensiona (max 900 px sul lato lungo) e restituisce un JPEG in base64.</summary>
         public static string PickImageBase64()

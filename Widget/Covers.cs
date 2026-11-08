@@ -197,6 +197,54 @@ namespace GameShelf.Widget
             await SaveAsync(folder, FileName(g, format), bytes);
         }
 
+        static async Task<StorageFolder> IconsFolderAsync() =>
+            await ApplicationData.Current.LocalFolder.CreateFolderAsync("icons", CreationCollisionOption.OpenIfExists);
+
+        /// <summary>Cancella tutte le copertine e le icone salvate (verranno riscaricate quando servono).</summary>
+        public static async Task ClearAllAsync()
+        {
+            try
+            {
+                foreach (var folder in new[] { await FolderAsync(), await IconsFolderAsync() })
+                    foreach (var f in await folder.GetFilesAsync()) await f.DeleteAsync();
+            }
+            catch { }
+        }
+
+        /// <summary>Cancella copertine e icone dei giochi che non esistono più (solo per le sorgenti attive).</summary>
+        public static async Task PruneAsync(IEnumerable<string> keepIds, Func<string, bool> sourceOn)
+        {
+            try
+            {
+                var keep = new HashSet<string>(keepIds.Select(Store.Safe));
+                bool stale(string safeId) => !keep.Contains(safeId) && sourceOn(safeId.Split('_')[0]);
+
+                foreach (var f in await (await FolderAsync()).GetFilesAsync())
+                {
+                    var m = System.Text.RegularExpressions.Regex.Match(f.Name, @"^(.+)_(vertical|horizontal|square)\.img(\.m4)?$");
+                    if (m.Success && stale(m.Groups[1].Value)) await f.DeleteAsync();
+                }
+                foreach (var f in await (await IconsFolderAsync()).GetFilesAsync())
+                {
+                    var id = System.IO.Path.GetFileNameWithoutExtension(f.Name);
+                    if (stale(id)) await f.DeleteAsync();
+                }
+            }
+            catch { }
+        }
+
+        /// <summary>Elimina le copertine verticali e quadrate in cache (scaricate con indirizzi vecchi, spesso ritagliate).</summary>
+        public static async Task PurgePortraitsAsync()
+        {
+            try
+            {
+                var folder = await FolderAsync();
+                foreach (var f in (await folder.GetFilesAsync()).Where(x => x.Name.EndsWith("_vertical.img") || x.Name.EndsWith("_square.img") || x.Name.EndsWith(".m4")))
+                    await f.DeleteAsync();
+            }
+            catch { }
+        }
+
         /// <summary>Dimentica i "non trovata" (dopo aver inserito la chiave o aggiornato la libreria).</summary>
         public static async Task ClearMissesAsync()
         {

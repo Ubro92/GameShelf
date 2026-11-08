@@ -89,6 +89,7 @@ namespace GameShelf.Widget
             Shelf.LostFocus += (s2, e2) => Log("focus perso");
 
             user = await Store.LoadAsync<UserData>("user.json");
+            if (user.CoverFix < 2) { await Covers.PurgePortraitsAsync(); user.CoverFix = 2; await SaveUser(); }
             ApplyView();
             cache = await Store.LoadAsync<List<Game>>("games.json");
             await Store.LoadClientIconsAsync(false); // icone dei client già in cache
@@ -355,6 +356,10 @@ namespace GameShelf.Widget
             cache = found;
             await Store.SaveAsync("games.json", found);
 
+            // Giochi disinstallati o rimossi: via anche le loro copertine e icone in cache
+            if (errors.Count == 0 && !lastScanFailed)
+                await Covers.PruneAsync(found.Select(g => g.Id).Concat(user.Manual.Select(g => g.Id)), src => src == "manual" || On(src));
+
             scanning = false;
             Busy.IsActive = false;
             Rebuild();
@@ -368,6 +373,79 @@ namespace GameShelf.Widget
                 await RescanAsync();
             }
             else if (!lastScanFailed) scanRetries = 0;
+        }
+
+        async void ClearCache_Click(object s, RoutedEventArgs e)
+        {
+            var dialog = new ContentDialog
+            {
+                Title = "Svuota cache",
+                Content = new TextBlock { TextWrapping = TextWrapping.Wrap, MaxWidth = 360, Text = "Elimina tutte le copertine e le icone salvate. Si riscaricano quando servono. Le copertine scelte da file andranno scelte di nuovo." },
+                PrimaryButtonText = "Svuota",
+                CloseButtonText = "Annulla",
+                DefaultButton = ContentDialogButton.Close
+            };
+            if (await ShowModal(dialog) != ContentDialogResult.Primary) return;
+            await Covers.ClearAllAsync();
+            vms.Clear();
+            Rebuild();
+            Status.Text = "Cache svuotata";
+        }
+
+        // Giochi aggiunti a mano <-> file di testo: una riga per gioco, campi separati da " | "
+        const string ManualHeader = "# GameShelf - giochi aggiunti a mano\r\n# Una riga per gioco: Nome | Eseguibile o indirizzo | Argomenti | Cartella di lavoro\r\n# Argomenti e cartella sono facoltativi. Le righe che iniziano con # sono ignorate.\r\n";
+
+        async void ExportManual_Click(object s, RoutedEventArgs e)
+        {
+            try
+            {
+                var sb = new System.Text.StringBuilder(ManualHeader);
+                string clean(string t) => (t ?? "").Replace("|", "/").Replace("\r", " ").Replace("\n", " ").Trim();
+                foreach (var g in user.Manual)
+                    sb.Append(clean(g.Name)).Append(" | ").Append(clean(g.Target)).Append(" | ").Append(clean(g.Args)).Append(" | ").Append(clean(g.WorkDir)).Append("\r\n");
+                var r = await HelperBridge.SendAsync(new { cmd = "savetext", name = "GameShelf-giochi.txt", text = sb.ToString() });
+                var path = (string)r["path"];
+                Status.Text = string.IsNullOrEmpty(path) ? "" : user.Manual.Count + " giochi esportati";
+            }
+            catch (Exception ex) { Status.Text = "Esportazione non riuscita: " + ex.Message; }
+        }
+
+        async void ImportManual_Click(object s, RoutedEventArgs e)
+        {
+            try
+            {
+                var r = await HelperBridge.SendAsync(new { cmd = "opentext" });
+                var text = (string)r["text"];
+                if (string.IsNullOrEmpty(text)) return;
+
+                int added = 0, updated = 0;
+                foreach (var raw in text.Split('\n'))
+                {
+                    var line = raw.Trim();
+                    if (line.Length == 0 || line.StartsWith("#")) continue;
+                    var p = line.Split('|').Select(x => x.Trim().Trim('"')).ToArray();
+                    if (p.Length < 2 || p[1].Length == 0) continue;
+                    string target = p[1], args = p.Length > 2 ? p[2] : "", dir = p.Length > 3 ? p[3] : "";
+                    string name = p[0].Length > 0 ? p[0] : System.IO.Path.GetFileNameWithoutExtension(target);
+                    bool isUri = Regex.IsMatch(target, @"^[a-zA-Z][a-zA-Z0-9+.\-]+://");
+
+                    var existing = user.Manual.FirstOrDefault(x => string.Equals(x.Target, target, StringComparison.OrdinalIgnoreCase) && string.Equals(x.Args ?? "", args, StringComparison.OrdinalIgnoreCase));
+                    var game = new Game
+                    {
+                        Id = existing?.Id ?? "manual:" + Guid.NewGuid().ToString("N"),
+                        Name = name, Source = "manual", Kind = isUri ? "uri" : "exe",
+                        Target = target, Args = args, WorkDir = dir, IconPath = isUri ? null : target
+                    };
+                    user.Manual.RemoveAll(x => x.Id == game.Id);
+                    user.Manual.Add(game);
+                    vms.Remove(game.Id);
+                    if (existing == null) added++; else updated++;
+                }
+                await SaveUser();
+                Rebuild();
+                Status.Text = added + " giochi aggiunti, " + updated + " aggiornati";
+            }
+            catch (Exception ex) { Status.Text = "Importazione non riuscita: " + ex.Message; }
         }
 
         async void Refresh_Click(object s, RoutedEventArgs e)
@@ -764,13 +842,9 @@ namespace GameShelf.Widget
                     _ = LaunchAsync(items[sel]);
                     return true;
                 case VirtualKey.GamepadX:
+                case VirtualKey.GamepadMenu:
                 case VirtualKey.Application:
                     OpenGameMenu(); return sel >= 0;
-                case VirtualKey.GamepadMenu:
-                    // Start: personalizza la copertina del gioco selezionato
-                    if (sel < 0 || sel >= items.Count) return false;
-                    _ = PickCoverAsync(items[sel].G);
-                    return true;
                 case VirtualKey.GamepadY:
                     MainMenu.ShowAt(MenuButton); return true;
                 case VirtualKey.GamepadRightShoulder: Zoom(Step); return true;
