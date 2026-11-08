@@ -1,0 +1,152 @@
+<Page
+    x:Class="GameShelf.Widget.MainPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:GameShelf.Widget"
+    Background="{ThemeResource SystemControlAcrylicWindowBrush}"
+    PreviewKeyDown="Page_PreviewKeyDown"
+    Tapped="Page_Tapped">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Barra minima: stato a sinistra, un solo menu a destra -->
+        <Grid Grid.Row="0" Padding="16,6,6,0" ColumnSpacing="6">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <TextBlock x:Name="Status" Grid.Column="0" FontSize="11" Opacity="0.55"
+                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            <ProgressRing x:Name="Busy" Grid.Column="1" Width="16" Height="16" VerticalAlignment="Center" />
+
+            <Button x:Name="MenuButton" Grid.Column="2" Width="32" Height="32" Padding="0" CornerRadius="16"
+                    Background="Transparent" BorderThickness="0" UseSystemFocusVisuals="False"
+                    FocusVisualPrimaryThickness="0" FocusVisualSecondaryThickness="0"
+                    GotFocus="MenuButton_FocusChanged" LostFocus="MenuButton_FocusChanged"
+                    FontFamily="Segoe MDL2 Assets" Content="&#xE712;" FontSize="16"
+                    ToolTipService.ToolTip="Menu">
+                <Button.Resources>
+                    <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#33808080" />
+                    <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#55808080" />
+                    <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="Transparent" />
+                    <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="Transparent" />
+                </Button.Resources>
+                <Button.Flyout>
+                    <MenuFlyout x:Name="MainMenu" Opening="MainMenu_Opening">
+                        <MenuFlyoutItem Text="Aggiungi gioco…" Click="Add_Click">
+                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE710;" /></MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+                        <MenuFlyoutItem Text="Aggiorna libreria" Click="Refresh_Click">
+                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE72C;" /></MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+                        <MenuFlyoutSeparator />
+
+                        <MenuFlyoutSubItem Text="Formato copertine">
+                            <MenuFlyoutSubItem.Icon><FontIcon Glyph="&#xE8B9;" /></MenuFlyoutSubItem.Icon>
+                            <ToggleMenuFlyoutItem x:Name="FmtVertical" Text="Verticale" Tag="vertical" Click="Format_Click" />
+                            <ToggleMenuFlyoutItem x:Name="FmtHorizontal" Text="Orizzontale" Tag="horizontal" Click="Format_Click" />
+                            <ToggleMenuFlyoutItem x:Name="FmtSquare" Text="Quadrata" Tag="square" Click="Format_Click" />
+                        </MenuFlyoutSubItem>
+                        <MenuFlyoutItem Text="Dimensione…" Click="Size_Click">
+                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE9A6;" /></MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+                        <MenuFlyoutSubItem Text="Sorgenti">
+                            <MenuFlyoutSubItem.Icon><FontIcon Glyph="&#xE8F1;" /></MenuFlyoutSubItem.Icon>
+                            <ToggleMenuFlyoutItem x:Name="MenuSteam" Text="Steam" Tag="steam" Click="Source_Click" />
+                            <ToggleMenuFlyoutItem x:Name="MenuEpic" Text="Epic Games" Tag="epic" Click="Source_Click" />
+                            <ToggleMenuFlyoutItem x:Name="MenuGog" Text="GOG" Tag="gog" Click="Source_Click" />
+                            <ToggleMenuFlyoutItem x:Name="MenuUbisoft" Text="Ubisoft Connect" Tag="ubisoft" Click="Source_Click" />
+                            <ToggleMenuFlyoutItem x:Name="MenuEa" Text="EA app" Tag="ea" Click="Source_Click" />
+                            <ToggleMenuFlyoutItem x:Name="MenuXbox" Text="Xbox / Microsoft Store" Tag="xbox" Click="Source_Click" />
+                        </MenuFlyoutSubItem>
+                        <ToggleMenuFlyoutItem x:Name="MenuHidden" Text="Mostra giochi nascosti" Click="ShowHidden_Click" />
+                        <ToggleMenuFlyoutItem x:Name="MenuHideNames" Text="Nascondi i nomi se c'è la copertina" Click="HideNames_Click" />
+                        <MenuFlyoutSeparator />
+                        <MenuFlyoutItem Text="Copertine online (SteamGridDB)…" Click="Sgdb_Click">
+                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE774;" /></MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+                        <MenuFlyoutSeparator />
+                        <MenuFlyoutItem Text="Diagnostica…" Click="Diag_Click">
+                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE9D9;" /></MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+                        <MenuFlyoutItem x:Name="MenuVersion" IsEnabled="False" />
+                    </MenuFlyout>
+                </Button.Flyout>
+            </Button>
+        </Grid>
+
+        <!-- Libreria: ogni tile è un elemento focalizzabile (tastiera, controller, touch, mouse) -->
+        <GridView x:Name="Shelf" Grid.Row="1" Padding="10,2,10,12"
+                  SelectionMode="None" IsItemClickEnabled="True"
+                  IsTabStop="True" UseSystemFocusVisuals="False"
+                  ItemClick="Shelf_ItemClick"
+                  PointerWheelChanged="Shelf_PointerWheelChanged"
+                  ContainerContentChanging="Shelf_ContainerContentChanging">
+            <GridView.ItemContainerStyle>
+                <Style TargetType="GridViewItem">
+                    <Setter Property="Margin" Value="5" />
+                    <Setter Property="Padding" Value="0" />
+                    <Setter Property="UseSystemFocusVisuals" Value="False" />
+                    <!-- La selezione con tastiera/controller la gestisce GameShelf: i tile non prendono il focus XAML -->
+                    <Setter Property="IsTabStop" Value="False" />
+                    <Setter Property="AllowFocusOnInteraction" Value="False" />
+                </Style>
+            </GridView.ItemContainerStyle>
+            <GridView.ItemTemplate>
+                <DataTemplate x:DataType="local:GameVM">
+                    <Grid Width="{x:Bind TileWidth, Mode=OneWay}" Height="{x:Bind TileHeight, Mode=OneWay}"
+                          CornerRadius="8"
+                          Background="{ThemeResource SystemControlBackgroundListLowBrush}"
+                          ToolTipService.ToolTip="{x:Bind Name}">
+                        <Image Source="{x:Bind ArtSource, Mode=OneWay}" Stretch="UniformToFill" />
+                        <Image Source="{x:Bind IconSource, Mode=OneWay}"
+                               Width="{x:Bind IconSize, Mode=OneWay}" Height="{x:Bind IconSize, Mode=OneWay}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-12,0,0" />
+
+                        <Grid x:Name="TitleBar" VerticalAlignment="Bottom" Padding="8,22,8,7"
+                              Visibility="{x:Bind TitleVisibility, Mode=OneWay}">
+                            <Grid.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                    <GradientStop Color="#00000000" Offset="0" />
+                                    <GradientStop Color="#E6000000" Offset="1" />
+                                </LinearGradientBrush>
+                            </Grid.Background>
+                            <TextBlock Text="{x:Bind Name}" FontSize="12" Foreground="White"
+                                       TextTrimming="CharacterEllipsis" />
+                        </Grid>
+
+                        <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="5"
+                                MinWidth="22" Height="22" CornerRadius="11" Padding="0"
+                                Background="{x:Bind BadgeBrush}" Visibility="{x:Bind BadgeVisibility}">
+                            <Grid>
+                                <Image Source="{x:Bind BadgeIcon}" Width="22" Height="22" Stretch="Uniform"
+                                       Visibility="{x:Bind IconVisibility}" />
+                                <TextBlock Text="{x:Bind BadgeText}" FontSize="10" FontWeight="SemiBold" Foreground="White"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           Visibility="{x:Bind LetterVisibility}" />
+                            </Grid>
+                        </Border>
+
+                        <!-- Bordo di selezione (tastiera / controller): bianco con filo scuro, ben visibile su qualsiasi copertina -->
+                        <Grid x:Name="FocusRing" Visibility="Collapsed" IsHitTestVisible="False">
+                            <Border CornerRadius="8" BorderBrush="#FFFFFFFF" BorderThickness="3" />
+                            <Border CornerRadius="5" BorderBrush="#99000000" BorderThickness="1" Margin="3" />
+                        </Grid>
+                    </Grid>
+                </DataTemplate>
+            </GridView.ItemTemplate>
+        </GridView>
+
+        <!-- Pannello dimensioni: sta dentro la pagina (non è un popup), così non si chiude quando la finestra cambia misura -->
+        <Border x:Name="SizePanel" Grid.Row="1" Visibility="Collapsed" HorizontalAlignment="Right" VerticalAlignment="Top"
+                Margin="0,2,14,0" Padding="16,12" CornerRadius="8" MaxWidth="340"
+                Background="{ThemeResource SystemControlBackgroundChromeMediumBrush}"
+                BorderBrush="{ThemeResource SystemControlForegroundBaseLowBrush}" BorderThickness="1" />
+    </Grid>
+</Page>

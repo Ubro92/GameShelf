@@ -1,0 +1,196 @@
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Threading.Tasks;
+using Windows.UI;
+using Windows.UI.Xaml;
+using Windows.UI.Xaml.Media;
+using Windows.UI.Xaml.Media.Imaging;
+
+namespace GameShelf.Widget
+{
+    /// <summary>Un gioco. Stesso formato JSON dell'helper.</summary>
+    public class Game
+    {
+        public string Id;        // es. "steam:620", "manual:guid"
+        public string Name;
+        public string Source;    // steam | epic | gog | xbox | manual
+        public string Kind;      // uri | exe | xbox
+        public string Target;    // URI, percorso exe oppure Package Family Name (xbox)
+        public string Args;
+        public string WorkDir;
+        public string Cover;     // (non più usato: le copertine le gestisce Covers)
+        public string IconPath;  // file da cui estrarre l'icona (opzionale)
+        public bool GuessedName; // il nome viene dalla cartella: da correggere col titolo ufficiale
+    }
+
+    /// <summary>Dati dell'utente: giochi manuali, nascosti, recenti, aspetto, chiave SteamGridDB.</summary>
+    public class UserData
+    {
+        public Dictionary<string, string> Titles = new Dictionary<string, string>(); // titoli ufficiali già risolti (id gioco -> titolo)
+        public List<Game> Manual = new List<Game>();
+        public HashSet<string> Hidden = new HashSet<string>();
+        public Dictionary<string, long> Recent = new Dictionary<string, long>();
+        public Dictionary<string, bool> Sources = new Dictionary<string, bool>
+        {
+            { "steam", true }, { "epic", true }, { "gog", true }, { "ubisoft", true }, { "ea", true }, { "xbox", true }
+        };
+        public bool ShowHidden;
+        public bool HideNames;                   // con la copertina il nome non compare mai (resta dove manca la copertina)
+
+        // Aspetto
+        public double TileScale = 1.0;           // 0.6 .. 2.2
+        public string Format = "vertical";       // vertical | horizontal | square
+
+        // Copertine
+        public string SgdbKey;                                                   // chiave API SteamGridDB
+        public Dictionary<string, string> CoverOverride = new Dictionary<string, string>(); // "id|formato" -> URL scelto
+    }
+
+    /// <summary>Stato di visualizzazione condiviso da tutte le tessere.</summary>
+    public static class ViewState
+    {
+        public static double Scale = 1.0;
+        public static string Format = "vertical";
+        public static UserData User = new UserData();
+        public static readonly HashSet<string> ClientIcons = new HashSet<string>(); // client di cui esiste l'icona in cache (le immagini si creano per ogni finestra: gli oggetti XAML non si condividono tra thread)
+
+        // Dimensioni di base (a scala 1) per formato: verticale 2:3, orizzontale ~460:215, quadrato 1:1
+        public static double BaseW
+        {
+            get
+            {
+                switch (Format)
+                {
+                    case "horizontal": return 184;
+                    case "square": return 128;
+                    default: return 112;
+                }
+            }
+        }
+
+        public static double BaseH
+        {
+            get
+            {
+                switch (Format)
+                {
+                    case "horizontal": return 86;
+                    case "square": return 128;
+                    default: return 168;
+                }
+            }
+        }
+
+        public static double TileW => Math.Round(BaseW * Scale);
+        public static double TileH => Math.Round(BaseH * Scale);
+    }
+
+    /// <summary>Wrapper per la UI: carica l'immagine solo quando la tessera diventa visibile.</summary>
+    public class GameVM : INotifyPropertyChanged
+    {
+        public Game G { get; }
+        public GameVM(Game g) { G = g; }
+
+        public string Name => G.Name;
+
+        // Piccolo badge che indica il client del gioco (lettera su cerchio colorato, neutro rispetto ai marchi)
+        static readonly Dictionary<string, Color> BadgeColors = new Dictionary<string, Color>
+        {
+            { "steam",   Color.FromArgb(235, 27, 40, 56) },
+            { "epic",    Color.FromArgb(235, 45, 45, 50) },
+            { "gog",     Color.FromArgb(235, 134, 50, 138) },
+            { "xbox",    Color.FromArgb(235, 16, 124, 16) },
+            { "ubisoft", Color.FromArgb(235, 0, 112, 255) },
+            { "ea",      Color.FromArgb(235, 214, 51, 51) }
+        };
+
+        public string BadgeText
+        {
+            get
+            {
+                switch (G.Source)
+                {
+                    case "steam": return "S";
+                    case "epic": return "E";
+                    case "gog": return "G";
+                    case "xbox": return "X";
+                    case "ubisoft": return "U";
+                    case "ea": return "EA";
+                    default: return "";
+                }
+            }
+        }
+
+        // Se il client è installato mostro la sua icona reale; altrimenti ripiego sulla lettera.
+        // Pennelli e immagini si creano qui, nella finestra che li usa (widget e finestra desktop hanno thread diversi).
+        bool HasClientIcon => ViewState.ClientIcons.Contains(G.Source ?? "");
+        public ImageSource BadgeIcon => HasClientIcon
+            ? new BitmapImage(new Uri("ms-appdata:///local/clients/" + G.Source + ".png")) { DecodePixelWidth = 48 }
+            : null;
+        public Visibility IconVisibility => HasClientIcon ? Visibility.Visible : Visibility.Collapsed;
+        public Visibility LetterVisibility => HasClientIcon ? Visibility.Collapsed : Visibility.Visible;
+        public Brush BadgeBrush => HasClientIcon ? new SolidColorBrush(Colors.Transparent)
+            : (BadgeColors.TryGetValue(G.Source ?? "", out var c) ? new SolidColorBrush(c) : null);
+        public Visibility BadgeVisibility => BadgeText.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+
+        public double TileWidth => ViewState.TileW;
+        public double TileHeight => ViewState.TileH;
+        public double IconSize => Math.Max(24, Math.Round(40 * ViewState.Scale));
+
+        public void RaiseSize()
+        {
+            Raise(nameof(TileWidth));
+            Raise(nameof(TileHeight));
+            Raise(nameof(IconSize));
+        }
+
+        ImageSource art, icon;
+        Visibility titleVisibility = Visibility.Visible;
+        bool loaded;
+
+        public ImageSource ArtSource { get => art; private set { art = value; Raise(nameof(ArtSource)); } }
+        public ImageSource IconSource { get => icon; private set { icon = value; Raise(nameof(IconSource)); } }
+        public bool HasArt => art != null;
+        public bool Selected { get; set; } // selezione gestita da GameShelf (tastiera / controller)
+
+        /// <summary>Il titolo resta visibile solo se manca la copertina; altrimenti compare con focus/mouse.</summary>
+        public Visibility TitleVisibility
+        {
+            get => titleVisibility;
+            private set { titleVisibility = value; Raise(nameof(TitleVisibility)); }
+        }
+
+        int DecodeWidth() => (int)Math.Ceiling(TileWidth * 1.5); // niente decodifica a piena risoluzione: meno RAM
+
+        public async Task EnsureImageAsync()
+        {
+            if (loaded) return;
+            loaded = true;
+            try
+            {
+                var file = await Covers.GetAsync(G, ViewState.Format, ViewState.User);
+                if (file != null)
+                {
+                    using (var stream = await file.OpenReadAsync())
+                    {
+                        var bmp = new BitmapImage { DecodePixelWidth = DecodeWidth() };
+                        await bmp.SetSourceAsync(stream);
+                        ArtSource = bmp;
+                    }
+                    TitleVisibility = Visibility.Collapsed;
+                    return;
+                }
+
+                if (G.Kind == "xbox")
+                    IconSource = await XboxScanner.LogoAsync(G.Target);
+                else if (!string.IsNullOrEmpty(G.IconPath))
+                    IconSource = await Store.IconAsync(G);
+            }
+            catch { /* senza immagine resta la tessera con il solo titolo */ }
+        }
+
+        public event PropertyChangedEventHandler PropertyChanged;
+        void Raise(string n) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(n));
+    }
+}

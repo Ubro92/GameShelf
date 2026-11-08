@@ -1,0 +1,812 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using System.Xml.Linq;
+using Microsoft.Win32;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+
+namespace GameShelf.Helper
+{
+    /// <summary>Stesso formato di GameShelf.Widget.Game (serializzato in JSON).</summary>
+    public class Game
+    {
+        public string Id;        // es. "steam:620"
+        public string Name;
+        public string Source;    // steam | epic | gog | xbox | manual
+        public string Kind;      // uri | exe | xbox
+        public string Target;    // URI oppure percorso exe
+        public string Args;
+        public string WorkDir;
+        public string Cover;     // URL immagine (opzionale)
+        public string IconPath;  // file da cui estrarre l'icona (opzionale)
+        public bool GuessedName; // il nome viene dalla cartella, non da un titolo ufficiale
+    }
+
+    static class Scanners
+    {
+        public static List<Game> ScanAll(string[] sources, List<string> diag)
+        {
+            var all = new List<Game>();
+            markers = null; // ogni scansione riparte da zero
+            foreach (var s in sources)
+            {
+                try
+                {
+                    List<Game> found;
+                    switch (s)
+                    {
+                        case "steam": found = Steam().ToList(); break;
+                        case "epic": found = Epic(diag).ToList(); break;
+                        case "gog":
+                            found = Gog().ToList();
+                            found.AddRange(GogMarkers(diag).Where(x => found.All(y => y.Id != x.Id)));
+                            break;
+                        case "ubisoft": found = Ubisoft().ToList(); break;
+                        case "ea": found = Ea(diag).ToList(); break;
+                        default: continue;
+                    }
+                    all.AddRange(found);
+                    diag.Add(s + ": " + found.Count + " giochi");
+                }
+                catch (Exception ex) { diag.Add(s + ": ERRORE " + ex.GetType().Name + " - " + ex.Message); }
+            }
+            return all;
+        }
+
+        // ---------------------------------------------------------------- Steam
+        static readonly HashSet<string> SteamIgnoredIds = new HashSet<string> { "228980" }; // Steamworks Common Redistributables
+
+        static string Kv(string text, string key)
+        {
+            var m = Regex.Match(text, "\"" + Regex.Escape(key) + "\"\\s+\"([^\"]*)\"", RegexOptions.IgnoreCase);
+            return m.Success ? m.Groups[1].Value : null;
+        }
+
+        static IEnumerable<Game> Steam()
+        {
+            var root = (Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath", null)
+                     ?? Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\Valve\Steam", "InstallPath", null)) as string;
+            if (string.IsNullOrEmpty(root)) return Enumerable.Empty<Game>();
+            root = root.Replace('/', '\\');
+
+            var libraries = new List<string> { root };
+            var vdf = Path.Combine(root, "steamapps", "libraryfolders.vdf");
+            if (File.Exists(vdf))
+            {
+                foreach (Match m in Regex.Matches(File.ReadAllText(vdf), "\"path\"\\s+\"([^\"]+)\""))
+                    libraries.Add(m.Groups[1].Value.Replace(@"\\", @"\"));
+            }
+
+            var result = new List<Game>();
+            foreach (var lib in libraries.Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                var dir = Path.Combine(lib, "steamapps");
+                if (!Directory.Exists(dir)) continue;
+                foreach (var file in Directory.EnumerateFiles(dir, "appmanifest_*.acf"))
+                {
+                    var text = File.ReadAllText(file);
+                    var appid = Kv(text, "appid");
+                    var name = Kv(text, "name");
+                    if (appid == null || name == null) continue;
+
+                    // StateFlags & 4 = installato completamente
+                    int flags;
+                    if (int.TryParse(Kv(text, "StateFlags"), out flags) && (flags & 4) == 0) continue;
+                    if (SteamIgnoredIds.Contains(appid)) continue;
+                    if (name.StartsWith("Proton", StringComparison.OrdinalIgnoreCase) ||
+                        name.StartsWith("Steam Linux Runtime", StringComparison.OrdinalIgnoreCase) ||
+                        name.StartsWith("Steamworks", StringComparison.OrdinalIgnoreCase)) continue;
+
+                    result.Add(new Game
+                    {
+                        Id = "steam:" + appid,
+                        Name = name,
+                        Source = "steam",
+                        Kind = "uri",
+                        Target = "steam://rungameid/" + appid,
+                        Cover = "https://cdn.cloudflare.steamstatic.com/steam/apps/" + appid + "/header.jpg"
+                    });
+                }
+            }
+            return result;
+        }
+
+        // ----------------------------------------------------------------- Epic
+        static Game EpicGame(string app, string ns, string item, string name, string loc, string exe)
+        {
+            if (string.IsNullOrEmpty(app) || string.IsNullOrEmpty(ns) || string.IsNullOrEmpty(item)) return null;
+            string icon = null;
+            if (!string.IsNullOrEmpty(loc))
+                icon = !string.IsNullOrEmpty(exe) ? Path.Combine(loc, exe) : BiggestExe(loc);
+            return new Game
+            {
+                Id = "epic:" + app,
+                Name = string.IsNullOrWhiteSpace(name) ? (string.IsNullOrEmpty(loc) ? app : BestTitle(Path.GetFileName(loc.TrimEnd('\\')), icon)) : name,
+                Source = "epic",
+                Kind = "uri",
+                Target = "com.epicgames.launcher://apps/" + ns + "%3A" + item + "%3A" + app + "?action=launch&silent=true",
+                IconPath = icon
+            };
+        }
+
+        /// <summary>
+        /// Epic Games: tre fonti combinate, così basta che una funzioni.
+        /// 1) manifest .item del launcher (nome ed eseguibile esatti); 2) LauncherInstalled.dat; 3) cartelle .egstore dentro le cartelle dei giochi.
+        /// </summary>
+        static IEnumerable<Game> Epic(List<string> diag)
+        {
+            var found = new Dictionary<string, Game>(StringComparer.OrdinalIgnoreCase);
+            var programData = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
+            var libraryRoots = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            var epicExe = ProtocolExe("com.epicgames.launcher");
+            diag.Add("epic: launcher " + (epicExe ?? "non registrato nel sistema"));
+
+            // cartella di installazione predefinita scelta nel launcher
+            try
+            {
+                var ini = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "EpicGamesLauncher", "Saved", "Config", "Windows", "GameUserSettings.ini");
+                if (File.Exists(ini))
+                    foreach (Match m in Regex.Matches(File.ReadAllText(ini), @"DefaultAppInstallLocation\s*=\s*(.+)", RegexOptions.IgnoreCase))
+                        libraryRoots.Add(m.Groups[1].Value.Trim().Trim('"').Replace('/', '\\'));
+            }
+            catch { }
+
+            // ---- 1) manifest .item
+            var manifestDirs = new List<string> { Path.Combine(programData, "Epic", "EpicGamesLauncher", "Data", "Manifests") };
+            foreach (var view in new[] { RegistryView.Registry32, RegistryView.Registry64 })
+            {
+                var appData = RegStr(RegistryHive.LocalMachine, view, @"SOFTWARE\Epic Games\EpicGamesLauncher", "AppDataPath");
+                if (!string.IsNullOrEmpty(appData)) manifestDirs.Add(Path.Combine(appData, "Manifests"));
+            }
+            // se la cartella standard non esiste, cerco i .item ovunque sotto ProgramData\Epic
+            if (!manifestDirs.Any(Directory.Exists))
+            {
+                var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                var roots = new List<string> { Path.Combine(programData, "Epic"), Path.Combine(local, "EpicGamesLauncher"), Path.Combine(local, "Epic Games"), Path.Combine(local, "Epic") };
+                if (epicExe != null) { var d = Path.GetDirectoryName(epicExe); for (int i = 0; i < 4 && d != null; i++) { roots.Add(d); d = Path.GetDirectoryName(d); } }
+                foreach (var root in roots.Distinct(StringComparer.OrdinalIgnoreCase))
+                {
+                    try
+                    {
+                        if (!Directory.Exists(root)) continue;
+                        foreach (var f in Directory.EnumerateFiles(root, "*.item", SearchOption.AllDirectories).Take(500))
+                            manifestDirs.Add(Path.GetDirectoryName(f));
+                    }
+                    catch { }
+                }
+                diag.Add("epic: ricerca .item in " + roots.Count + " cartelle -> " + manifestDirs.Distinct(StringComparer.OrdinalIgnoreCase).Count(Directory.Exists) + " con manifest");
+            }
+            int nItem = 0;
+            foreach (var dir in manifestDirs.Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                if (!Directory.Exists(dir)) { diag.Add("epic: manca " + dir); continue; }
+                string[] files;
+                try { files = Directory.GetFiles(dir, "*.item"); }
+                catch (Exception ex) { diag.Add("epic: " + dir + " non leggibile - " + ex.Message); continue; }
+                diag.Add("epic: " + files.Length + " manifest in " + dir);
+                foreach (var file in files)
+                {
+                    try
+                    {
+                        var j = JObject.Parse(File.ReadAllText(file));
+                        if ((bool?)j["bIsIncompleteInstall"] == true) continue;
+                        var cats = j["AppCategories"]?.Select(x => ((string)x ?? "").ToLowerInvariant()).ToList();
+                        if (cats != null && cats.Any(c => c == "addons" || c == "plugins" || c == "digitalextras" || c == "engines")) continue;
+                        var app = (string)j["AppName"];
+                        var main = (string)j["MainGameAppName"];
+                        // DLC: puntano a un altro gioco principale e non sono categorizzati come giochi
+                        if (!string.IsNullOrEmpty(main) && !string.Equals(main, app, StringComparison.OrdinalIgnoreCase) && (cats == null || !cats.Contains("games"))) continue;
+                        var loc = (string)j["InstallLocation"];
+                        if (!string.IsNullOrEmpty(loc))
+                        {
+                            var parent = Path.GetDirectoryName(loc.TrimEnd('\\'));
+                            if (!string.IsNullOrEmpty(parent)) libraryRoots.Add(parent);
+                        }
+                        var g = EpicGame(app, (string)j["CatalogNamespace"], (string)j["CatalogItemId"], (string)j["DisplayName"], loc, (string)j["LaunchExecutable"]);
+                        if (g != null && !found.ContainsKey(g.Id)) { found[g.Id] = g; nItem++; }
+                    }
+                    catch (Exception ex) { diag.Add("epic: " + Path.GetFileName(file) + " illeggibile - " + ex.Message); }
+                }
+            }
+
+            // ---- 2) LauncherInstalled.dat
+            int nDat = 0;
+            try
+            {
+                var dat = Path.Combine(programData, "Epic", "UnrealEngineLauncher", "LauncherInstalled.dat");
+                if (File.Exists(dat))
+                {
+                    var list = JObject.Parse(File.ReadAllText(dat))["InstallationList"] as JArray;
+                    foreach (var x in list ?? new JArray())
+                    {
+                        var app = (string)x["AppName"];
+                        if (app == null || app.StartsWith("UE_", StringComparison.OrdinalIgnoreCase)) continue;
+                        var loc = (string)x["InstallLocation"];
+                        if (string.IsNullOrEmpty(loc) || !Directory.Exists(loc)) continue;
+                        var parent = Path.GetDirectoryName(loc.TrimEnd('\\'));
+                        if (!string.IsNullOrEmpty(parent)) libraryRoots.Add(parent);
+                        var g = EpicGame(app, (string)x["NamespaceId"], (string)x["ItemId"], null, loc, null);
+                        if (g != null && !found.ContainsKey(g.Id)) { found[g.Id] = g; nDat++; }
+                    }
+                }
+                else diag.Add("epic: LauncherInstalled.dat assente");
+            }
+            catch (Exception ex) { diag.Add("epic: LauncherInstalled.dat - " + ex.Message); }
+
+            // ---- 3) cartelle .egstore (*.mancpn) nelle librerie note e nei percorsi consueti
+            int nStore = 0;
+            foreach (var drive in DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed && d.IsReady))
+                foreach (var sub in new[] { @"Program Files\Epic Games", @"Program Files (x86)\Epic Games", @"Epic Games", @"Games\Epic Games", @"Games\Epic" })
+                    libraryRoots.Add(Path.Combine(drive.RootDirectory.FullName, sub));
+
+            foreach (var root in libraryRoots)
+            {
+                if (!Directory.Exists(root)) continue;
+                string[] gameDirs;
+                try { gameDirs = Directory.GetDirectories(root); } catch { continue; }
+                foreach (var dir in gameDirs)
+                {
+                    try
+                    {
+                        var store = Path.Combine(dir, ".egstore");
+                        if (!Directory.Exists(store)) continue;
+                        foreach (var f in Directory.GetFiles(store, "*.mancpn"))
+                        {
+                            var j = JObject.Parse(File.ReadAllText(f));
+                            var g = EpicGame((string)j["AppName"], (string)j["CatalogNamespace"], (string)j["CatalogItemId"], null, dir, null);
+                            if (g != null && !found.ContainsKey(g.Id)) { found[g.Id] = g; nStore++; }
+                        }
+                    }
+                    catch { }
+                }
+            }
+
+            foreach (var dir in Markers(diag).Epic)
+            {
+                int before = found.Count;
+                try
+                {
+                    foreach (var f in Directory.GetFiles(Path.Combine(dir, ".egstore"), "*.mancpn"))
+                    {
+                        var j = JObject.Parse(File.ReadAllText(f));
+                        var g = EpicGame((string)j["AppName"], (string)j["CatalogNamespace"], (string)j["CatalogItemId"], null, dir, null);
+                        if (g != null && !found.ContainsKey(g.Id)) { g.GuessedName = true; found[g.Id] = g; nStore++; }
+                    }
+                }
+                catch (Exception ex) { diag.Add("epic: " + dir + " - " + ex.Message); }
+
+                bool already = found.Values.Any(x => x.IconPath != null && x.IconPath.StartsWith(dir, StringComparison.OrdinalIgnoreCase));
+                if (Regex.IsMatch(Path.GetFileName(dir) ?? "", @"Online Services|Launcher|Epic Games$", RegexOptions.IgnoreCase)) continue; // componenti di Epic, non giochi
+                if (found.Count == before && !already)
+                {
+                    // niente dati utilizzabili nel .egstore: aggiungo il gioco con avvio diretto dell'eseguibile
+                    var exe = BiggestExe(dir);
+                    if (exe != null)
+                    {
+                        found["epicdir:" + dir] = new Game
+                        {
+                            Id = "epicdir:" + dir, Name = BestTitle(Path.GetFileName(dir), exe), Source = "epic", Kind = "exe",
+                            Target = exe, WorkDir = Path.GetDirectoryName(exe), IconPath = exe
+                        };
+                        nStore++;
+                        diag.Add("epic: " + dir + " - dati .egstore non validi, avvio diretto");
+                    }
+                    else diag.Add("epic: " + dir + " - nessun dato e nessun eseguibile");
+                }
+            }
+
+            diag.Add("epic: da manifest " + nItem + ", da LauncherInstalled.dat +" + nDat + ", da .egstore +" + nStore);
+            return found.Values.ToList();
+        }
+
+        // ------------------------------------------------------------------ GOG
+        static IEnumerable<Game> Gog()
+        {
+            var list = new List<Game>();
+            foreach (var view in new[] { RegistryView.Registry32, RegistryView.Registry64 })
+            using (var hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, view))
+            using (var games = hklm.OpenSubKey(@"SOFTWARE\GOG.com\Games"))
+            {
+                if (games == null) continue;
+                foreach (var id in games.GetSubKeyNames())
+                {
+                    if (list.Any(x => x.Id == "gog:" + id)) continue;
+                    using (var k = games.OpenSubKey(id))
+                    {
+                        var name = k?.GetValue("gameName") as string;
+                        var exe = k?.GetValue("exe") as string;
+                        if (string.IsNullOrEmpty(name) || string.IsNullOrEmpty(exe)) continue;
+                        list.Add(new Game
+                        {
+                            Id = "gog:" + id,
+                            Name = name,
+                            Source = "gog",
+                            Kind = "exe",
+                            Target = exe,
+                            Args = k.GetValue("launchParam") as string,
+                            WorkDir = (k.GetValue("workingDir") as string) ?? (k.GetValue("path") as string),
+                            IconPath = exe
+                        });
+                    }
+                }
+            }
+            return list;
+        }
+
+        // ------------------------------------------------- ricerca su tutti i dischi
+        // Ogni client lascia un segno riconoscibile nella cartella del gioco, qualunque sia il disco o il nome:
+        //   EA / Origin -> sottocartella "__Installer"; Epic -> ".egstore"; GOG -> file "goggame-*.info".
+        class MarkerHits
+        {
+            public List<string> Ea = new List<string>();
+            public List<string> Epic = new List<string>();
+            public List<string> GogInfo = new List<string>();
+        }
+        static MarkerHits markers;
+
+        static readonly HashSet<string> SkipDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "Windows", "$Recycle.Bin", "System Volume Information", "ProgramData", "Users", "Recovery", "PerfLogs",
+            "$WinREAgent", "Config.Msi", "node_modules", "WindowsApps", "steamapps", ".git", "Documents and Settings"
+        };
+
+        static MarkerHits Markers(List<string> diag)
+        {
+            if (markers != null) return markers;
+            var h = new MarkerHits();
+            var sw = Stopwatch.StartNew();
+            int visited = 0;
+            const int MaxDepth = 6;
+
+            void Walk(string dir, int depth)
+            {
+                if (sw.ElapsedMilliseconds > 20000 || visited > 150000) return;
+                visited++;
+                try
+                {
+                    if (Directory.Exists(Path.Combine(dir, "__Installer"))) { h.Ea.Add(dir); return; }
+                    if (Directory.Exists(Path.Combine(dir, ".egstore"))) { h.Epic.Add(dir); return; }
+                    var info = Directory.GetFiles(dir, "goggame-*.info");
+                    if (info.Length > 0) { h.GogInfo.AddRange(info); return; }
+                    if (depth >= MaxDepth) return;
+                    foreach (var sub in Directory.GetDirectories(dir))
+                    {
+                        var name = Path.GetFileName(sub);
+                        if (SkipDirs.Contains(name) || name.StartsWith("$")) continue;
+                        Walk(sub, depth + 1);
+                    }
+                }
+                catch { /* cartella non accessibile */ }
+            }
+
+            var drives = DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed && d.IsReady).ToList();
+            foreach (var d in drives) Walk(d.RootDirectory.FullName, 0);
+            diag.Add("dischi: " + string.Join(" ", drives.Select(d => d.Name)) + " - " + visited + " cartelle esaminate in " + sw.ElapsedMilliseconds + " ms"
+                     + (sw.ElapsedMilliseconds > 20000 ? " (interrotta per tempo)" : "")
+                     + "; trovate EA " + h.Ea.Count + ", Epic " + h.Epic.Count + ", GOG " + h.GogInfo.Count);
+            foreach (var d in h.Ea) diag.Add("  EA: " + d);
+            foreach (var d in h.Epic) diag.Add("  Epic: " + d);
+            foreach (var d in h.GogInfo) diag.Add("  GOG: " + Path.GetDirectoryName(d));
+            return markers = h;
+        }
+
+        static IEnumerable<Game> GogMarkers(List<string> diag)
+        {
+            var list = new List<Game>();
+            foreach (var file in Markers(diag).GogInfo)
+            {
+                try
+                {
+                    var j = JObject.Parse(File.ReadAllText(file));
+                    var id = (string)j["gameId"];
+                    var root = (string)j["rootGameId"];
+                    if (string.IsNullOrEmpty(id) || (!string.IsNullOrEmpty(root) && root != id)) continue; // DLC
+                    var dir = Path.GetDirectoryName(file);
+                    var task = (j["playTasks"] as JArray)?.FirstOrDefault(t => (bool?)t["isPrimary"] == true && (string)t["path"] != null)
+                               ?? (j["playTasks"] as JArray)?.FirstOrDefault(t => (string)t["path"] != null);
+                    if (task == null) continue;
+                    var exe = Path.Combine(dir, (string)task["path"]);
+                    if (!File.Exists(exe)) continue;
+                    var work = (string)task["workingDir"];
+                    list.Add(new Game
+                    {
+                        Id = "gog:" + id,
+                        Name = CleanTitle((string)j["name"]),
+                        Source = "gog",
+                        Kind = "exe",
+                        Target = exe,
+                        Args = (string)task["arguments"],
+                        WorkDir = string.IsNullOrWhiteSpace(work) ? dir : Path.Combine(dir, work),
+                        IconPath = exe
+                    });
+                }
+                catch (Exception ex) { diag.Add("gog: " + Path.GetFileName(file) + " - " + ex.Message); }
+            }
+            return list;
+        }
+
+        // ------------------------------------------------------- titoli
+        static string CleanTitle(string t) => Regex.Replace((t ?? "").Replace("\u2122", "").Replace("\u00AE", "").Replace("_", " "), @"\s+", " ").Trim();
+
+        /// <summary>"DeadCells" -> "Dead Cells"; lascia stare i nomi già con spazi.</summary>
+        static string Spaced(string name)
+        {
+            name = CleanTitle(name);
+            if (name.Contains(" ")) return name;
+            return Regex.Replace(name, @"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", " ");
+        }
+
+        static readonly Regex GenericProduct = new Regex(@"unreal|unity|launcher|microsoft|ubisoft|electronic arts|epic|\bea\b|origin|steam|^$", RegexOptions.IgnoreCase);
+
+        /// <summary>Titolo leggibile: nome del prodotto scritto nell'eseguibile, altrimenti il nome della cartella con gli spazi.</summary>
+        static string BestTitle(string folderOrName, string exe)
+        {
+            try
+            {
+                if (!string.IsNullOrEmpty(exe) && File.Exists(exe))
+                {
+                    var pn = CleanTitle(FileVersionInfo.GetVersionInfo(exe).ProductName);
+                    var folder = CleanTitle(folderOrName);
+                    bool folderLooksRaw = !folder.Contains(" ");
+                    if (pn.Length > 1 && !GenericProduct.IsMatch(pn) && (folderLooksRaw || pn.Length > folder.Length)) return pn;
+                }
+            }
+            catch { }
+            return Spaced(folderOrName);
+        }
+
+        // ------------------------------------------------------- exe principale
+        static readonly Regex NotGameExe = new Regex(@"unins|crash|redist|setup|install|vc_?redist|dxsetup|dotnet|launcher\.?helper|eac|battleye|uplay|ubisoftgamelauncher", RegexOptions.IgnoreCase);
+
+        static readonly HashSet<string> SkipExeDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "__Installer", "Redist", "Redistributables", "_CommonRedist", "CommonRedist", "DirectX", "Installers", "Support", "ThirdParty", "Launcher"
+        };
+
+        static readonly Regex HardNotGame = new Regex(@"unins|crash|redist|setup|dxsetup|dotnet|cleanup|installer|touchup", RegexOptions.IgnoreCase);
+
+        static IEnumerable<string> ExesIn(string dir, int depth, bool strict = true)
+        {
+            string[] files = new string[0], subs = new string[0];
+            try { files = Directory.GetFiles(dir, "*.exe"); } catch { }
+            foreach (var f in files)
+                if (!(strict ? NotGameExe : HardNotGame).IsMatch(Path.GetFileName(f))) yield return f;
+            if (depth <= 0) yield break;
+            try { subs = Directory.GetDirectories(dir); } catch { }
+            foreach (var sub in subs)
+            {
+                if (SkipExeDirs.Contains(Path.GetFileName(sub))) continue;
+                foreach (var f in ExesIn(sub, depth - 1, strict)) yield return f;
+            }
+        }
+
+        /// <summary>L'exe più grande: prima nella cartella stessa, se non ce ne sono nelle sottocartelle (fino a 3 livelli).</summary>
+        static string BiggestExe(string dir)
+        {
+            try
+            {
+                var top = ExesIn(dir, 0).OrderByDescending(f => new FileInfo(f).Length).FirstOrDefault();
+                if (top != null) return top;
+                var deep = ExesIn(dir, 6).OrderByDescending(f => new FileInfo(f).Length).FirstOrDefault();
+                if (deep != null) return deep;
+                return ExesIn(dir, 6, false).OrderByDescending(f => new FileInfo(f).Length).FirstOrDefault();
+            }
+            catch { return null; }
+        }
+
+        // ------------------------------------------------------ Ubisoft Connect
+        static IEnumerable<Game> Ubisoft()
+        {
+            var list = new List<Game>();
+            using (var hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry32))
+            using (var installs = hklm.OpenSubKey(@"SOFTWARE\Ubisoft\Launcher\Installs"))
+            {
+                if (installs == null) return list;
+                foreach (var id in installs.GetSubKeyNames())
+                {
+                    using (var k = installs.OpenSubKey(id))
+                    {
+                        var dir = (k?.GetValue("InstallDir") as string)?.Replace('/', '\\').TrimEnd('\\');
+                        if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir)) continue;
+                        list.Add(new Game
+                        {
+                            Id = "ubisoft:" + id,
+                            Name = BestTitle(Path.GetFileName(dir), BiggestExe(dir)),   // il registro non ha il titolo
+                            Source = "ubisoft",
+                            Kind = "uri",
+                            Target = "uplay://launch/" + id + "/0",
+                            IconPath = BiggestExe(dir)
+                        });
+                    }
+                }
+            }
+            return list;
+        }
+
+        // ------------------------------------------------------------ EA app / Origin (best effort)
+        static string ResolveRegistryTokens(string text)
+        {
+            return Regex.Replace(text ?? "", @"\[(HKEY_[^\]]+)\]", m =>
+            {
+                var full = m.Groups[1].Value;
+                int cut = full.LastIndexOf('\\');
+                if (cut < 0) return m.Value;
+                var value = Registry.GetValue(full.Substring(0, cut), full.Substring(cut + 1), null) as string;
+                return value ?? m.Value;
+            });
+        }
+
+        static IEnumerable<Game> Ea(List<string> diag)
+        {
+            var list = new List<Game>();
+            var dirs = new List<string>();
+
+            foreach (var pf in new[] { Environment.GetEnvironmentVariable("ProgramW6432"), Environment.GetEnvironmentVariable("ProgramFiles"), Environment.GetEnvironmentVariable("ProgramFiles(x86)") }.Where(x => !string.IsNullOrEmpty(x)).Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                if (string.IsNullOrEmpty(pf)) continue;
+                foreach (var root in new[] { "EA Games", "Origin Games", "Electronic Arts" })
+                {
+                    var r = Path.Combine(pf, root);
+                    if (Directory.Exists(r)) dirs.AddRange(Directory.GetDirectories(r));
+                }
+            }
+
+            foreach (var view in new[] { RegistryView.Registry32, RegistryView.Registry64 })
+            using (var hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, view))
+            using (var ea = hklm.OpenSubKey(@"SOFTWARE\EA Games"))
+            {
+                if (ea != null)
+                    foreach (var n in ea.GetSubKeyNames())
+                        using (var k = ea.OpenSubKey(n))
+                        {
+                            var d = k?.GetValue("Install Dir") as string;
+                            if (!string.IsNullOrEmpty(d) && Directory.Exists(d)) dirs.Add(d);
+                        }
+            }
+
+            // EA app: le cartelle libreria scelte dall'utente stanno nei file .ini di %LOCALAPPDATA%\Electronic Arts\EA Desktop
+            try
+            {
+                var ini = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Electronic Arts", "EA Desktop");
+                if (Directory.Exists(ini))
+                    foreach (var f in Directory.GetFiles(ini, "*.ini"))
+                        foreach (Match m in Regex.Matches(File.ReadAllText(f), @"downloadinplacedir\s*=\s*(.+)", RegexOptions.IgnoreCase))
+                        {
+                            var root = m.Groups[1].Value.Trim().Trim('"');
+                            if (Directory.Exists(root)) dirs.AddRange(Directory.GetDirectories(root));
+                        }
+            }
+            catch (Exception ex) { diag.Add("ea: ini illeggibile - " + ex.Message); }
+
+            // Altre posizioni comuni su qualsiasi disco
+            foreach (var drive in DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed && d.IsReady))
+                foreach (var sub in new[] { @"EA Games", @"Games\EA Games", @"Games\EA", @"Origin Games", @"Program Files\EA Games", @"XboxGames" })
+                {
+                    var r = Path.Combine(drive.RootDirectory.FullName, sub);
+                    try { if (Directory.Exists(r) && sub != "XboxGames") dirs.AddRange(Directory.GetDirectories(r)); } catch { }
+                }
+
+            // Voci di disinstallazione: i giochi EA/Origin hanno un Cleanup in "<gioco>\__Installer"
+            dirs.AddRange(Markers(diag).Ea);
+            var regNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            int nUninst = 0;
+            foreach (var hive in new[] { Tuple.Create(RegistryHive.LocalMachine, RegistryView.Registry32), Tuple.Create(RegistryHive.LocalMachine, RegistryView.Registry64), Tuple.Create(RegistryHive.CurrentUser, RegistryView.Default) })
+            {
+                try
+                {
+                    using (var b = RegistryKey.OpenBaseKey(hive.Item1, hive.Item2))
+                    using (var un = b.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"))
+                    {
+                        if (un == null) continue;
+                        foreach (var n in un.GetSubKeyNames())
+                            using (var k = un.OpenSubKey(n))
+                            {
+                                var us = (k?.GetValue("UninstallString") as string) ?? "";
+                                var il = (k?.GetValue("InstallLocation") as string) ?? "";
+                                var pub = (k?.GetValue("Publisher") as string) ?? "";
+                                string dir = null;
+                                int i = us.IndexOf(@"\__Installer", StringComparison.OrdinalIgnoreCase);
+                                if (i > 0) dir = us.Substring(0, i).Trim().Trim('"');
+                                else if (pub.IndexOf("Electronic Arts", StringComparison.OrdinalIgnoreCase) >= 0 && !string.IsNullOrEmpty(il)) dir = il.Trim().Trim('"');
+                                if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir)) { dirs.Add(dir); nUninst++; var dn = CleanTitle(k.GetValue("DisplayName") as string); if (dn.Length > 0) regNames[dir.TrimEnd((char)92)] = dn; }
+                            }
+                    }
+                }
+                catch { }
+            }
+
+            // Cartelle sorelle di quelle già trovate che contengono __Installer (stessa libreria)
+            foreach (var d in dirs.ToList())
+            {
+                try
+                {
+                    var parent = Path.GetDirectoryName(d.TrimEnd('\\'));
+                    if (string.IsNullOrEmpty(parent) || !Directory.Exists(parent)) continue;
+                    foreach (var sib in Directory.GetDirectories(parent))
+                        if (Directory.Exists(Path.Combine(sib, "__Installer"))) dirs.Add(sib);
+                }
+                catch { }
+            }
+            diag.Add("ea: " + dirs.Distinct(StringComparer.OrdinalIgnoreCase).Count() + " cartelle candidate (" + nUninst + " dal registro)");
+
+            var notGames = new Regex(@"^(EA Desktop|EA app|EA Core|Origin|Electronic Arts|EA Games|Installer Cache|EA Anticheat.*|Support)$", RegexOptions.IgnoreCase);
+            foreach (var dir in dirs.Select(d => d.TrimEnd('\\')).Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                if (notGames.IsMatch(Path.GetFileName(dir) ?? "")) continue;
+                try
+                {
+                    string title = null, exe = null;
+                    var xml = Path.Combine(dir, "__Installer", "installerdata.xml");
+                    if (File.Exists(xml))
+                    {
+                        var doc = XDocument.Load(xml);
+                        title = doc.Descendants("gameTitle").Select(x => x.Value).FirstOrDefault(v => !string.IsNullOrWhiteSpace(v));
+                        var raw = doc.Descendants("filePath").Select(x => x.Value).FirstOrDefault(v => !string.IsNullOrWhiteSpace(v));
+                        if (raw != null)
+                        {
+                            var resolved = Environment.ExpandEnvironmentVariables(ResolveRegistryTokens(raw));
+                            if (File.Exists(resolved)) exe = resolved;
+                        }
+                    }
+                    exe = exe ?? BiggestExe(dir);
+                    if (exe == null)
+                    {
+                        string seen = "";
+                        try { seen = string.Join(", ", Directory.GetFiles(dir, "*.exe", SearchOption.AllDirectories).Take(6).Select(f => f.Substring(dir.Length).TrimStart((char)92))); } catch { }
+                        diag.Add("ea: nessun eseguibile in " + dir + (seen.Length > 0 ? " (exe presenti: " + seen + ")" : " (nessun .exe presente)"));
+                        continue;
+                    }
+                    regNames.TryGetValue(dir, out var regName);
+                    title = !string.IsNullOrWhiteSpace(regName) ? regName : !string.IsNullOrWhiteSpace(title) ? CleanTitle(title) : BestTitle(Path.GetFileName(dir), exe);
+
+                    list.Add(new Game
+                    {
+                        Id = "ea:" + Path.GetFileName(dir),
+                        Name = title,
+                        Source = "ea",
+                        Kind = "exe",
+                        Target = exe,
+                        WorkDir = Path.GetDirectoryName(exe),
+                        IconPath = exe
+                    });
+                }
+                catch { }
+            }
+            return list;
+        }
+
+        // --------------------------------------------------------------- Launch
+        static string Env(string s) => string.IsNullOrWhiteSpace(s) ? s : Environment.ExpandEnvironmentVariables(s.Trim().Trim('"'));
+
+        public static string Launch(JObject r)
+        {
+            var kind = (string)r["kind"];
+            var target = Env((string)r["target"]);
+            var args = (string)r["args"];
+            var wd = Env((string)r["workDir"]);
+            if (string.IsNullOrEmpty(target)) return JsonConvert.SerializeObject(new { error = "Percorso mancante" });
+
+            var psi = new ProcessStartInfo(target) { UseShellExecute = true };
+            if (kind == "exe")
+            {
+                if (!string.IsNullOrWhiteSpace(args)) psi.Arguments = args;
+                if (!string.IsNullOrWhiteSpace(wd) && Directory.Exists(wd)) psi.WorkingDirectory = wd;
+                else if (File.Exists(target)) psi.WorkingDirectory = Path.GetDirectoryName(target);
+            }
+            Process.Start(psi);
+            return JsonConvert.SerializeObject(new { ok = true });
+        }
+
+
+        // ------------------------------------------------------- icone dei client installati
+        static string RegStr(RegistryHive hive, RegistryView view, string key, string name)
+        {
+            try
+            {
+                using (var b = RegistryKey.OpenBaseKey(hive, view))
+                using (var k = b.OpenSubKey(key))
+                    return k?.GetValue(name) as string;
+            }
+            catch { return null; }
+        }
+
+        /// <summary>Eseguibile registrato come gestore di un protocollo (es. com.epicgames.launcher): il modo più affidabile per trovare un client.</summary>
+        public static string ProtocolExe(string scheme)
+        {
+            try
+            {
+                using (var k = Registry.ClassesRoot.OpenSubKey(scheme + @"\shell\open\command"))
+                {
+                    var cmd = k?.GetValue(null) as string;
+                    if (string.IsNullOrWhiteSpace(cmd)) return null;
+                    cmd = Environment.ExpandEnvironmentVariables(cmd.Trim());
+                    string exe;
+                    if (cmd.StartsWith("\"")) { int e = cmd.IndexOf('"', 1); exe = e > 1 ? cmd.Substring(1, e - 1) : null; }
+                    else { int e = cmd.IndexOf(".exe", StringComparison.OrdinalIgnoreCase); exe = e > 0 ? cmd.Substring(0, e + 4) : null; }
+                    return exe != null && File.Exists(exe) ? exe : null;
+                }
+            }
+            catch { return null; }
+        }
+
+        /// <summary>Per ogni client installato, l'icona del suo eseguibile (PNG base64). Nessuna immagine è inclusa nel programma.</summary>
+        public static Dictionary<string, string> ClientIcons()
+        {
+            string pf86 = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
+            string pf = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+            var paths = new Dictionary<string, List<string>>();
+
+            var steam = (Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath", null) as string)?.Replace('/', '\\');
+            paths["steam"] = new List<string> { steam == null ? null : Path.Combine(steam, "steam.exe"), Path.Combine(pf86, "Steam", "steam.exe") };
+
+            paths["epic"] = new List<string>
+            {
+                Path.Combine(pf86, "Epic Games", "Launcher", "Portal", "Binaries", "Win64", "EpicGamesLauncher.exe"),
+                Path.Combine(pf86, "Epic Games", "Launcher", "Portal", "Binaries", "Win32", "EpicGamesLauncher.exe")
+            };
+
+            var gog = RegStr(RegistryHive.LocalMachine, RegistryView.Registry32, @"SOFTWARE\GOG.com\GalaxyClient\paths", "client");
+            paths["gog"] = new List<string> { gog == null ? null : Path.Combine(gog, "GalaxyClient.exe"), Path.Combine(pf86, "GOG Galaxy", "GalaxyClient.exe") };
+
+            var ubi = RegStr(RegistryHive.LocalMachine, RegistryView.Registry32, @"SOFTWARE\Ubisoft\Launcher", "InstallDir");
+            paths["ubisoft"] = new List<string>
+            {
+                ubi == null ? null : Path.Combine(ubi, "UbisoftConnect.exe"), ubi == null ? null : Path.Combine(ubi, "upc.exe"),
+                Path.Combine(pf86, "Ubisoft", "Ubisoft Game Launcher", "UbisoftConnect.exe"),
+                Path.Combine(pf86, "Ubisoft", "Ubisoft Game Launcher", "upc.exe")
+            };
+
+            paths["ea"] = new List<string>
+            {
+                Path.Combine(pf, "Electronic Arts", "EA Desktop", "EA Desktop", "EADesktop.exe"),
+                Path.Combine(pf86, "Origin", "Origin.exe")
+            };
+
+            // Prima di tutto l'eseguibile registrato per il protocollo del client
+            var schemes = new Dictionary<string, string[]>
+            {
+                { "steam", new[] { "steam" } }, { "epic", new[] { "com.epicgames.launcher" } }, { "gog", new[] { "goggalaxy" } },
+                { "ubisoft", new[] { "uplay", "ubisoftconnect" } }, { "ea", new[] { "origin2", "link2ea", "origin", "eadesktop" } }
+            };
+            foreach (var kv in schemes)
+                foreach (var sch in kv.Value)
+                {
+                    var exe = ProtocolExe(sch);
+                    if (exe != null) { paths[kv.Key].Insert(0, exe); break; }
+                }
+
+            var result = new Dictionary<string, string>();
+            foreach (var kv in paths)
+                foreach (var path in kv.Value)
+                {
+                    if (string.IsNullOrEmpty(path) || !File.Exists(path)) continue;
+                    try { var png = IconBase64(path); if (png != null) { result[kv.Key] = png; break; } } catch { }
+                }
+            return result;
+        }
+
+        // ----------------------------------------------------------------- Icon
+        public static string IconBase64(string path)
+        {
+            path = Env(path);
+            if (string.IsNullOrEmpty(path) || !File.Exists(path)) return null;
+            using (var icon = Icon.ExtractAssociatedIcon(path))
+            {
+                if (icon == null) return null;
+                using (var bmp = icon.ToBitmap())
+                using (var ms = new MemoryStream())
+                {
+                    bmp.Save(ms, ImageFormat.Png);
+                    return Convert.ToBase64String(ms.ToArray());
+                }
+            }
+        }
+    }
+}
