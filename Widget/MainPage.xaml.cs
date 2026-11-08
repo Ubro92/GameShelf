@@ -465,7 +465,7 @@ namespace GameShelf.Widget
         void BuildSizeFlyout()
         {
             sizeLabel = new TextBlock { FontSize = 13 };
-            sizeSlider = new Slider { Minimum = MinScale * 100, Maximum = MaxScale * 100, StepFrequency = 5, Width = 280 };
+            sizeSlider = new Slider { Minimum = MinScale * 100, Maximum = MaxScale * 100, StepFrequency = 1, Width = 280 };
             sizeSlider.ValueChanged += (s, e) => { if (!syncing) SetScale(e.NewValue / 100.0); };
 
             winWLabel = new TextBlock { FontSize = 13 };
@@ -483,6 +483,11 @@ namespace GameShelf.Widget
                 sl.AddHandler(UIElement.KeyUpEvent, new KeyEventHandler((s, e) => CommitWindowSize()), true);
             }
 
+            // Controller: A "aggancia" lo slider, poi sinistra/destra spostano di poco e su/giù di molto; senza riquadro di selezione
+            Tune(sizeSlider, sizeLabel, 1, 10);
+            Tune(winWSlider, winWLabel, 10, 50);
+            Tune(winHSlider, winHLabel, 10, 50);
+
             var reset = new Button { Content = "Icone predefinite" };
             reset.Click += (s, e) => SetScale(1.0);
             var done = new Button { Content = "Fatto", HorizontalAlignment = HorizontalAlignment.Right };
@@ -499,7 +504,45 @@ namespace GameShelf.Widget
                 panel.Children.Add(winHLabel); panel.Children.Add(winHSlider);
             }
             panel.Children.Add(buttons);
+            SoftFocus(reset); SoftFocus(done);
             SizePanel.Child = panel;
+        }
+
+        /// <summary>Slider usabile col controller: evidenzia l'etichetta invece del riquadro e, quando è agganciato (A), sinistra/destra = passo piccolo, su/giù = passo grande.</summary>
+        static void Tune(Slider sl, TextBlock label, double small, double large)
+        {
+            sl.IsFocusEngagementEnabled = true;
+            sl.UseSystemFocusVisuals = false;
+            sl.FocusVisualPrimaryThickness = new Thickness(0);
+            sl.FocusVisualSecondaryThickness = new Thickness(0);
+            label.Opacity = 0.6;
+            sl.GotFocus += (s, e) => label.Opacity = 1;
+            sl.LostFocus += (s, e) => label.Opacity = 0.6;
+            sl.PreviewKeyDown += (s, e) =>
+            {
+                if (!sl.IsFocusEngaged) return;
+                double d;
+                switch (e.Key)
+                {
+                    case VirtualKey.Left: case VirtualKey.GamepadDPadLeft: case VirtualKey.GamepadLeftThumbstickLeft: d = -small; break;
+                    case VirtualKey.Right: case VirtualKey.GamepadDPadRight: case VirtualKey.GamepadLeftThumbstickRight: d = small; break;
+                    case VirtualKey.Up: case VirtualKey.GamepadDPadUp: case VirtualKey.GamepadLeftThumbstickUp: d = large; break;
+                    case VirtualKey.Down: case VirtualKey.GamepadDPadDown: case VirtualKey.GamepadLeftThumbstickDown: d = -large; break;
+                    default: return;
+                }
+                sl.Value = Math.Max(sl.Minimum, Math.Min(sl.Maximum, sl.Value + d));
+                e.Handled = true;
+            };
+        }
+
+        /// <summary>Pulsante con selezione morbida (alone leggero) al posto del riquadro bianco di sistema.</summary>
+        static void SoftFocus(Button b)
+        {
+            b.UseSystemFocusVisuals = false;
+            b.FocusVisualPrimaryThickness = new Thickness(0);
+            b.FocusVisualSecondaryThickness = new Thickness(0);
+            b.GotFocus += (s, e) => b.Background = new SolidColorBrush(Color.FromArgb(70, 128, 128, 128));
+            b.LostFocus += (s, e) => b.ClearValue(Control.BackgroundProperty);
         }
 
         void SyncSlider()
@@ -724,6 +767,10 @@ namespace GameShelf.Widget
                 case VirtualKey.Application:
                     OpenGameMenu(); return sel >= 0;
                 case VirtualKey.GamepadMenu:
+                    // Start: personalizza la copertina del gioco selezionato
+                    if (sel < 0 || sel >= items.Count) return false;
+                    _ = PickCoverAsync(items[sel].G);
+                    return true;
                 case VirtualKey.GamepadY:
                     MainMenu.ShowAt(MenuButton); return true;
                 case VirtualKey.GamepadRightShoulder: Zoom(Step); return true;
