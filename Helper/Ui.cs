@@ -4,7 +4,6 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Linq;
-using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
@@ -73,7 +72,7 @@ namespace GameShelf.Helper
                 })
                 {
                     if (dlg.ShowDialog(owner) != DialogResult.OK) return null;
-                    File.WriteAllText(dlg.FileName, text ?? "", new UTF8Encoding(true));
+                    File.WriteAllText(dlg.FileName, text ?? "", new System.Text.UTF8Encoding(true));
                     return dlg.FileName;
                 }
             });
@@ -90,7 +89,7 @@ namespace GameShelf.Helper
                     Filter = "File di testo (*.txt)|*.txt|Tutti i file|*.*",
                     CheckFileExists = true
                 })
-                    return dlg.ShowDialog(owner) == DialogResult.OK ? File.ReadAllText(dlg.FileName, Encoding.UTF8) : null;
+                    return dlg.ShowDialog(owner) == DialogResult.OK ? File.ReadAllText(dlg.FileName, System.Text.Encoding.UTF8) : null;
             });
         }
 
