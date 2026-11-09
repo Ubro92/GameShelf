@@ -42,12 +42,20 @@ namespace GameShelf.Widget
         public string Lang;                      // it | en (vuoto = lingua di Windows)
 
         // Aspetto
-        public double TileScale = 1.0;           // 0.6 .. 2.2
+        public double TileScale = 1.0;           // 0.6 .. 2.2 (valore in uso: quello del profilo dello schermo corrente)
+        public Dictionary<string, Profile> Profiles = new Dictionary<string, Profile>(); // per schermo e risoluzione: "1920x1080@96/15.6" -> dimensioni
         public string Format = "vertical";       // vertical | horizontal | square
 
         // Copertine
         public string SgdbKey;                                                   // chiave API SteamGridDB
         public Dictionary<string, string> CoverOverride = new Dictionary<string, string>(); // "id|formato" -> URL scelto
+    }
+
+    /// <summary>Dimensione delle icone e della finestra del widget per un dato schermo e risoluzione.</summary>
+    public class Profile
+    {
+        public double Scale = 1.0;
+        public double W, H;      // 0 = non ancora memorizzata
     }
 
     /// <summary>Stato di visualizzazione condiviso da tutte le tessere.</summary>

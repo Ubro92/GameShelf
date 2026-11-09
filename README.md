@@ -27,6 +27,10 @@ Requisiti: Windows 10 (1809 o successivo) o Windows 11, con la Xbox Game Bar att
 
 Il pacchetto è firmato con un certificato creato a ogni build, quindi per ogni nuova versione va reinstallato anche il `.cer`.
 
+## Smart App Control
+
+GameShelf è firmato con un certificato di test autofirmato, quindi **Smart App Control** (Windows 11) lo blocca ("Controllo intelligente delle app ha bloccato un'app"). Se compare questo avviso devi disattivarlo in Sicurezza di Windows → Controllo app e browser → Smart App Control. Su alcune versioni di Windows non si può riattivare senza reinstallare: controlla cosa dice la schermata prima di confermare. Gli altri sistemi di protezione di Windows restano attivi.
+
 ## Se manca un gioco
 
 Menu ⋯ → **Diagnostica…** mostra quanti giochi ha trovato ogni client, le cartelle esaminate e se i tasti arrivano al widget. Il pulsante **Copia** mette il testo negli appunti: utile da allegare a una segnalazione.

@@ -27,6 +27,10 @@ Requirements: Windows 10 (1809 or later) or Windows 11, with Xbox Game Bar enabl
 
 The package is signed with a certificate generated on every build, so each new version requires installing the new `.cer` again.
 
+## Smart App Control
+
+GameShelf is signed with a self-signed test certificate, so **Smart App Control** (Windows 11) blocks it ("Smart App Control blocked an app"). If you see this warning, turn it off in Windows Security → App & browser control → Smart App Control. On some Windows versions it cannot be turned back on without reinstalling: read the screen before confirming. The rest of Windows protection stays active.
+
 ## A game is missing?
 
 Menu ⋯ → **Diagnostics…** shows how many games each client found, the folders scanned and whether keys reach the widget. **Copy** puts the text on the clipboard — attach it to a bug report.

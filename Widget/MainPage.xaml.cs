@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Microsoft.Gaming.XboxGameBar;
 using Windows.Foundation;
 using Windows.Gaming.Input;
+using Windows.Graphics.Display;
 using Windows.ApplicationModel;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.System;
@@ -98,6 +99,15 @@ namespace GameShelf.Widget
             if (user.CoverFix < 2) { await Covers.PurgePortraitsAsync(); user.CoverFix = 2; await SaveUser(); }
             ApplyView();
             ApplyLanguage();
+            CheckProfile();
+            SizeChanged += (s2, e2) => { if (profileKey == null) return; CheckProfile(); ScheduleResize(); };
+            try
+            {
+                var di = DisplayInformation.GetForCurrentView();
+                di.DpiChanged += (s2, e2) => CheckProfile();
+                di.OrientationChanged += (s2, e2) => CheckProfile();
+            }
+            catch { }
             cache = await Store.LoadAsync<List<Game>>("games.json");
             await Store.LoadClientIconsAsync(false); // icone dei client già in cache
             Rebuild();            // mostra subito la cache...
@@ -122,7 +132,7 @@ namespace GameShelf.Widget
         {
             windowActive = e.WindowActivationState != CoreWindowActivationState.Deactivated;
             Log("finestra " + e.WindowActivationState);
-            if (windowActive) EnsureFocus();
+            if (windowActive) EnsureFocus(e.WindowActivationState != CoreWindowActivationState.PointerActivated);
         }
 
         void OnWidgetVisible(bool visible)
@@ -140,6 +150,7 @@ namespace GameShelf.Widget
             released = false;
             if (Shelf.ItemsSource == null) Rebuild();
             if (lastScanFailed || cache.Count == 0) { scanRetries = 0; _ = RescanAsync(); }
+            if (profileKey != null) CheckProfile();
             EnsureFocus();
         }
 
@@ -250,11 +261,11 @@ namespace GameShelf.Widget
         }
 
         // Con un controller collegato (o alla prima pressione di un tasto) la selezione parte dal primo gioco
-        async void EnsureFocus()
+        async void EnsureFocus(bool select = false)
         {
             await Task.Delay(200);
             if (SizePanel.Visibility != Visibility.Visible) Shelf.Focus(FocusState.Programmatic); // senza un elemento con focus la Game Bar tiene per sé tasti e D-pad
-            if (sel < 0 && items.Count > 0 && Gamepad.Gamepads.Count > 0) Select(0);
+            if (sel < 0 && items.Count > 0 && (select || Gamepad.Gamepads.Count > 0)) Select(0); // entrando nel widget da tastiera o controller parte dal primo gioco
         }
 
         void ApplyView()
@@ -731,7 +742,62 @@ namespace GameShelf.Widget
         async void ResizeTimer_Tick(object sender, object e)
         {
             resizeTimer.Stop();
+            if (profileKey != null && DisplayKey() != profileKey) { CheckProfile(); return; } // lo schermo è cambiato: la misura attuale non è del vecchio profilo
+            SaveProfile();
             await SaveUser();
+        }
+
+        // ---- profili per schermo e risoluzione (utile sugli handheld che cambiano risoluzione o si collegano a un monitor)
+        string profileKey;
+        DateTime settled = DateTime.MaxValue; // la misura della finestra si memorizza solo dopo che si è assestata
+
+        static string DisplayKey()
+        {
+            try
+            {
+                var d = DisplayInformation.GetForCurrentView();
+                var diag = d.DiagonalSizeInInches;
+                return d.ScreenWidthInRawPixels + "x" + d.ScreenHeightInRawPixels + "@" + Math.Round(d.RawDpiX) + (diag.HasValue ? "/" + Math.Round(diag.Value, 1) : "");
+            }
+            catch { return "default"; }
+        }
+
+        async void CheckProfile()
+        {
+            var key = DisplayKey();
+            if (key == profileKey) return;
+            profileKey = key;
+            settled = DateTime.UtcNow.AddSeconds(4);
+
+            if (!user.Profiles.TryGetValue(key, out var p))
+            {
+                // Schermo nuovo: parte dall'aspetto attuale e la misura della finestra si memorizza appena si è assestata
+                user.Profiles[key] = new Profile { Scale = user.TileScale };
+                await Task.Delay(4500);
+                ScheduleResize();
+                return;
+            }
+
+            SetScale(p.Scale);
+            var w = MyWidget;
+            if (w == null || p.W < 100 || p.H < 100) return;
+            for (int i = 0; i < 2; i++) // la Game Bar a volte non è ancora pronta: riprovo una volta
+            {
+                await Task.Delay(i == 0 ? 600 : 1500);
+                try { if (await w.TryResizeWindowAsync(new Size(p.W, p.H))) break; } catch { }
+            }
+        }
+
+        void SaveProfile()
+        {
+            if (profileKey == null) return;
+            if (!user.Profiles.TryGetValue(profileKey, out var p)) user.Profiles[profileKey] = p = new Profile();
+            p.Scale = user.TileScale;
+            if (DateTime.UtcNow > settled && MyWidget != null && ActualWidth >= 100 && ActualHeight >= 100)
+            {
+                p.W = Math.Round(ActualWidth);
+                p.H = Math.Round(ActualHeight);
+            }
         }
 
         // ---- tastiera e controller
@@ -858,10 +924,11 @@ namespace GameShelf.Widget
             if (dir != null)
             {
                 var focused = FocusManager.GetFocusedElement();
-                // Dal pulsante del menu: giù torna ai giochi, le altre direzioni restano lì (altrimenti il focus si perde)
+                // Dal pulsante del menu: giù torna ai giochi, le altre direzioni le lascio alla Game Bar
                 if (ReferenceEquals(focused, MenuButton))
                 {
-                    if (dir == FocusNavigationDirection.Down) { Shelf.Focus(FocusState.Programmatic); Select(sel < 0 ? 0 : sel); }
+                    if (dir != FocusNavigationDirection.Down) return false; // su/sinistra/destra: la Game Bar può passare agli altri widget
+                    Shelf.Focus(FocusState.Programmatic); Select(sel < 0 ? 0 : sel);
                     return true;
                 }
                 if (focused == null || focused is Page) Shelf.Focus(FocusState.Programmatic); // focus perso: lo recupero al primo tasto
