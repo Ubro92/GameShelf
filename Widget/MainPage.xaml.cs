@@ -10,6 +10,7 @@ using Windows.ApplicationModel;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.System;
 using Windows.UI.Core;
+using Windows.UI.Text;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Input;
@@ -55,6 +56,11 @@ namespace GameShelf.Widget
             Unloaded += (s, e) => Window.Current.CoreWindow.Dispatcher.AcceleratorKeyActivated -= Accel;
 
             BuildSizeFlyout();
+            // Con il pannello dimensioni aperto il focus non può uscire verso la libreria
+            GettingFocus += (s, e) =>
+            {
+                if (SizePanel.Visibility == Visibility.Visible && !IsInside(e.NewFocusedElement, SizePanel)) e.TryCancel();
+            };
             MainMenu.Opened += (s, e) => modal++;
             MainMenu.Closed += (s, e) => modal = Math.Max(0, modal - 1);
             resizeTimer.Tick += ResizeTimer_Tick;
@@ -91,6 +97,7 @@ namespace GameShelf.Widget
             user = await Store.LoadAsync<UserData>("user.json");
             if (user.CoverFix < 2) { await Covers.PurgePortraitsAsync(); user.CoverFix = 2; await SaveUser(); }
             ApplyView();
+            ApplyLanguage();
             cache = await Store.LoadAsync<List<Game>>("games.json");
             await Store.LoadClientIconsAsync(false); // icone dei client già in cache
             Rebuild();            // mostra subito la cache...
@@ -155,36 +162,36 @@ namespace GameShelf.Widget
         // Gli appunti dentro la Game Bar possono rifiutare l'accesso e far chiudere il widget: provo prima con l'helper
         async Task CopyTextAsync(string text)
         {
-            try { await HelperBridge.SendAsync(new { cmd = "setclip", text }); Status.Text = "Copiato negli appunti"; return; }
+            try { await HelperBridge.SendAsync(new { cmd = "setclip", text }); Status.Text = Loc.T("Copiato negli appunti"); return; }
             catch { }
-            try { var pkg = new DataPackage(); pkg.SetText(text); Clipboard.SetContent(pkg); Status.Text = "Copiato negli appunti"; }
-            catch (Exception ex) { Status.Text = "Copia non riuscita: " + ex.Message; }
+            try { var pkg = new DataPackage(); pkg.SetText(text); Clipboard.SetContent(pkg); Status.Text = Loc.T("Copiato negli appunti"); }
+            catch (Exception ex) { Status.Text = Loc.F("Copia non riuscita: {0}", ex.Message); }
         }
 
         string BuildDiagText()
         {
-            var names = new[] { ("steam", "Steam"), ("epic", "Epic Games"), ("gog", "GOG"), ("ubisoft", "Ubisoft Connect"), ("ea", "EA app"), ("xbox", "Xbox / Store"), ("manual", "Aggiunti a mano") };
+            var names = new[] { ("steam", "Steam"), ("epic", "Epic Games"), ("gog", "GOG"), ("ubisoft", "Ubisoft Connect"), ("ea", "EA app"), ("xbox", "Xbox / Store"), ("manual", Loc.T("Aggiunti a mano")) };
             var sb = new System.Text.StringBuilder();
-            sb.AppendLine("GIOCHI TROVATI PER CLIENT");
+            sb.AppendLine(Loc.T("GIOCHI TROVATI PER CLIENT"));
             foreach (var (key, label) in names)
-                sb.AppendLine("  " + label + ": " + cache.Count(x => x.Source == key) + (On(key) || key == "manual" ? "" : "  (sorgente disattivata)"));
+                sb.AppendLine("  " + label + ": " + cache.Count(x => x.Source == key) + (On(key) || key == "manual" ? "" : Loc.T("  (sorgente disattivata)")));
             sb.AppendLine();
-            sb.AppendLine("ICONE CLIENT TROVATE: " + (ViewState.ClientIcons.Count == 0 ? "nessuna" : string.Join(", ", ViewState.ClientIcons)));
+            sb.AppendLine(Loc.T("ICONE CLIENT TROVATE: ") + (ViewState.ClientIcons.Count == 0 ? Loc.T("nessuna") : string.Join(", ", ViewState.ClientIcons)));
             sb.AppendLine();
-            sb.AppendLine("DETTAGLI DELLA SCANSIONE");
-            foreach (var l in lastDiag.Count == 0 ? new List<string> { "nessuna scansione eseguita" } : lastDiag) sb.AppendLine("  " + l);
+            sb.AppendLine(Loc.T("DETTAGLI DELLA SCANSIONE"));
+            foreach (var l in lastDiag.Count == 0 ? new List<string> { Loc.T("nessuna scansione eseguita") } : lastDiag) sb.AppendLine("  " + l);
             sb.AppendLine();
-            sb.AppendLine("INPUT (premi tasti o muovi il controller: i numeri si aggiornano)");
-            sb.AppendLine("  Tasti ricevuti: " + keyEvents + " (dal controller: " + padKeyEvents + "), ultimo: " + lastKey);
-            sb.AppendLine("  Colonne: " + colsInfo + ", selezione: " + sel + " su " + items.Count);
-            sb.AppendLine("  Ultimi eventi:");
+            sb.AppendLine(Loc.T("INPUT (premi tasti o muovi il controller: i numeri si aggiornano)"));
+            sb.AppendLine(Loc.F("  Tasti ricevuti: {0} (dal controller: {1}), ultimo: {2}", keyEvents, padKeyEvents, lastKey));
+            sb.AppendLine(Loc.F("  Colonne: {0}, selezione: {1} su {2}", colsInfo, sel, items.Count));
+            sb.AppendLine(Loc.T("  Ultimi eventi:"));
             foreach (var l in eventLog) sb.AppendLine("    " + l);
-            sb.AppendLine("  Controller collegati: " + Gamepad.Gamepads.Count + ", finestra attiva: " + windowActive);
+            sb.AppendLine(Loc.F("  Controller collegati: {0}, finestra attiva: {1}", Gamepad.Gamepads.Count, windowActive));
             var pad = Gamepad.Gamepads.FirstOrDefault();
             if (pad != null)
             {
                 var r = pad.GetCurrentReading();
-                sb.AppendLine("  Lettura diretta: " + r.Buttons + "  stick " + r.LeftThumbstickX.ToString("0.0") + "/" + r.LeftThumbstickY.ToString("0.0"));
+                sb.AppendLine(Loc.F("  Lettura diretta: {0}  stick {1}/{2}", r.Buttons, r.LeftThumbstickX.ToString("0.0"), r.LeftThumbstickY.ToString("0.0")));
             }
             return sb.ToString();
         }
@@ -195,23 +202,51 @@ namespace GameShelf.Widget
             ScrollViewer.SetHorizontalScrollBarVisibility(box, ScrollBarVisibility.Auto);
             var intro = new TextBlock
             {
-                Text = "Mostra cosa ha trovato GameShelf per ogni client e se riceve tastiera e controller. Se manca qualcosa, premi Copia e incolla il testo nella chat.",
+                Text = Loc.T("Mostra cosa ha trovato GameShelf per ogni client e se riceve tastiera e controller. Se manca qualcosa, premi Copia e incolla il testo nella chat."),
                 TextWrapping = TextWrapping.Wrap, FontSize = 12, Opacity = 0.75, Width = 460
             };
             var panel = new StackPanel { Spacing = 8 };
             panel.Children.Add(intro); panel.Children.Add(box);
 
             var live = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
-            live.Tick += (s2, e2) => box.Text = BuildDiagText();
+            live.Tick += (s2, e2) =>
+            {
+                // Il testo si sostituisce solo se è cambiato e la posizione di scorrimento resta dov'è
+                var text = BuildDiagText();
+                if (text == box.Text) return;
+                var sv = FindScroller(box);
+                double v = sv?.VerticalOffset ?? 0, h = sv?.HorizontalOffset ?? 0;
+                box.Text = text;
+                box.UpdateLayout();
+                sv?.ChangeView(h, v, null, true);
+            };
             live.Start();
 
-            var dialog = new ContentDialog { Title = "Diagnostica", Content = panel, PrimaryButtonText = "Copia", CloseButtonText = "Chiudi" };
+            var dialog = new ContentDialog { Title = Loc.T("Diagnostica"), Content = panel, PrimaryButtonText = Loc.T("Copia"), CloseButtonText = Loc.T("Chiudi") };
             var result = await ShowModal(dialog);
             live.Stop();
             if (result == ContentDialogResult.Primary)
             {
                 await CopyTextAsync(BuildDiagText());
             }
+        }
+
+        static bool IsInside(DependencyObject d, DependencyObject container)
+        {
+            for (; d != null; d = VisualTreeHelper.GetParent(d))
+                if (ReferenceEquals(d, container)) return true;
+            return false;
+        }
+
+        static ScrollViewer FindScroller(DependencyObject d)
+        {
+            for (int i = 0, n = VisualTreeHelper.GetChildrenCount(d); i < n; i++)
+            {
+                var c = VisualTreeHelper.GetChild(d, i);
+                var found = c as ScrollViewer ?? FindScroller(c);
+                if (found != null) return found;
+            }
+            return null;
         }
 
         // Con un controller collegato (o alla prima pressione di un tasto) la selezione parte dal primo gioco
@@ -224,6 +259,8 @@ namespace GameShelf.Widget
 
         void ApplyView()
         {
+            Loc.Lang = user.Lang == "it" || user.Lang == "en" ? user.Lang : Loc.DefaultLang();
+            if (user.BadgeCorner != "tr" && user.BadgeCorner != "bl" && user.BadgeCorner != "br" && user.BadgeCorner != "none") user.BadgeCorner = "tl";
             user.TileScale = Math.Max(MinScale, Math.Min(MaxScale, user.TileScale <= 0 ? 1.0 : user.TileScale));
             if (user.Format != "horizontal" && user.Format != "square") user.Format = "vertical";
             ViewState.User = user;
@@ -305,7 +342,7 @@ namespace GameShelf.Widget
             if (scanning) return;
             scanning = true;
             Busy.IsActive = true;
-            Status.Text = "Scansione in corso…";
+            Status.Text = Loc.T("Scansione in corso…");
 
             var found = new List<Game>();
             var errors = new List<string>();
@@ -324,7 +361,7 @@ namespace GameShelf.Widget
                 catch (Exception ex)
                 {
                     lastScanFailed = true;
-                    lastDiag = new List<string> { "helper non raggiungibile: " + ex.Message };
+                    lastDiag = new List<string> { Loc.F("helper non raggiungibile: {0}", ex.Message) };
                     errors.Add("helper: " + ex.Message);
                     found.AddRange(cache.Where(g => g.Source != "xbox")); // tieni la cache precedente
                 }
@@ -368,7 +405,7 @@ namespace GameShelf.Widget
             // Al primo avvio l'helper può metterci un po': riprovo da solo
             if (lastScanFailed && ++scanRetries <= 5)
             {
-                Status.Text = "Avvio del servizio di scansione…";
+                Status.Text = Loc.T("Avvio del servizio di scansione…");
                 await Task.Delay(1500);
                 await RescanAsync();
             }
@@ -379,35 +416,35 @@ namespace GameShelf.Widget
         {
             var dialog = new ContentDialog
             {
-                Title = "Svuota cache",
-                Content = new TextBlock { TextWrapping = TextWrapping.Wrap, MaxWidth = 360, Text = "Elimina tutte le copertine e le icone salvate. Si riscaricano quando servono. Le copertine scelte da file andranno scelte di nuovo." },
-                PrimaryButtonText = "Svuota",
-                CloseButtonText = "Annulla",
+                Title = Loc.T("Svuota cache"),
+                Content = new TextBlock { TextWrapping = TextWrapping.Wrap, MaxWidth = 360, Text = Loc.T("Elimina tutte le copertine e le icone salvate. Si riscaricano quando servono. Le copertine scelte da file andranno scelte di nuovo.") },
+                PrimaryButtonText = Loc.T("Svuota"),
+                CloseButtonText = Loc.T("Annulla"),
                 DefaultButton = ContentDialogButton.Close
             };
             if (await ShowModal(dialog) != ContentDialogResult.Primary) return;
             await Covers.ClearAllAsync();
             vms.Clear();
             Rebuild();
-            Status.Text = "Cache svuotata";
+            Status.Text = Loc.T("Cache svuotata");
         }
 
         // Giochi aggiunti a mano <-> file di testo: una riga per gioco, campi separati da " | "
-        const string ManualHeader = "# GameShelf - giochi aggiunti a mano\r\n# Una riga per gioco: Nome | Eseguibile o indirizzo | Argomenti | Cartella di lavoro\r\n# Argomenti e cartella sono facoltativi. Le righe che iniziano con # sono ignorate.\r\n";
+        const string ManualHeader = "# GameShelf - giochi aggiunti a mano\r\n# Una riga per gioco: Nome | Percorso o URL | Argomenti\r\n# Gli argomenti sono facoltativi. Le righe che iniziano con # sono ignorate.\r\n";
 
         async void ExportManual_Click(object s, RoutedEventArgs e)
         {
             try
             {
-                var sb = new System.Text.StringBuilder(ManualHeader);
+                var sb = new System.Text.StringBuilder(Loc.T(ManualHeader));
                 string clean(string t) => (t ?? "").Replace("|", "/").Replace("\r", " ").Replace("\n", " ").Trim();
                 foreach (var g in user.Manual)
-                    sb.Append(clean(g.Name)).Append(" | ").Append(clean(g.Target)).Append(" | ").Append(clean(g.Args)).Append(" | ").Append(clean(g.WorkDir)).Append("\r\n");
+                    sb.Append(clean(g.Name)).Append(" | ").Append(clean(g.Target)).Append(" | ").Append(clean(g.Args)).Append("\r\n");
                 var r = await HelperBridge.SendAsync(new { cmd = "savetext", name = "GameShelf-giochi.txt", text = sb.ToString() });
                 var path = (string)r["path"];
-                Status.Text = string.IsNullOrEmpty(path) ? "" : user.Manual.Count + " giochi esportati";
+                Status.Text = string.IsNullOrEmpty(path) ? "" : Loc.F("{0} giochi esportati", user.Manual.Count);
             }
-            catch (Exception ex) { Status.Text = "Esportazione non riuscita: " + ex.Message; }
+            catch (Exception ex) { Status.Text = Loc.F("Esportazione non riuscita: {0}", ex.Message); }
         }
 
         async void ImportManual_Click(object s, RoutedEventArgs e)
@@ -425,7 +462,7 @@ namespace GameShelf.Widget
                     if (line.Length == 0 || line.StartsWith("#")) continue;
                     var p = line.Split('|').Select(x => x.Trim().Trim('"')).ToArray();
                     if (p.Length < 2 || p[1].Length == 0) continue;
-                    string target = p[1], args = p.Length > 2 ? p[2] : "", dir = p.Length > 3 ? p[3] : "";
+                    string target = p[1], args = p.Length > 2 ? p[2] : "";
                     string name = p[0].Length > 0 ? p[0] : System.IO.Path.GetFileNameWithoutExtension(target);
                     bool isUri = Regex.IsMatch(target, @"^[a-zA-Z][a-zA-Z0-9+.\-]+://");
 
@@ -434,7 +471,7 @@ namespace GameShelf.Widget
                     {
                         Id = existing?.Id ?? "manual:" + Guid.NewGuid().ToString("N"),
                         Name = name, Source = "manual", Kind = isUri ? "uri" : "exe",
-                        Target = target, Args = args, WorkDir = dir, IconPath = isUri ? null : target
+                        Target = target, Args = args, IconPath = isUri ? null : target
                     };
                     user.Manual.RemoveAll(x => x.Id == game.Id);
                     user.Manual.Add(game);
@@ -443,9 +480,9 @@ namespace GameShelf.Widget
                 }
                 await SaveUser();
                 Rebuild();
-                Status.Text = added + " giochi aggiunti, " + updated + " aggiornati";
+                Status.Text = Loc.F("{0} giochi aggiunti, {1} aggiornati", added, updated);
             }
-            catch (Exception ex) { Status.Text = "Importazione non riuscita: " + ex.Message; }
+            catch (Exception ex) { Status.Text = Loc.F("Importazione non riuscita: {0}", ex.Message); }
         }
 
         async void Refresh_Click(object s, RoutedEventArgs e)
@@ -461,7 +498,7 @@ namespace GameShelf.Widget
         async Task LaunchAsync(GameVM vm)
         {
             var g = vm.G;
-            Status.Text = "Avvio di " + g.Name + "…";
+            Status.Text = Loc.F("Avvio di {0}…", g.Name);
             try
             {
                 if (g.Kind == "xbox")
@@ -473,11 +510,11 @@ namespace GameShelf.Widget
                 }
                 user.Recent[g.Id] = DateTime.UtcNow.Ticks;
                 await SaveUser();
-                Status.Text = g.Name + " avviato";
+                Status.Text = Loc.F("{0} avviato", g.Name);
             }
             catch (Exception ex)
             {
-                Status.Text = "Impossibile avviare " + g.Name + ": " + ex.Message;
+                Status.Text = Loc.F("Impossibile avviare {0}: {1}", g.Name, ex.Message);
             }
         }
 
@@ -502,11 +539,11 @@ namespace GameShelf.Widget
                 menu.Items.Add(item);
             }
 
-            Add("Avvia", async () => await LaunchAsync(vm));
-            Add("Cambia copertina…", async () => await PickCoverAsync(g));
+            Add(Loc.T("Avvia"), async () => await LaunchAsync(vm));
+            Add(Loc.T("Cambia copertina…"), async () => await PickCoverAsync(g));
 
             bool hidden = user.Hidden.Contains(g.Id);
-            Add(hidden ? "Mostra nella libreria" : "Nascondi", async () =>
+            Add(Loc.T(hidden ? "Mostra nella libreria" : "Nascondi"), async () =>
             {
                 if (hidden) user.Hidden.Remove(g.Id); else user.Hidden.Add(g.Id);
                 await SaveUser();
@@ -515,8 +552,8 @@ namespace GameShelf.Widget
 
             if (g.Source == "manual")
             {
-                Add("Modifica…", async () => await EditAsync(g));
-                Add("Rimuovi", async () =>
+                Add(Loc.T("Modifica…"), async () => await EditAsync(g));
+                Add(Loc.T("Rimuovi"), async () =>
                 {
                     user.Manual.RemoveAll(x => x.Id == g.Id);
                     vms.Remove(g.Id);
@@ -551,8 +588,8 @@ namespace GameShelf.Widget
             winHLabel = new TextBlock { FontSize = 13 };
             winHSlider = new Slider { Minimum = 240, Maximum = 1400, StepFrequency = 10, Width = 280 };
             // Cambio solo le etichette mentre trascini; la finestra si ridimensiona quando rilasci
-            winWSlider.ValueChanged += (s, e) => { if (!syncing) { winWLabel.Text = "Larghezza finestra  " + (int)e.NewValue; winDirty = true; } };
-            winHSlider.ValueChanged += (s, e) => { if (!syncing) { winHLabel.Text = "Altezza finestra  " + (int)e.NewValue; winDirty = true; } };
+            winWSlider.ValueChanged += (s, e) => { if (!syncing) { winWLabel.Text = Loc.F("Larghezza finestra  {0}", (int)e.NewValue); winDirty = true; } };
+            winHSlider.ValueChanged += (s, e) => { if (!syncing) { winHLabel.Text = Loc.F("Altezza finestra  {0}", (int)e.NewValue); winDirty = true; } };
             foreach (var sl in new[] { winWSlider, winHSlider })
             {
                 sl.AddHandler(UIElement.PointerReleasedEvent, new PointerEventHandler((s, e) => CommitWindowSize()), true);
@@ -566,9 +603,9 @@ namespace GameShelf.Widget
             Tune(winWSlider, winWLabel, 10, 50);
             Tune(winHSlider, winHLabel, 10, 50);
 
-            var reset = new Button { Content = "Icone predefinite" };
+            var reset = new Button { Content = Loc.T("Icone predefinite") };
             reset.Click += (s, e) => SetScale(1.0);
-            var done = new Button { Content = "Fatto", HorizontalAlignment = HorizontalAlignment.Right };
+            var done = new Button { Content = Loc.T("Fatto"), HorizontalAlignment = HorizontalAlignment.Right };
             done.Click += (s, e) => CloseSizePanel();
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 6, 0, 0) };
             buttons.Children.Add(reset); buttons.Children.Add(done);
@@ -594,8 +631,8 @@ namespace GameShelf.Widget
             sl.FocusVisualPrimaryThickness = new Thickness(0);
             sl.FocusVisualSecondaryThickness = new Thickness(0);
             label.Opacity = 0.6;
-            sl.GotFocus += (s, e) => label.Opacity = 1;
-            sl.LostFocus += (s, e) => label.Opacity = 0.6;
+            sl.GotFocus += (s, e) => { label.Opacity = 1; label.FontWeight = FontWeights.Bold; label.Foreground = Accent(); };
+            sl.LostFocus += (s, e) => { label.Opacity = 0.6; label.FontWeight = FontWeights.Normal; label.ClearValue(TextBlock.ForegroundProperty); };
             sl.PreviewKeyDown += (s, e) =>
             {
                 if (!sl.IsFocusEngaged) return;
@@ -613,25 +650,27 @@ namespace GameShelf.Widget
             };
         }
 
-        /// <summary>Pulsante con selezione morbida (alone leggero) al posto del riquadro bianco di sistema.</summary>
+        /// <summary>Pulsante con selezione ben visibile (colore d'accento) al posto del riquadro bianco di sistema.</summary>
         static void SoftFocus(Button b)
         {
             b.UseSystemFocusVisuals = false;
             b.FocusVisualPrimaryThickness = new Thickness(0);
             b.FocusVisualSecondaryThickness = new Thickness(0);
-            b.GotFocus += (s, e) => b.Background = new SolidColorBrush(Color.FromArgb(70, 128, 128, 128));
-            b.LostFocus += (s, e) => b.ClearValue(Control.BackgroundProperty);
+            b.GotFocus += (s, e) => { b.Background = Accent(); b.Foreground = new SolidColorBrush(Colors.White); };
+            b.LostFocus += (s, e) => { b.ClearValue(Control.BackgroundProperty); b.ClearValue(Control.ForegroundProperty); };
         }
+
+        static SolidColorBrush Accent() => new SolidColorBrush((Color)Application.Current.Resources["SystemAccentColor"]);
 
         void SyncSlider()
         {
             syncing = true;
             sizeSlider.Value = Math.Round(user.TileScale * 100);
-            sizeLabel.Text = "Dimensione icone  " + Math.Round(user.TileScale * 100) + "%";
+            sizeLabel.Text = Loc.F("Dimensione icone  {0}%", Math.Round(user.TileScale * 100));
             winWSlider.Value = Math.Max(winWSlider.Minimum, Math.Min(winWSlider.Maximum, Math.Round(ActualWidth / 10) * 10));
             winHSlider.Value = Math.Max(winHSlider.Minimum, Math.Min(winHSlider.Maximum, Math.Round(ActualHeight / 10) * 10));
-            winWLabel.Text = "Larghezza finestra  " + (int)winWSlider.Value;
-            winHLabel.Text = "Altezza finestra  " + (int)winHSlider.Value;
+            winWLabel.Text = Loc.F("Larghezza finestra  {0}", (int)winWSlider.Value);
+            winHLabel.Text = Loc.F("Altezza finestra  {0}", (int)winHSlider.Value);
             syncing = false;
         }
 
@@ -803,7 +842,7 @@ namespace GameShelf.Widget
         {
             keyEvents++; lastKey = key.ToString();
             if (IsPadKey(key)) padKeyEvents++;
-            Log("tasto " + key + (modal > 0 ? " (menu aperto)" : ""));
+            Log(Loc.F("tasto {0}", key) + (modal > 0 ? Loc.T(" (menu aperto)") : ""));
 
             // Menu e finestre aperte: ci pensa XAML
             if (modal > 0) return false;
@@ -884,8 +923,15 @@ namespace GameShelf.Widget
             MenuUbisoft.IsChecked = On("ubisoft");
             MenuEa.IsChecked = On("ea");
             MenuXbox.IsChecked = On("xbox");
-            MenuHidden.IsChecked = user.ShowHidden;
-            MenuHideNames.IsChecked = user.HideNames;
+            HiddenIcon.Glyph = user.ShowHidden ? "\uE73A" : "\uE739"; // casella spuntata / vuota
+            NamesIcon.Glyph = user.HideNames ? "\uE73A" : "\uE739";
+            CornerTl.IsChecked = user.BadgeCorner == "tl";
+            CornerTr.IsChecked = user.BadgeCorner == "tr";
+            CornerBl.IsChecked = user.BadgeCorner == "bl";
+            CornerBr.IsChecked = user.BadgeCorner == "br";
+            CornerNone.IsChecked = user.BadgeCorner == "none";
+            LangIt.IsChecked = Loc.Lang == "it";
+            LangEn.IsChecked = Loc.Lang == "en";
         }
 
         async void Source_Click(object s, RoutedEventArgs e)
@@ -898,14 +944,54 @@ namespace GameShelf.Widget
 
         async void HideNames_Click(object s, RoutedEventArgs e)
         {
-            user.HideNames = MenuHideNames.IsChecked;
+            user.HideNames = !user.HideNames;
             await SaveUser();
             Rebuild();
         }
 
+        async void Corner_Click(object s, RoutedEventArgs e)
+        {
+            user.BadgeCorner = (string)((FrameworkElement)s).Tag;
+            vms.Clear(); // la posizione dell'icona si legge alla creazione della tessera
+            await SaveUser();
+            Rebuild();
+        }
+
+        async void Lang_Click(object s, RoutedEventArgs e)
+        {
+            user.Lang = (string)((FrameworkElement)s).Tag;
+            Loc.Lang = user.Lang;
+            await SaveUser();
+            ApplyLanguage();
+            Rebuild();
+        }
+
+        // Il testo base dei menu è in italiano (XAML): ricordo l'originale e lo traduco da lì
+        readonly Dictionary<object, string> menuText = new Dictionary<object, string>();
+
+        void ApplyLanguage()
+        {
+            string Tr(object key, string current)
+            {
+                if (!menuText.TryGetValue(key, out var it)) menuText[key] = it = current;
+                return Loc.T(it);
+            }
+            void Walk(IEnumerable<MenuFlyoutItemBase> list)
+            {
+                foreach (var i in list)
+                {
+                    if (i is MenuFlyoutSubItem sub) { sub.Text = Tr(sub, sub.Text); Walk(sub.Items); }
+                    else if (i is MenuFlyoutItem mi && mi != MenuVersion) mi.Text = Tr(mi, mi.Text);
+                }
+            }
+            Walk(MainMenu.Items);
+            BuildSizeFlyout();
+            SyncSlider();
+        }
+
         async void ShowHidden_Click(object s, RoutedEventArgs e)
         {
-            user.ShowHidden = MenuHidden.IsChecked;
+            user.ShowHidden = !user.ShowHidden;
             await SaveUser();
             Rebuild();
         }
@@ -915,17 +1001,17 @@ namespace GameShelf.Widget
 
         async Task<bool> AskKeyAsync()
         {
-            var box = new TextBox { Header = "Chiave API SteamGridDB", Text = user.SgdbKey ?? "", PlaceholderText = "incolla qui la chiave" };
-            var paste = new Button { Content = "Incolla dagli appunti" };
+            var box = new TextBox { Header = Loc.T("Chiave API SteamGridDB"), Text = user.SgdbKey ?? "", PlaceholderText = Loc.T("incolla qui la chiave") };
+            var paste = new Button { Content = Loc.T("Incolla dagli appunti") };
             var info = new TextBlock { FontSize = 12, Opacity = 0.7, TextWrapping = TextWrapping.Wrap };
             var note = new TextBlock
             {
-                Text = "Serve per scaricare le copertine mancanti o alternative. Resta salvata solo su questo PC. La trovi su steamgriddb.com → Preferences → API.",
+                Text = Loc.T("Serve per scaricare le copertine mancanti o alternative. Resta salvata solo su questo PC. La trovi su steamgriddb.com → Preferences → API."),
                 TextWrapping = TextWrapping.Wrap, Opacity = 0.7, FontSize = 12
             };
             var link = new HyperlinkButton
             {
-                Content = "Apri la pagina della chiave",
+                Content = Loc.T("Apri la pagina della chiave"),
                 NavigateUri = new Uri("https://www.steamgriddb.com/profile/preferences/api")
             };
 
@@ -943,7 +1029,7 @@ namespace GameShelf.Widget
                 {
                     try { text = (string)(await HelperBridge.SendAsync(new { cmd = "clipboard" }))["text"]; } catch { }
                 }
-                if (string.IsNullOrWhiteSpace(text)) info.Text = "Negli appunti non c'è testo: copia la chiave e riprova.";
+                if (string.IsNullOrWhiteSpace(text)) info.Text = Loc.T("Negli appunti non c'è testo: copia la chiave e riprova.");
                 else { box.Text = text.Trim(); info.Text = ""; }
             };
 
@@ -953,10 +1039,10 @@ namespace GameShelf.Widget
 
             var dialog = new ContentDialog
             {
-                Title = "Copertine online",
+                Title = Loc.T("Copertine online"),
                 Content = panel,
-                PrimaryButtonText = "Salva",
-                CloseButtonText = "Annulla",
+                PrimaryButtonText = Loc.T("Salva"),
+                CloseButtonText = Loc.T("Annulla"),
                 DefaultButton = ContentDialogButton.Primary
             };
             if (await ShowModal(dialog) != ContentDialogResult.Primary) return !string.IsNullOrWhiteSpace(user.SgdbKey);
@@ -968,9 +1054,9 @@ namespace GameShelf.Widget
 
             if (key.Length > 0)
             {
-                Status.Text = "Verifico la chiave…";
+                Status.Text = Loc.T("Verifico la chiave…");
                 bool ok = await SteamGridDb.ValidateAsync(key);
-                Status.Text = ok ? "Chiave SteamGridDB valida" : "SteamGridDB: " + (SteamGridDb.LastError ?? "chiave non accettata");
+                Status.Text = ok ? Loc.T("Chiave SteamGridDB valida") : Loc.F("SteamGridDB: {0}", SteamGridDb.LastError ?? Loc.T("chiave non accettata"));
                 if (!ok) return false;
             }
             vms.Clear();
@@ -986,10 +1072,10 @@ namespace GameShelf.Widget
             double w = format == "horizontal" ? 150 : format == "square" ? 110 : 96;
             double h = format == "horizontal" ? 70 : format == "square" ? 110 : 144;
 
-            var box = new TextBox { Header = "Cerca per nome o App ID Steam", Text = g.Name ?? "" };
+            var box = new TextBox { Header = Loc.T("Cerca per nome o App ID Steam"), Text = g.Name ?? "" };
             var steamBtn = new Button { Content = "Steam" };
             var gridBtn = new Button { Content = "SteamGridDB", IsEnabled = !string.IsNullOrWhiteSpace(user.SgdbKey) };
-            var fileBtn = new Button { Content = "Da file…" };
+            var fileBtn = new Button { Content = Loc.T("Da file…") };
             var info = new TextBlock { FontSize = 12, Opacity = 0.7, TextWrapping = TextWrapping.Wrap };
             var gv = new GridView
             {
@@ -1004,11 +1090,11 @@ namespace GameShelf.Widget
 
             var dialog = new ContentDialog
             {
-                Title = "Copertina di " + g.Name,
+                Title = Loc.F("Copertina di {0}", g.Name),
                 Content = panel,
-                PrimaryButtonText = "Usa questa",
-                SecondaryButtonText = "Automatica",
-                CloseButtonText = "Annulla",
+                PrimaryButtonText = Loc.T("Usa questa"),
+                SecondaryButtonText = Loc.T("Automatica"),
+                CloseButtonText = Loc.T("Annulla"),
                 IsPrimaryButtonEnabled = false
             };
             gv.SelectionChanged += (s2, e2) => dialog.IsPrimaryButtonEnabled = gv.SelectedItem != null;
@@ -1028,12 +1114,12 @@ namespace GameShelf.Widget
                         cell.Children.Add(new TextBlock { Text = caption, FontSize = 11, Width = w, TextTrimming = TextTrimming.CharacterEllipsis });
                     gv.Items.Add(cell);
                 }
-                info.Text = gv.Items.Count == 0 ? "Nessun risultato." : "";
+                info.Text = gv.Items.Count == 0 ? Loc.T("Nessun risultato.") : "";
             }
 
             steamBtn.Click += async (s2, e2) =>
             {
-                info.Text = "Cerco su Steam…";
+                info.Text = Loc.T("Cerco su Steam…");
                 var hits = await SteamStore.SearchAsync(box.Text);
                 var urls = await Task.WhenAll(hits.Select(async x => await SteamStore.FirstExistingAsync(await SteamStore.CoverUrlsAsync(x.Id, format))));
                 Show(hits.Select((x, i) => (urls[i], x.Name)).Where(t => t.Item1 != null));
@@ -1041,10 +1127,10 @@ namespace GameShelf.Widget
 
             gridBtn.Click += async (s2, e2) =>
             {
-                info.Text = "Cerco su SteamGridDB…";
+                info.Text = Loc.T("Cerco su SteamGridDB…");
                 var found = await SteamGridDb.GridsAsync(user.SgdbKey, new Game { Id = g.Id, Name = box.Text.Trim() }, format, 24);
                 Show(found.Select(x => (x.Thumb, (string)null)));
-                if (found.Count == 0 && SteamGridDb.LastError != null) info.Text = "SteamGridDB: " + SteamGridDb.LastError;
+                if (found.Count == 0 && SteamGridDb.LastError != null) info.Text = Loc.F("SteamGridDB: {0}", SteamGridDb.LastError);
             };
 
             byte[] local = null;
@@ -1052,13 +1138,13 @@ namespace GameShelf.Widget
             {
                 try
                 {
-                    info.Text = "Scegli un'immagine nella finestra che si apre…";
+                    info.Text = Loc.T("Scegli un'immagine nella finestra che si apre…");
                     var r = await HelperBridge.SendAsync(new { cmd = "pickimage" });
                     var b64 = (string)r["data"];
                     if (!string.IsNullOrEmpty(b64)) { local = Convert.FromBase64String(b64); dialog.Hide(); }
-                    else info.Text = (string)r["error"] ?? "Nessun file scelto.";
+                    else info.Text = (string)r["error"] ?? Loc.T("Nessun file scelto.");
                 }
-                catch (Exception ex) { info.Text = "Impossibile aprire il file: " + ex.Message; }
+                catch (Exception ex) { info.Text = Loc.F("Impossibile aprire il file: {0}", ex.Message); }
             };
 
             // Primo elenco: SteamGridDB se c'è la chiave, altrimenti Steam
@@ -1097,23 +1183,21 @@ namespace GameShelf.Widget
 
         async Task EditAsync(Game existing)
         {
-            var name = new TextBox { Header = "Nome", Text = existing?.Name ?? "" };
-            var path = new TextBox { Header = "Eseguibile o indirizzo", PlaceholderText = @"C:\Giochi\gioco.exe", Text = existing?.Target ?? "" };
-            var args = new TextBox { Header = "Argomenti (opzionale)", Text = existing?.Args ?? "" };
-            var dir = new TextBox { Header = "Cartella di lavoro (opzionale)", Text = existing?.WorkDir ?? "" };
+            var name = new TextBox { Header = Loc.T("Nome"), Text = existing?.Name ?? "" };
+            var path = new TextBox { Header = Loc.T("Percorso o URL"), PlaceholderText = @"C:\Giochi\gioco.exe", Text = existing?.Target ?? "" };
+            var args = new TextBox { Header = Loc.T("Argomenti (opzionale)"), Text = existing?.Args ?? "" };
 
             var panel = new StackPanel { Spacing = 10, MinWidth = 320 };
             panel.Children.Add(name);
             panel.Children.Add(path);
             panel.Children.Add(args);
-            panel.Children.Add(dir);
 
             var dialog = new ContentDialog
             {
-                Title = existing == null ? "Aggiungi gioco" : "Modifica gioco",
+                Title = Loc.T(existing == null ? "Aggiungi gioco" : "Modifica gioco"),
                 Content = panel,
-                PrimaryButtonText = "Salva",
-                CloseButtonText = "Annulla",
+                PrimaryButtonText = Loc.T("Salva"),
+                CloseButtonText = Loc.T("Annulla"),
                 DefaultButton = ContentDialogButton.Primary
             };
 
@@ -1134,7 +1218,6 @@ namespace GameShelf.Widget
                 Kind = isUri ? "uri" : "exe",
                 Target = target,
                 Args = args.Text.Trim(),
-                WorkDir = dir.Text.Trim(),
                 IconPath = isUri ? null : target
             };
 

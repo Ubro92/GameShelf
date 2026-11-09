@@ -10,7 +10,7 @@ Press `Win + G`, open GameShelf, pick a game and launch it — with mouse, keybo
 
 ## Features
 
-- **Finds your games** from Steam, Epic Games, GOG, Ubisoft Connect, EA app and Xbox / Microsoft Store, on any drive. You can also add games by hand (executable, arguments, working folder).
+- **Finds your games** from Steam, Epic Games, GOG, Ubisoft Connect, EA app and Xbox / Microsoft Store, on any drive. You can also add games by hand (path or URL, and arguments).
 - **Covers** in vertical, horizontal or square format, with adjustable size. They come from the stores' own catalogs. To change one: search Steam, SteamGridDB (with your own free API key) or pick an image from your PC.
 - **Controller and keyboard**: move with D-pad/stick or arrow keys, **A** or Enter launches, **X** or **Start** open the game menu (launch, change cover, hide), **Y** opens the main menu, **LB/RB** change tile size, **B** closes panels.
 - **Minimal UI**: tiles with a client badge, a single ⋯ menu at the top right, follows the Game Bar light/dark theme.

@@ -65,11 +65,28 @@
                             <ToggleMenuFlyoutItem x:Name="MenuEa" Text="EA app" Tag="ea" Click="Source_Click" />
                             <ToggleMenuFlyoutItem x:Name="MenuXbox" Text="Xbox / Microsoft Store" Tag="xbox" Click="Source_Click" />
                         </MenuFlyoutSubItem>
-                        <ToggleMenuFlyoutItem x:Name="MenuHidden" Text="Mostra giochi nascosti" Click="ShowHidden_Click" />
-                        <ToggleMenuFlyoutItem x:Name="MenuHideNames" Text="Nascondi i nomi se c'è la copertina" Click="HideNames_Click" />
+                        <MenuFlyoutItem Text="Mostra giochi nascosti" Click="ShowHidden_Click">
+                            <MenuFlyoutItem.Icon><FontIcon x:Name="HiddenIcon" Glyph="&#xE739;" /></MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+                        <MenuFlyoutItem Text="Nascondi i nomi se c'è la copertina" Click="HideNames_Click">
+                            <MenuFlyoutItem.Icon><FontIcon x:Name="NamesIcon" Glyph="&#xE739;" /></MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+                        <MenuFlyoutSubItem Text="Icona del client">
+                            <MenuFlyoutSubItem.Icon><FontIcon Glyph="&#xE718;" /></MenuFlyoutSubItem.Icon>
+                            <ToggleMenuFlyoutItem x:Name="CornerTl" Text="In alto a sinistra" Tag="tl" Click="Corner_Click" />
+                            <ToggleMenuFlyoutItem x:Name="CornerTr" Text="In alto a destra" Tag="tr" Click="Corner_Click" />
+                            <ToggleMenuFlyoutItem x:Name="CornerBl" Text="In basso a sinistra" Tag="bl" Click="Corner_Click" />
+                            <ToggleMenuFlyoutItem x:Name="CornerBr" Text="In basso a destra" Tag="br" Click="Corner_Click" />
+                            <ToggleMenuFlyoutItem x:Name="CornerNone" Text="Nascosta" Tag="none" Click="Corner_Click" />
+                        </MenuFlyoutSubItem>
+                        <MenuFlyoutSubItem Text="Lingua">
+                            <MenuFlyoutSubItem.Icon><FontIcon Glyph="&#xE774;" /></MenuFlyoutSubItem.Icon>
+                            <ToggleMenuFlyoutItem x:Name="LangIt" Text="Italiano" Tag="it" Click="Lang_Click" />
+                            <ToggleMenuFlyoutItem x:Name="LangEn" Text="English" Tag="en" Click="Lang_Click" />
+                        </MenuFlyoutSubItem>
                         <MenuFlyoutSeparator />
                         <MenuFlyoutItem Text="Copertine online (SteamGridDB)…" Click="Sgdb_Click">
-                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE774;" /></MenuFlyoutItem.Icon>
+                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE896;" /></MenuFlyoutItem.Icon>
                         </MenuFlyoutItem>
                         <MenuFlyoutSeparator />
                         <MenuFlyoutSubItem Text="Dati e cache">
@@ -127,7 +144,7 @@
                                        TextTrimming="CharacterEllipsis" />
                         </Grid>
 
-                        <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="5"
+                        <Border HorizontalAlignment="{x:Bind BadgeH}" VerticalAlignment="{x:Bind BadgeV}" Margin="5"
                                 MinWidth="22" Height="22" CornerRadius="11" Padding="0"
                                 Background="{x:Bind BadgeBrush}" Visibility="{x:Bind BadgeVisibility}">
                             <Grid>

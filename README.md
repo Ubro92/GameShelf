@@ -10,7 +10,7 @@ Premi `Win + G`, apri GameShelf, scegli un gioco e avvialo, con mouse, tastiera,
 
 ## Cosa fa
 
-- **Trova i giochi** di Steam, Epic Games, GOG, Ubisoft Connect, EA app e Xbox / Microsoft Store, su qualsiasi disco. Puoi aggiungere a mano altri giochi (eseguibile, argomenti, cartella di lavoro).
+- **Trova i giochi** di Steam, Epic Games, GOG, Ubisoft Connect, EA app e Xbox / Microsoft Store, su qualsiasi disco. Puoi aggiungere a mano altri giochi (percorso o URL e argomenti).
 - **Copertine** verticali, orizzontali o quadrate, con dimensione regolabile. Le scarica dai cataloghi dei rispettivi negozi. Per cambiarle: ricerca su Steam, SteamGridDB (con la tua chiave API gratuita) o un'immagine dal PC.
 - **Controller e tastiera**: ci si muove con D-pad/stick o frecce, **A** o Invio avviano, **X** o **Start** aprono il menu del gioco (avvia, cambia copertina, nascondi), **Y** apre il menu principale, **LB/RB** cambiano la dimensione delle tessere, **B** chiude i pannelli.
 - **Interfaccia minimale**: tessere con il badge del client, un solo menu (⋯) in alto a destra, tema chiaro/scuro della Game Bar.

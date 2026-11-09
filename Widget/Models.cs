@@ -38,6 +38,8 @@ namespace GameShelf.Widget
         };
         public bool ShowHidden;
         public bool HideNames;                   // con la copertina il nome non compare mai (resta dove manca la copertina)
+        public string BadgeCorner = "tl";        // angolo dell'icona del client: tl | tr | bl | br | none
+        public string Lang;                      // it | en (vuoto = lingua di Windows)
 
         // Aspetto
         public double TileScale = 1.0;           // 0.6 .. 2.2
@@ -133,7 +135,11 @@ namespace GameShelf.Widget
         public Visibility LetterVisibility => HasClientIcon ? Visibility.Collapsed : Visibility.Visible;
         public Brush BadgeBrush => HasClientIcon ? new SolidColorBrush(Colors.Transparent)
             : (BadgeColors.TryGetValue(G.Source ?? "", out var c) ? new SolidColorBrush(c) : null);
-        public Visibility BadgeVisibility => BadgeText.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        public Visibility BadgeVisibility => BadgeText.Length == 0 || Corner == "none" ? Visibility.Collapsed : Visibility.Visible;
+
+        string Corner => ViewState.User?.BadgeCorner ?? "tl";
+        public HorizontalAlignment BadgeH => Corner.EndsWith("r") ? HorizontalAlignment.Right : HorizontalAlignment.Left;
+        public VerticalAlignment BadgeV => Corner.StartsWith("b") ? VerticalAlignment.Bottom : VerticalAlignment.Top;
 
         public double TileWidth => ViewState.TileW;
         public double TileHeight => ViewState.TileH;
