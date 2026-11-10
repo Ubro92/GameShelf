@@ -59,6 +59,15 @@ namespace GameShelf.Widget
             BuildSizeFlyout();
             NoFocusCandidateFound += (s, e) => Log("nessun elemento oltre, direzione " + e.Direction);
             GettingFocus += (s, e) => Log("focus -> " + (e.NewFocusedElement?.GetType().Name ?? "nessuno") + " (" + e.FocusState + ")");
+            // Quando la Game Bar porta il focus nel widget da tastiera, la selezione parte subito dal primo gioco
+            GettingFocus += (s, e) =>
+            {
+                if (e.FocusState != FocusState.Keyboard) return;
+                _ = Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
+                {
+                    if (sel < 0 && items.Count > 0 && modal == 0 && SizePanel.Visibility != Visibility.Visible) Select(0);
+                });
+            };
             // Con il pannello dimensioni aperto il focus non può uscire verso la libreria
             GettingFocus += (s, e) =>
             {
