@@ -57,6 +57,8 @@ namespace GameShelf.Widget
             Unloaded += (s, e) => Window.Current.CoreWindow.Dispatcher.AcceleratorKeyActivated -= Accel;
 
             BuildSizeFlyout();
+            NoFocusCandidateFound += (s, e) => Log("nessun elemento oltre, direzione " + e.Direction);
+            GettingFocus += (s, e) => Log("focus -> " + (e.NewFocusedElement?.GetType().Name ?? "nessuno") + " (" + e.FocusState + ")");
             // Con il pannello dimensioni aperto il focus non può uscire verso la libreria
             GettingFocus += (s, e) =>
             {
@@ -137,6 +139,7 @@ namespace GameShelf.Widget
 
         void OnWidgetVisible(bool visible)
         {
+            Log("widget " + (visible ? "visibile" : "nascosto"));
             if (!visible)
             {
                 if (released || scanning) return;
@@ -167,7 +170,7 @@ namespace GameShelf.Widget
         void Log(string text)
         {
             eventLog.Add(DateTime.Now.ToString("HH:mm:ss") + " " + text);
-            if (eventLog.Count > 14) eventLog.RemoveAt(0);
+            if (eventLog.Count > 40) eventLog.RemoveAt(0);
         }
 
         // Gli appunti dentro la Game Bar possono rifiutare l'accesso e far chiudere il widget: provo prima con l'helper
@@ -908,7 +911,14 @@ namespace GameShelf.Widget
         {
             keyEvents++; lastKey = key.ToString();
             if (IsPadKey(key)) padKeyEvents++;
-            Log(Loc.F("tasto {0}", key) + (modal > 0 ? Loc.T(" (menu aperto)") : ""));
+            var on = FocusManager.GetFocusedElement();
+            bool handled = HandleKeyCore(key);
+            Log(Loc.F("tasto {0}", key) + (modal > 0 ? Loc.T(" (menu aperto)") : "") + " su " + (on == null ? "nessuno" : on.GetType().Name) + (handled ? " -> gestito" : " -> lasciato"));
+            return handled;
+        }
+
+        bool HandleKeyCore(VirtualKey key)
+        {
 
             // Menu e finestre aperte: ci pensa XAML
             if (modal > 0) return false;
