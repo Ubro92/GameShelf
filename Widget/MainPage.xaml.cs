@@ -57,7 +57,6 @@ namespace GameShelf.Widget
             Unloaded += (s, e) => Window.Current.CoreWindow.Dispatcher.AcceleratorKeyActivated -= Accel;
 
             BuildSizeFlyout();
-            try { SystemNavigationManager.GetForCurrentView().BackRequested += (s, e) => Log("richiesta Indietro (B) dal sistema"); } catch { }
             NoFocusCandidateFound += (s, e) => Log("nessun elemento oltre, direzione " + e.Direction);
             GettingFocus += (s, e) => Log("focus -> " + (e.NewFocusedElement?.GetType().Name ?? "nessuno") + " (" + e.FocusState + ")");
             // Quando la Game Bar porta il focus nel widget da tastiera, la selezione parte subito dal primo gioco
@@ -927,6 +926,8 @@ namespace GameShelf.Widget
             return handled;
         }
 
+        DateTime lastClose = DateTime.MinValue;
+
         bool HandleKeyCore(VirtualKey key)
         {
 
@@ -938,6 +939,17 @@ namespace GameShelf.Widget
             {
                 if (key == VirtualKey.GamepadB || key == VirtualKey.Escape) { CloseSizePanel(); return true; }
                 return false;
+            }
+
+            // B / Esc: chiudono la Game Bar come negli altri widget (qui la Game Bar non li riceve da sola)
+            if (key == VirtualKey.GamepadB || key == VirtualKey.Escape)
+            {
+                if (DateTime.UtcNow - lastClose > TimeSpan.FromSeconds(1))
+                {
+                    lastClose = DateTime.UtcNow;
+                    _ = HelperBridge.SendAsync(new { cmd = "closebar" });
+                }
+                return true; // B ed Esc arrivano quasi insieme: ne basta uno
             }
 
             var dir = DirectionFor(key);

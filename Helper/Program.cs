@@ -93,6 +93,10 @@ namespace GameShelf.Helper
                     case "pickimage":
                         reply = JsonConvert.SerializeObject(new { data = Ui.PickImageBase64() });
                         break;
+                    case "closebar":
+                        Ui.ToggleGameBar();
+                        reply = JsonConvert.SerializeObject(new { ok = true });
+                        break;
                     case "clients":
                         reply = JsonConvert.SerializeObject(new { icons = Scanners.ClientIcons() });
                         break;

@@ -15,6 +15,20 @@ namespace GameShelf.Helper
     /// </summary>
     static class Ui
     {
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+
+        /// <summary>Preme Win+G: con la Game Bar aperta la chiude (è la scorciatoia predefinita di Windows).</summary>
+        public static void ToggleGameBar()
+        {
+            const byte Win = 0x5B, G = 0x47;
+            const uint Up = 2;
+            keybd_event(Win, 0, 0, UIntPtr.Zero);
+            keybd_event(G, 0, 0, UIntPtr.Zero);
+            keybd_event(G, 0, Up, UIntPtr.Zero);
+            keybd_event(Win, 0, Up, UIntPtr.Zero);
+        }
+
         static T RunSta<T>(Func<T> f)
         {
             T result = default(T);
