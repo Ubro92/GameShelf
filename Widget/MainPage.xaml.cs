@@ -57,6 +57,7 @@ namespace GameShelf.Widget
             Unloaded += (s, e) => Window.Current.CoreWindow.Dispatcher.AcceleratorKeyActivated -= Accel;
 
             BuildSizeFlyout();
+            try { SystemNavigationManager.GetForCurrentView().BackRequested += (s, e) => Log("richiesta Indietro (B) dal sistema"); } catch { }
             NoFocusCandidateFound += (s, e) => Log("nessun elemento oltre, direzione " + e.Direction);
             GettingFocus += (s, e) => Log("focus -> " + (e.NewFocusedElement?.GetType().Name ?? "nessuno") + " (" + e.FocusState + ")");
             // Quando la Game Bar porta il focus nel widget da tastiera, la selezione parte subito dal primo gioco
