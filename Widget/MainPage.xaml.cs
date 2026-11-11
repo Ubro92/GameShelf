@@ -57,8 +57,6 @@ namespace GameShelf.Widget
             Unloaded += (s, e) => Window.Current.CoreWindow.Dispatcher.AcceleratorKeyActivated -= Accel;
 
             BuildSizeFlyout();
-            NoFocusCandidateFound += (s, e) => Log("nessun elemento oltre, direzione " + e.Direction);
-            GettingFocus += (s, e) => Log("focus -> " + (e.NewFocusedElement?.GetType().Name ?? "nessuno") + " (" + e.FocusState + ")");
             // Quando la Game Bar porta il focus nel widget da tastiera, la selezione parte subito dal primo gioco
             GettingFocus += (s, e) =>
             {
@@ -103,8 +101,6 @@ namespace GameShelf.Widget
 
             Window.Current.Activated -= Window_Activated;
             Window.Current.Activated += Window_Activated;
-            Shelf.GotFocus += (s2, e2) => Log("focus alla libreria");
-            Shelf.LostFocus += (s2, e2) => Log("focus perso");
 
             user = await Store.LoadAsync<UserData>("user.json");
             if (user.CoverFix < 2) { await Covers.PurgePortraitsAsync(); user.CoverFix = 2; await SaveUser(); }
@@ -148,7 +144,6 @@ namespace GameShelf.Widget
 
         void OnWidgetVisible(bool visible)
         {
-            Log("widget " + (visible ? "visibile" : "nascosto"));
             if (!visible)
             {
                 if (released || scanning) return;

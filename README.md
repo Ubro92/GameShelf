@@ -2,63 +2,90 @@
 
 🇮🇹 Italiano · [🇬🇧 English](README.en.md)
 
-Un widget per la **Xbox Game Bar** con tutti i giochi installati sul PC, in un'unica libreria pulita. Gratuito, senza account e senza opzioni a pagamento.
+**Tutti i tuoi giochi in un solo posto, dentro la Xbox Game Bar.**
 
-Premi `Win + G`, apri GameShelf, scegli un gioco e avvialo, con mouse, tastiera, touch o controller.
+GameShelf è un piccolo widget gratuito che mostra i giochi installati sul tuo PC, con le loro copertine, e te li fa avviare con un clic o con un tasto del controller. Premi `Win + G`, scegli il gioco e parti: non serve aprire Steam, Epic o gli altri programmi uno alla volta.
 
-> Progetto indipendente, non affiliato né approvato da Microsoft, Valve, Epic Games, GOG, Ubisoft, Electronic Arts o altri. I nomi dei client e dei giochi appartengono ai rispettivi proprietari.
+<!-- Aggiungi qui uno screenshot: ![GameShelf](docs/screenshot.png) -->
 
-## Cosa fa
+È pensato soprattutto per chi gioca sul divano o con un PC portatile (come ROG Ally o Legion Go), ma funziona benissimo anche con mouse e tastiera. Non ha account, pubblicità né funzioni a pagamento.
 
-- **Trova i giochi** di Steam, Epic Games, GOG, Ubisoft Connect, EA app e Xbox / Microsoft Store, su qualsiasi disco. Puoi aggiungere a mano altri giochi (percorso o URL e argomenti).
-- **Copertine** verticali, orizzontali o quadrate, con dimensione regolabile. Le scarica dai cataloghi dei rispettivi negozi. Per cambiarle: ricerca su Steam, SteamGridDB (con la tua chiave API gratuita) o un'immagine dal PC.
-- **Controller e tastiera**: ci si muove con D-pad/stick o frecce, **A** o Invio avviano, **X** o **Start** aprono il menu del gioco (avvia, cambia copertina, nascondi), **Y** apre il menu principale, **LB/RB** cambiano la dimensione delle tessere, **B** chiude i pannelli.
-- **Interfaccia minimale**: tessere con il badge del client, un solo menu (⋯) in alto a destra, tema chiaro/scuro della Game Bar.
-- **Leggero**: quando la Game Bar è chiusa libera dalla memoria le copertine, e il servizio di scansione si chiude da solo dopo pochi secondi di inattività.
+> Progetto indipendente, non affiliato né approvato da Microsoft, Valve, Epic Games, GOG, Ubisoft, Electronic Arts o altri. I nomi dei programmi e dei giochi appartengono ai rispettivi proprietari.
+
+## Cosa può fare
+
+- **Trova i giochi da solo.** Riconosce quelli di Steam, Epic Games, GOG, Ubisoft Connect, EA app e Xbox / Microsoft Store, anche se sono installati su un altro disco. Se manca qualcosa puoi aggiungerlo a mano.
+- **Copertine belle.** Le scarica da solo. Puoi scegliere il formato (verticale, orizzontale o quadrato), ingrandirle o rimpicciolirle, e cambiare quella di un gioco con un'altra trovata online o con un'immagine tua.
+- **Si usa come vuoi:** mouse, tastiera, touch o controller.
+- **Ricorda le tue scelte.** Dimensione delle icone e della finestra vengono salvate separatamente per ogni schermo e risoluzione: utile se il tuo portatile a volte lo colleghi a un monitor o a una TV.
+- **Leggero.** Quando chiudi la Game Bar libera la memoria, e non resta niente in esecuzione in background.
+- **In italiano e in inglese.** Si cambia dal menu.
+
+## Come si usa
+
+Apri la Game Bar con `Win + G`, scegli **GameShelf** nell'elenco dei widget (e clicca la puntina per tenerlo sempre lì). Poi:
+
+| | Mouse / touch | Tastiera | Controller |
+|---|---|---|---|
+| Spostarsi tra i giochi | passa sopra | frecce | D-pad o levetta |
+| Avviare un gioco | clic | Invio | **A** |
+| Menu del gioco (cambia copertina, nascondi) | clic destro o pressione lunga | tasto Menu | **X** o **Start** |
+| Menu principale (⋯ in alto a destra) | clic su ⋯ | – | **Y** |
+| Icone più grandi o più piccole | `Ctrl` + rotellina | – | **LB** / **RB** |
+| Chiudere la Game Bar | – | `Esc` | **B** |
+
+Dal menu principale puoi:
+- **aggiungere un gioco** che non viene trovato (basta il percorso del programma o un indirizzo web);
+- scegliere il **formato delle copertine**, la **dimensione** e l'**angolo** in cui mostrare l'icona del client (o nasconderla);
+- attivare o disattivare i singoli client (Steam, Epic…) e mostrare i giochi nascosti;
+- scegliere la **lingua**;
+- **salvare e ripristinare** i giochi aggiunti a mano in un semplice file di testo, o svuotare le copertine salvate.
 
 ## Installazione
 
-Requisiti: Windows 10 (1809 o successivo) o Windows 11, con la Xbox Game Bar attiva.
+Serve Windows 10 (versione 1809 o più recente) o Windows 11, con la Xbox Game Bar attiva (Impostazioni → Giochi → Xbox Game Bar).
 
-1. Nella pagina **Releases** scarica `GameShelf_<versione>_x64.msix` e `GameShelf.cer`.
-2. Apri `GameShelf.cer` → **Installa certificato** → *Computer locale* → *Colloca tutti i certificati nel seguente archivio* → **Persone attendibili**. (Richiede i permessi di amministratore.)
+GameShelf non è ancora nel Microsoft Store, quindi l'installazione richiede un passaggio in più rispetto a un normale programma:
+
+1. Nella pagina **Releases** di questo progetto scarica due file: `GameShelf_…_x64.msix` e `GameShelf.cer`.
+2. Apri `GameShelf.cer`, premi **Installa certificato**, scegli **Computer locale**, poi **Colloca tutti i certificati nel seguente archivio** e seleziona **Persone attendibili**. Serve a dire a Windows che il pacchetto è affidabile (chiede i permessi di amministratore).
 3. Apri il file `.msix` e premi **Installa**.
-4. `Win + G` → icona **Widget** → **GameShelf**. Clicca la puntina per fissarlo.
+4. Apri la Game Bar con `Win + G` e cerca GameShelf tra i widget.
 
-Il pacchetto è firmato con un certificato creato a ogni build, quindi per ogni nuova versione va reinstallato anche il `.cer`.
+Il certificato cambia a ogni versione: quando aggiorni GameShelf, ripeti anche il punto 2 con il nuovo `.cer`.
 
-## Smart App Control
+### Se Windows lo blocca
 
-GameShelf è firmato con un certificato di test autofirmato, quindi **Smart App Control** (Windows 11) lo blocca ("Controllo intelligente delle app ha bloccato un'app"). Se compare questo avviso devi disattivarlo in Sicurezza di Windows → Controllo app e browser → Smart App Control. Su alcune versioni di Windows non si può riattivare senza reinstallare: controlla cosa dice la schermata prima di confermare. Gli altri sistemi di protezione di Windows restano attivi.
+Poiché il pacchetto non è firmato da un editore conosciuto, Windows 11 può mostrare un avviso come *"Controllo intelligente delle app ha bloccato un'app che potrebbe non essere sicura"*. A volte basta **riavviare il PC**. Se il blocco resta, puoi disattivare Smart App Control in *Sicurezza di Windows → Controllo app e browser → Smart App Control*. Attenzione: su alcune versioni di Windows, una volta spento non si può riaccendere senza reinstallare. Leggi bene cosa dice la schermata prima di confermare.
 
-## Se manca un gioco
+## Se manca un gioco o qualcosa non va
 
-Menu ⋯ → **Diagnostica…** mostra quanti giochi ha trovato ogni client, le cartelle esaminate e se i tasti arrivano al widget. Il pulsante **Copia** mette il testo negli appunti: utile da allegare a una segnalazione.
+- Dal menu ⋯ scegli **Aggiorna libreria**.
+- Se un gioco non ha la copertina, aprine il menu e scegli **Cambia copertina…**.
+- Per capire cosa succede, apri **Diagnostica…** dal menu: mostra quanti giochi ha trovato ogni programma. Il pulsante **Copia** mette il testo negli appunti, ottimo da incollare in una segnalazione.
 
-Note:
-- Steam, Epic, EA app e Ubisoft Connect sono i client più provati. GOG e Xbox / Microsoft Store sono supportati ma meno testati.
-- Se un gioco compare senza copertina, usa *Cambia copertina…* dal suo menu o *Aggiorna libreria* dal menu principale.
+Steam, Epic, EA app e Ubisoft Connect sono i più provati. GOG e Xbox / Microsoft Store sono supportati ma meno testati.
 
 ## Privacy
 
-GameShelf non ha account né telemetria. Legge solo i file e le chiavi di registro dei client installati sul tuo PC. Per le copertine contatta i servizi pubblici dei negozi (Steam, Epic Games, GOG) e, se inserisci una tua chiave, SteamGridDB. La chiave API resta salvata solo sul tuo PC.
+GameShelf non ha account né raccoglie dati. Per trovare i giochi legge, solo in lettura, le cartelle dei programmi installati sul tuo PC e piccoli file che li descrivono; non invia niente a nessuno. Per scaricare le copertine contatta i servizi pubblici degli store (Steam, Epic Games, GOG) e, solo se inserisci la tua chiave gratuita, SteamGridDB. La chiave resta salvata solo sul tuo PC.
 
-## Compilare dal sorgente
+## Per chi vuole compilarlo
 
-Requisiti: **Visual Studio 2022** con i carichi di lavoro *Sviluppo di app UWP* e *Sviluppo desktop .NET*, e la Modalità sviluppatore attiva.
+Servono **Visual Studio 2022** con i carichi di lavoro *Sviluppo di app UWP* e *Sviluppo desktop .NET*, e la Modalità sviluppatore attiva.
 
 1. Apri `GameShelf.sln`, configurazione **Debug | x64**, imposta **Package** come progetto di avvio.
-2. Premi F5. Il widget si registra come app installata.
+2. Premi F5.
 
-In alternativa il workflow `.github/workflows/build.yml` compila il pacchetto su GitHub Actions e pubblica a ogni build una Release `v1.0.<n>` con il `.msix` e il certificato.
+In alternativa, il workflow `.github/workflows/build.yml` compila il pacchetto su GitHub Actions e pubblica a ogni build una Release con il `.msix` e il certificato.
 
 | Cartella | Contenuto |
 |---|---|
-| `Widget/` | App UWP (C#/XAML): interfaccia del widget, copertine, scansione Xbox |
-| `Helper/` | Processo full-trust (.NET Framework 4.8): scansione di Steam, Epic, GOG, Ubisoft, EA e avvio dei giochi |
-| `Package/` | Manifest (widget Game Bar, app service, helper) e progetto di pacchetto |
+| `Widget/` | Il widget (C#/XAML): interfaccia, copertine, lingua |
+| `Helper/` | Piccolo programma di supporto: cerca i giochi di Steam, Epic, GOG, Ubisoft, EA e li avvia |
+| `Package/` | Descrizione del pacchetto per Windows e per la Game Bar |
 
-Il widget fa da server di un app service e l'helper si collega a esso. Serve perché un'app UWP da sola non può leggere il registro né avviare programmi arbitrari. Per aggiungere un client basta una nuova funzione in `Helper/Scanners.cs` che restituisca una lista di `Game` e una riga in `ScanAll`.
+Il widget da solo non può leggere il registro di sistema né avviare programmi: per questo si appoggia all'helper. Per aggiungere un nuovo client basta una funzione in `Helper/Scanners.cs` che restituisca la lista dei giochi e una riga in `ScanAll`.
 
 ## Licenza
 

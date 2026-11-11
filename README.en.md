@@ -1,63 +1,91 @@
 # GameShelf
 
-🇮🇹 [Italiano](README.md) · 🇬🇧 English
+[🇮🇹 Italiano](README.md) · 🇬🇧 English
 
-A **Xbox Game Bar** widget that lists every game installed on your PC in one clean library. Free, no account, no paid options.
+**All your games in one place, inside the Xbox Game Bar.**
 
-Press `Win + G`, open GameShelf, pick a game and launch it — with mouse, keyboard, touch or controller.
+GameShelf is a small, free widget that shows the games installed on your PC, with their cover art, and lets you launch them with a click or a controller button. Press `Win + G`, pick a game and go: no need to open Steam, Epic and the other launchers one by one.
 
-> Independent project, not affiliated with or endorsed by Microsoft, Valve, Epic Games, GOG, Ubisoft, Electronic Arts or anyone else. Client and game names belong to their respective owners.
+<!-- Add a screenshot here: ![GameShelf](docs/screenshot.png) -->
 
-## Features
+It is designed mainly for couch gaming and handheld PCs (like the ROG Ally or Legion Go), but it works just as well with a mouse and keyboard. No account, no ads, nothing to pay for.
 
-- **Finds your games** from Steam, Epic Games, GOG, Ubisoft Connect, EA app and Xbox / Microsoft Store, on any drive. You can also add games by hand (path or URL, and arguments).
-- **Covers** in vertical, horizontal or square format, with adjustable size. They come from the stores' own catalogs. To change one: search Steam, SteamGridDB (with your own free API key) or pick an image from your PC.
-- **Controller and keyboard**: move with D-pad/stick or arrow keys, **A** or Enter launches, **X** or **Start** open the game menu (launch, change cover, hide), **Y** opens the main menu, **LB/RB** change tile size, **B** closes panels.
-- **Minimal UI**: tiles with a client badge, a single ⋯ menu at the top right, follows the Game Bar light/dark theme.
-- **Lightweight**: covers are released from memory when the Game Bar is closed, and the scanning helper exits on its own after a few idle seconds.
+> Independent project, not affiliated with or endorsed by Microsoft, Valve, Epic Games, GOG, Ubisoft, Electronic Arts or anyone else. Names of programs and games belong to their respective owners.
 
-## Install
+## What it does
 
-Requirements: Windows 10 (1809 or later) or Windows 11, with Xbox Game Bar enabled.
+- **Finds your games by itself.** It recognises games from Steam, Epic Games, GOG, Ubisoft Connect, EA app and the Xbox / Microsoft Store, even on another drive. If something is missing, you can add it by hand.
+- **Nice covers.** They are downloaded automatically. You can choose the shape (vertical, horizontal or square), make them bigger or smaller, and replace a game's cover with one found online or with your own image.
+- **Use it your way:** mouse, keyboard, touch or controller.
+- **Remembers your choices.** Icon size and window size are saved separately for each screen and resolution, which is handy if your handheld is sometimes plugged into a monitor or TV.
+- **Lightweight.** When you close the Game Bar it frees its memory, and nothing keeps running in the background.
+- **In English and Italian.** You can switch from the menu.
 
-1. On the **Releases** page download `GameShelf_<version>_x64.msix` and `GameShelf.cer`.
-2. Open `GameShelf.cer` → **Install certificate** → *Local machine* → *Place all certificates in the following store* → **Trusted People** (administrator rights required).
-3. Open the `.msix` file and press **Install**.
-4. `Win + G` → **Widget** icon → **GameShelf**. Click the pin to keep it on screen.
+## How to use it
 
-The package is signed with a certificate generated on every build, so each new version requires installing the new `.cer` again.
+Open the Game Bar with `Win + G`, pick **GameShelf** from the widget list (and click the pin to keep it there). Then:
 
-## Smart App Control
+| | Mouse / touch | Keyboard | Controller |
+|---|---|---|---|
+| Move between games | hover | arrow keys | D-pad or stick |
+| Launch a game | click | Enter | **A** |
+| Game menu (change cover, hide) | right-click or long press | Menu key | **X** or **Start** |
+| Main menu (⋯ top right) | click ⋯ | – | **Y** |
+| Bigger or smaller icons | `Ctrl` + mouse wheel | – | **LB** / **RB** |
+| Close the Game Bar | – | `Esc` | **B** |
 
-GameShelf is signed with a self-signed test certificate, so **Smart App Control** (Windows 11) blocks it ("Smart App Control blocked an app"). If you see this warning, turn it off in Windows Security → App & browser control → Smart App Control. On some Windows versions it cannot be turned back on without reinstalling: read the screen before confirming. The rest of Windows protection stays active.
+From the main menu you can:
+- **add a game** that isn't found (just the program's path or a web address);
+- choose the **cover shape**, the **size**, and the **corner** where the launcher icon is shown (or hide it);
+- turn individual launchers (Steam, Epic…) on or off, and show hidden games;
+- choose the **language**;
+- **back up and restore** manually added games in a plain text file, or clear the saved covers.
 
-## A game is missing?
+## Installation
 
-Menu ⋯ → **Diagnostics…** shows how many games each client found, the folders scanned and whether keys reach the widget. **Copy** puts the text on the clipboard — attach it to a bug report.
+You need Windows 10 (version 1809 or newer) or Windows 11, with the Xbox Game Bar turned on (Settings → Gaming → Xbox Game Bar).
 
-- Steam, Epic, EA app and Ubisoft Connect are the most tested clients. GOG and Xbox / Microsoft Store are supported but less tested.
-- If a game has no cover, use *Change cover…* from its menu or *Refresh library* from the main menu.
+GameShelf is not in the Microsoft Store yet, so installing takes one extra step compared to a normal program:
+
+1. On this project's **Releases** page, download two files: `GameShelf_…_x64.msix` and `GameShelf.cer`.
+2. Open `GameShelf.cer`, click **Install Certificate**, choose **Local Machine**, then **Place all certificates in the following store** and select **Trusted People**. This tells Windows the package is trustworthy (it asks for administrator permission).
+3. Open the `.msix` file and click **Install**.
+4. Open the Game Bar with `Win + G` and look for GameShelf in the widgets.
+
+The certificate changes with every version: when you update GameShelf, repeat step 2 with the new `.cer`.
+
+### If Windows blocks it
+
+Because the package is not signed by a well-known publisher, Windows 11 may show a warning like *"Smart App Control blocked an app that may be unsafe"*. Sometimes **restarting the PC** is enough. If it keeps happening, you can turn Smart App Control off in *Windows Security → App & browser control → Smart App Control*. Be careful: on some Windows versions, once it is off it cannot be turned back on without reinstalling Windows. Read what the screen says before confirming.
+
+## If a game is missing or something is wrong
+
+- From the ⋯ menu choose **Refresh library**.
+- If a game has no cover, open its menu and choose **Change cover…**.
+- To see what is going on, open **Diagnostics…** from the menu: it shows how many games each launcher found. The **Copy** button puts the text on the clipboard, handy to paste into a bug report.
+
+Steam, Epic, EA app and Ubisoft Connect are the most tested. GOG and Xbox / Microsoft Store are supported but less tested.
 
 ## Privacy
 
-No account, no telemetry. GameShelf only reads files and registry keys of the game clients installed on your PC. For covers it contacts the public store services (Steam, Epic Games, GOG) and, if you enter your own key, SteamGridDB. The API key is stored only on your PC.
+GameShelf has no accounts and collects no data. To find your games it reads, read-only, the folders of the programs installed on your PC and small files that describe them; it sends nothing to anyone. To download covers it contacts the public store services (Steam, Epic Games, GOG) and, only if you enter your own free key, SteamGridDB. The key is stored only on your PC.
 
-## Build from source
+## For those who want to build it
 
-Requirements: **Visual Studio 2022** with the *UWP development* and *.NET desktop development* workloads, and Developer Mode enabled.
+You need **Visual Studio 2022** with the *UWP development* and *.NET desktop development* workloads, and Developer Mode turned on.
 
 1. Open `GameShelf.sln`, configuration **Debug | x64**, set **Package** as the startup project.
-2. Press F5. The widget registers itself as an installed app.
+2. Press F5.
 
-Alternatively `.github/workflows/build.yml` builds the package on GitHub Actions and publishes a Release `v1.0.<n>` with the `.msix` and the certificate on every build.
+Alternatively, the `.github/workflows/build.yml` workflow builds the package on GitHub Actions and publishes a Release with the `.msix` and the certificate on every build.
 
 | Folder | Contents |
 |---|---|
-| `Widget/` | UWP app (C#/XAML): widget UI, covers, Xbox scanning |
-| `Helper/` | Full-trust process (.NET Framework 4.8): scans Steam, Epic, GOG, Ubisoft, EA and launches games |
-| `Package/` | Manifest (Game Bar widget, app service, helper) and package project |
+| `Widget/` | The widget (C#/XAML): interface, covers, language |
+| `Helper/` | A small support program: finds Steam, Epic, GOG, Ubisoft, EA games and launches them |
+| `Package/` | Package description for Windows and the Game Bar |
 
-The widget acts as an app-service server and the helper connects to it; a UWP app alone cannot read the registry or start arbitrary programs. To add a client, write a function in `Helper/Scanners.cs` returning a list of `Game` and add a line in `ScanAll`.
+The widget alone cannot read the system registry or start programs, which is why it relies on the helper. To add a new launcher, write a function in `Helper/Scanners.cs` that returns the list of games and add a line in `ScanAll`.
 
 ## License
 
