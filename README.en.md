@@ -31,7 +31,7 @@ Open the Game Bar with `Win + G`, pick **GameShelf** from the widget list (and c
 | Launch a game | click | Enter | **A** |
 | Game menu (change cover, hide) | right-click or long press | Menu key | **X** or **Start** |
 | Main menu (⋯ top right) | click ⋯ | – | **Y** |
-| Bigger or smaller icons | `Ctrl` + mouse wheel | – | **LB** / **RB** |
+| Bigger or smaller icons | `Ctrl` + mouse wheel | – | from the ⋯ menu → Size… |
 | Close the Game Bar | – | `Esc` | **B** |
 
 From the main menu you can:

@@ -28,7 +28,7 @@ namespace GameShelf.Widget
         readonly Dictionary<string, GameVM> vms = new Dictionary<string, GameVM>();
         bool scanning;
 
-        const double MinScale = 0.6, MaxScale = 2.2, Step = 0.1;
+        const double MinScale = 0.6, MaxScale = 2.2;
 
         // Slider della dimensione (in un flyout aperto dal menu)
         Slider sizeSlider;
@@ -985,8 +985,6 @@ namespace GameShelf.Widget
                     OpenGameMenu(); return sel >= 0;
                 case VirtualKey.GamepadY:
                     MainMenu.ShowAt(MenuButton); return true;
-                case VirtualKey.GamepadRightShoulder: Zoom(Step); return true;
-                case VirtualKey.GamepadLeftShoulder: Zoom(-Step); return true;
             }
             return false;
         }
