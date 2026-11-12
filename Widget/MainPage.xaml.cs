@@ -199,6 +199,9 @@ namespace GameShelf.Widget
             sb.AppendLine(Loc.T("DETTAGLI DELLA SCANSIONE"));
             foreach (var l in lastDiag.Count == 0 ? new List<string> { Loc.T("nessuna scansione eseguita") } : lastDiag) sb.AppendLine("  " + l);
             sb.AppendLine();
+            sb.AppendLine(Loc.T("PROFILI SCHERMO (in uso: ") + profileKey + ")");
+            foreach (var kv in user.Profiles) sb.AppendLine("  " + kv.Key + ": " + Math.Round(kv.Value.Scale * 100) + "%, " + kv.Value.W + "x" + kv.Value.H);
+            sb.AppendLine();
             sb.AppendLine(Loc.T("INPUT (premi tasti o muovi il controller: i numeri si aggiornano)"));
             sb.AppendLine(Loc.F("  Tasti ricevuti: {0} (dal controller: {1}), ultimo: {2}", keyEvents, padKeyEvents, lastKey));
             sb.AppendLine(Loc.F("  Colonne: {0}, selezione: {1} su {2}", colsInfo, sel, items.Count));
@@ -762,9 +765,11 @@ namespace GameShelf.Widget
         {
             try
             {
+                // Larghezza e altezza ordinate (gli handheld cambiano orientamento), scala di Windows e diagonale arrotondata
                 var d = DisplayInformation.GetForCurrentView();
                 var diag = d.DiagonalSizeInInches;
-                return d.ScreenWidthInRawPixels + "x" + d.ScreenHeightInRawPixels + "@" + Math.Round(d.RawDpiX) + (diag.HasValue ? "/" + Math.Round(diag.Value, 1) : "");
+                uint w = d.ScreenWidthInRawPixels, h = d.ScreenHeightInRawPixels;
+                return Math.Max(w, h) + "x" + Math.Min(w, h) + "@" + (int)d.ResolutionScale + (diag.HasValue ? "/" + Math.Round(diag.Value) : "");
             }
             catch { return "default"; }
         }

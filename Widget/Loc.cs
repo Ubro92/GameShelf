@@ -118,6 +118,7 @@ namespace GameShelf.Widget
             { "  (sorgente disattivata)", "  (source turned off)" },
             { "ICONE CLIENT TROVATE: ", "CLIENT ICONS FOUND: " },
             { "nessuna", "none" },
+            { "PROFILI SCHERMO (in uso: ", "SCREEN PROFILES (in use: " },
             { "DETTAGLI DELLA SCANSIONE", "SCAN DETAILS" },
             { "nessuna scansione eseguita", "no scan performed" },
             { "helper non raggiungibile: {0}", "helper not reachable: {0}" },
