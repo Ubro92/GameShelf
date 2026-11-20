@@ -970,7 +970,9 @@ namespace GameShelf.Widget
                 return false;
             }
 
-            bool controlHasFocus = FocusManager.GetFocusedElement() is Control fc && !(fc is Page);
+            // Se il focus è su un pulsante o altro controllo (non sulla libreria) ci pensa lui
+            var current = FocusManager.GetFocusedElement() as DependencyObject;
+            bool controlHasFocus = current is Control && !(current is Page) && !IsInside(current, Shelf);
             switch (key)
             {
                 case VirtualKey.GamepadA:
