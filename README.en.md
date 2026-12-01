@@ -6,7 +6,7 @@
 
 GameShelf is a small, free widget that shows the games installed on your PC, with their cover art, and lets you launch them with a click or a controller button. Press `Win + G`, pick a game and go: no need to open Steam, Epic and the other launchers one by one.
 
-<!-- Add a screenshot here: ![GameShelf](docs/screenshot.png) -->
+![GameShelf: horizontal covers (top) and vertical covers (bottom)](docs/screenshot.jpg)
 
 It is designed mainly for couch gaming and handheld PCs (like the ROG Ally or Legion Go), but it works just as well with a mouse and keyboard. No account, no ads, nothing to pay for.
 

@@ -6,7 +6,7 @@
 
 GameShelf è un piccolo widget gratuito che mostra i giochi installati sul tuo PC, con le loro copertine, e te li fa avviare con un clic o con un tasto del controller. Premi `Win + G`, scegli il gioco e parti: non serve aprire Steam, Epic o gli altri programmi uno alla volta.
 
-<!-- Aggiungi qui uno screenshot: ![GameShelf](docs/screenshot.png) -->
+![GameShelf: copertine orizzontali (sopra) e verticali (sotto)](docs/screenshot.jpg)
 
 È pensato soprattutto per chi gioca sul divano o con un PC portatile (come ROG Ally o Legion Go), ma funziona benissimo anche con mouse e tastiera. Non ha account, pubblicità né funzioni a pagamento.
 
