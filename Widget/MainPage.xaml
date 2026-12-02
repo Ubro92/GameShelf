@@ -86,7 +86,13 @@
                             <ToggleMenuFlyoutItem Text="Zoom lento" Tag="zoom" Click="EffectAll_Click" />
                             <ToggleMenuFlyoutItem Text="Respiro" Tag="breath" Click="EffectAll_Click" />
                             <ToggleMenuFlyoutItem Text="Nebbia" Tag="fog" Click="EffectAll_Click" />
+                            <ToggleMenuFlyoutItem Text="Fumo" Tag="smoke" Click="EffectAll_Click" />
+                            <ToggleMenuFlyoutItem Text="Brace" Tag="embers" Click="EffectAll_Click" />
                             <ToggleMenuFlyoutItem Text="Particelle" Tag="particles" Click="EffectAll_Click" />
+                            <ToggleMenuFlyoutItem Text="Pioggia" Tag="rain" Click="EffectAll_Click" />
+                            <ToggleMenuFlyoutItem Text="Fulmini" Tag="lightning" Click="EffectAll_Click" />
+                            <ToggleMenuFlyoutItem Text="Vento" Tag="wind" Click="EffectAll_Click" />
+                            <ToggleMenuFlyoutItem Text="Parallasse" Tag="parallax" Click="EffectAll_Click" />
                         </MenuFlyoutSubItem>
                         <MenuFlyoutItem Text="Animazioni sempre attive" Click="Always_Click">
                             <MenuFlyoutItem.Icon><FontIcon x:Name="AlwaysIcon" Glyph="&#xE739;" /></MenuFlyoutItem.Icon>
