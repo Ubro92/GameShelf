@@ -303,6 +303,7 @@ namespace GameShelf.Helper
             }
 
             diag.Add("epic: da manifest " + nItem + ", da LauncherInstalled.dat +" + nDat + ", da .egstore +" + nStore);
+            foreach (var g in found.Values) diag.Add("epic: " + g.Name + " -> " + g.Kind + " " + g.Target);
             return found.Values.ToList();
         }
 
