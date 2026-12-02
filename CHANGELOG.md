@@ -7,11 +7,11 @@
 > Versione di prova: le novità qui sotto non sono ancora state provate a fondo. Se qualcosa non va, apri una segnalazione e allega il testo di **Diagnostica…** (menu ⋯).
 
 ### Novità
-- **Effetti sulle copertine.** Undici effetti animati sopra la copertina, che partono solo sul gioco selezionato: *Riflesso*, *Zoom lento*, *Respiro*, *Nebbia*, *Brace*, *Particelle*, *Pioggia*, *Fulmini*, *Vento* e *Parallasse*. Non modificano l'immagine e non pesano sulla memoria.
+- **Effetti sulle copertine.** Nove effetti animati sopra la copertina, che partono solo sul gioco selezionato: *Riflesso*, *Zoom lento*, *Respiro*, *Nebbia*, *Brace*, *Particelle*, *Pioggia*, *Fulmini* e *Vento*. Non modificano l'immagine e non pesano sulla memoria. Brace, nebbia, pioggia e fulmini sono stati rifatti dopo le prime prove.
   - Per singolo gioco: dal menu del gioco → **Effetto**.
   - Per tutti i giochi: dal menu ⋯ → **Effetti per tutti i giochi** (anche per spegnerli tutti).
 - **Animazioni sempre attive.** Dal menu ⋯ puoi far animare GIF ed effetti su tutte le copertine invece che solo sulla selezionata (consuma di più: pensata per PC potenti).
-- **Animazione GIF per singolo gioco.** Dal menu del gioco → **Animazione GIF…** puoi scegliere una GIF (fino a 8 MB) da un file. Si anima solo quando il gioco è selezionato, gli altri restano fermi.
+- **Animazione GIF per singolo gioco.** Dal menu del gioco → **Animazione GIF…** puoi scegliere una GIF (fino a 8 MB) da un file. È la copertina del gioco: fuori selezione mostra il primo fotogramma, e si anima quando il gioco è selezionato (o sempre, con *Animazioni sempre attive*).
 - **Icona del programma come icona del client.** Nei giochi aggiunti a mano con un `.exe` puoi spuntare "Usa l'icona del programma come icona del client".
 - **Icona del client dagli indirizzi.** Per i giochi aggiunti a mano con un indirizzo (`steam://`, `com.epicgames.launcher://`, `uplay://`, `eadesktop://`, `goggalaxy://`…) il widget riconosce il client e mostra la sua icona.
 
@@ -31,7 +31,7 @@
 > Test version: the changes below have not been thoroughly tested yet. If something is wrong, open an issue and attach the text from **Diagnostics…** (⋯ menu).
 
 ### New
-- **Cover effects.** Eleven animated effects drawn over the cover that only play on the selected game: *Shine*, *Slow zoom*, *Breathing*, *Fog*, *Embers*, *Particles*, *Rain*, *Lightning*, *Wind* and *Parallax*. They don't alter the image and don't use extra memory.
+- **Cover effects.** Nine animated effects drawn over the cover that only play on the selected game: *Shine*, *Slow zoom*, *Breathing*, *Fog*, *Embers*, *Particles*, *Rain*, *Lightning* and *Wind*. They don't alter the image and don't use extra memory.
   - Per game: game menu → **Effect**.
   - For all games: ⋯ menu → **Effects for all games** (also to turn them all off).
 - **Always-on animations.** From the ⋯ menu you can make GIFs and effects run on every cover instead of only the selected one (uses more power: meant for powerful PCs).

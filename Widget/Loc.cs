@@ -60,7 +60,6 @@ namespace GameShelf.Widget
             { "Pioggia", "Rain" },
             { "Fulmini", "Lightning" },
             { "Vento", "Wind" },
-            { "Parallasse", "Parallax" },
             { "Rimuovi animazione", "Remove animation" },
             { "Scegli la GIF nella finestra che si apre…", "Pick a GIF in the window that opens…" },
             { "Animazione impostata: parte quando il gioco è selezionato", "Animation set: it plays when the game is selected" },

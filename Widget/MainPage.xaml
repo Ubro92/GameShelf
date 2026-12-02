@@ -91,7 +91,6 @@
                             <ToggleMenuFlyoutItem Text="Pioggia" Tag="rain" Click="EffectAll_Click" />
                             <ToggleMenuFlyoutItem Text="Fulmini" Tag="lightning" Click="EffectAll_Click" />
                             <ToggleMenuFlyoutItem Text="Vento" Tag="wind" Click="EffectAll_Click" />
-                            <ToggleMenuFlyoutItem Text="Parallasse" Tag="parallax" Click="EffectAll_Click" />
                         </MenuFlyoutSubItem>
                         <MenuFlyoutItem Text="Animazioni sempre attive" Click="Always_Click">
                             <MenuFlyoutItem.Icon><FontIcon x:Name="AlwaysIcon" Glyph="&#xE739;" /></MenuFlyoutItem.Icon>

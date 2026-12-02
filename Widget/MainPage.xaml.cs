@@ -355,11 +355,32 @@ namespace GameShelf.Widget
                 ring.Visibility = focused ? Visibility.Visible : Visibility.Collapsed;
             if (root.FindName("GifImage") is Image gif)
             {
-                // la GIF parte solo sul gioco selezionato (o sotto il mouse) e si libera subito dopo
-                bool play = (focused || hover || user.AlwaysAnimate) && vm.HasGif;
-                if (play && gif.Source == null) gif.Source = new BitmapImage(vm.GifUri) { DecodePixelWidth = (int)Math.Ceiling(vm.TileWidth * 1.5) };
-                else if (!play && gif.Source != null) gif.Source = null;
-                gif.Visibility = play ? Visibility.Visible : Visibility.Collapsed;
+                // con una GIF impostata, la GIF È la copertina: fuori selezione mostra il primo fotogramma e si anima su selezione, mouse o "sempre attive"
+                bool play = focused || hover || user.AlwaysAnimate;
+                if (!vm.HasGif)
+                {
+                    gif.Source = null;
+                    gif.Visibility = Visibility.Collapsed;
+                }
+                else
+                {
+                    if (!(gif.Source is BitmapImage bmp))
+                    {
+                        bmp = new BitmapImage { AutoPlay = false, DecodePixelWidth = (int)Math.Ceiling(vm.TileWidth * 1.5) };
+                        bmp.ImageOpened += (s2, e2) =>
+                        {
+                            bool now = vm.Selected || ((c.Tag as TileState)?.Hover ?? false) || user.AlwaysAnimate;
+                            if (now && bmp.IsAnimatedBitmap) bmp.Play();
+                        };
+                        bmp.UriSource = vm.GifUri;
+                        gif.Source = bmp;
+                    }
+                    else if (bmp.IsAnimatedBitmap)
+                    {
+                        if (play) bmp.Play(); else bmp.Stop();
+                    }
+                    gif.Visibility = Visibility.Visible;
+                }
             }
             if (c.Tag is TileState st && root.FindName("FxHost") is FrameworkElement host && root.FindName("ArtImage") is FrameworkElement art)
             {
@@ -599,7 +620,7 @@ namespace GameShelf.Widget
 
             var fx = new MenuFlyoutSubItem { Text = Loc.T("Effetto") };
             string current = user.Effects.TryGetValue(g.Id, out var cur) ? cur : "";
-            foreach (var (key, label) in new[] { ("", "Predefinito"), ("none", "Nessuno"), ("shine", "Riflesso"), ("zoom", "Zoom lento"), ("breath", "Respiro"), ("fog", "Nebbia"), ("embers", "Brace"), ("particles", "Particelle"), ("rain", "Pioggia"), ("lightning", "Fulmini"), ("wind", "Vento"), ("parallax", "Parallasse") })
+            foreach (var (key, label) in new[] { ("", "Predefinito"), ("none", "Nessuno"), ("shine", "Riflesso"), ("zoom", "Zoom lento"), ("breath", "Respiro"), ("fog", "Nebbia"), ("embers", "Brace"), ("particles", "Particelle"), ("rain", "Pioggia"), ("lightning", "Fulmini"), ("wind", "Vento") })
             {
                 var choice = new ToggleMenuFlyoutItem { Text = Loc.T(label), IsChecked = current == key };
                 choice.Click += (s, e) => SetEffect(g, key);
