@@ -120,7 +120,7 @@ namespace GameShelf.Helper
         // ----------------------------------------------------------------- Epic
         static Game EpicGame(string app, string ns, string item, string name, string loc, string exe)
         {
-            if (string.IsNullOrEmpty(app) || string.IsNullOrEmpty(ns) || string.IsNullOrEmpty(item)) return null;
+            if (string.IsNullOrEmpty(app)) return null;
             string icon = null;
             if (!string.IsNullOrEmpty(loc))
                 icon = !string.IsNullOrEmpty(exe) ? Path.Combine(loc, exe) : BiggestExe(loc);
@@ -130,7 +130,8 @@ namespace GameShelf.Helper
                 Name = string.IsNullOrWhiteSpace(name) ? (string.IsNullOrEmpty(loc) ? app : BestTitle(Path.GetFileName(loc.TrimEnd('\\')), icon)) : name,
                 Source = "epic",
                 Kind = "uri",
-                Target = "com.epicgames.launcher://apps/" + ns + ":" + item + ":" + app + "?action=launch", // stessa forma che funziona a mano con GTA V (senza "silent", che salta il passaggio dal launcher)
+                // stessa forma che funziona a mano con GTA V (senza "silent", che salta il passaggio dal launcher); se mancano gli altri dati basta il nome dell'app
+                Target = "com.epicgames.launcher://apps/" + (string.IsNullOrEmpty(ns) || string.IsNullOrEmpty(item) ? app : ns + ":" + item + ":" + app) + "?action=launch",
                 IconPath = icon
             };
         }
@@ -297,6 +298,17 @@ namespace GameShelf.Helper
                         };
                         nStore++;
                         diag.Add("epic: " + dir + " - dati .egstore non validi, avvio diretto");
+                        try
+                        {
+                            var store = Path.Combine(dir, ".egstore");
+                            diag.Add("epic:   .egstore: " + string.Join(", ", Directory.GetFiles(store).Select(Path.GetFileName)));
+                            foreach (var f in Directory.GetFiles(store, "*.mancpn"))
+                            {
+                                var text = File.ReadAllText(f);
+                                diag.Add("epic:   " + Path.GetFileName(f) + ": " + (text.Length > 300 ? text.Substring(0, 300) : text));
+                            }
+                        }
+                        catch (Exception ex) { diag.Add("epic:   .egstore: " + ex.Message); }
                     }
                     else diag.Add("epic: " + dir + " - nessun dato e nessun eseguibile");
                 }
