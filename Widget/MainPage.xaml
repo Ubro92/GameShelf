@@ -88,6 +88,9 @@
                             <ToggleMenuFlyoutItem Text="Nebbia" Tag="fog" Click="EffectAll_Click" />
                             <ToggleMenuFlyoutItem Text="Particelle" Tag="particles" Click="EffectAll_Click" />
                         </MenuFlyoutSubItem>
+                        <MenuFlyoutItem Text="Animazioni sempre attive" Click="Always_Click">
+                            <MenuFlyoutItem.Icon><FontIcon x:Name="AlwaysIcon" Glyph="&#xE739;" /></MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
                         <MenuFlyoutSubItem Text="Lingua">
                             <MenuFlyoutSubItem.Icon><FontIcon Glyph="&#xE774;" /></MenuFlyoutSubItem.Icon>
                             <ToggleMenuFlyoutItem x:Name="LangIt" Text="Italiano" Tag="it" Click="Lang_Click" />

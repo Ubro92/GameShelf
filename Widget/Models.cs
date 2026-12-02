@@ -43,6 +43,7 @@ namespace GameShelf.Widget
         };
         public bool ShowHidden;
         public bool HideNames;                   // con la copertina il nome non compare mai (resta dove manca la copertina)
+        public bool AlwaysAnimate;               // GIF ed effetti su tutte le tessere, non solo sulla selezionata (più consumo)
         public string BadgeCorner = "tl";        // angolo dell'icona del client: tl | tr | bl | br | none
         public string Lang;                      // it | en (vuoto = lingua di Windows)
 

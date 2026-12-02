@@ -356,19 +356,25 @@ namespace GameShelf.Widget
             if (root.FindName("GifImage") is Image gif)
             {
                 // la GIF parte solo sul gioco selezionato (o sotto il mouse) e si libera subito dopo
-                bool play = (focused || hover) && vm.HasGif;
+                bool play = (focused || hover || user.AlwaysAnimate) && vm.HasGif;
                 if (play && gif.Source == null) gif.Source = new BitmapImage(vm.GifUri) { DecodePixelWidth = (int)Math.Ceiling(vm.TileWidth * 1.5) };
                 else if (!play && gif.Source != null) gif.Source = null;
                 gif.Visibility = play ? Visibility.Visible : Visibility.Collapsed;
             }
             if (c.Tag is TileState st && root.FindName("FxHost") is FrameworkElement host && root.FindName("ArtImage") is FrameworkElement art)
             {
-                // l'effetto esiste solo mentre il gioco è selezionato (o sotto il mouse)
-                string want = focused || hover ? EffectFor(vm.G.Id) : null;
+                // l'effetto esiste solo mentre il gioco è selezionato (o sotto il mouse), a meno che l'utente voglia le animazioni sempre
+                string want = focused || hover || user.AlwaysAnimate ? EffectFor(vm.G.Id) : null;
                 if (want != st.Fx)
                 {
                     if (st.Fx != null) Effects.Stop(art, host);
                     st.Fx = want != null && Effects.Start(root, art, host, want) ? want : null;
+                    if (want != null && st.Fx == null) // tessera non ancora dimensionata: riprova appena lo è
+                    {
+                        SizeChangedEventHandler retry = null;
+                        retry = (o, a) => { host.SizeChanged -= retry; UpdateTile(c); };
+                        host.SizeChanged += retry;
+                    }
                 }
             }
             if (root.FindName("TitleBar") is UIElement bar)
@@ -593,7 +599,7 @@ namespace GameShelf.Widget
 
             var fx = new MenuFlyoutSubItem { Text = Loc.T("Effetto") };
             string current = user.Effects.TryGetValue(g.Id, out var cur) ? cur : "";
-            foreach (var (key, label) in new[] { ("", "Come per tutti i giochi"), ("none", "Nessuno"), ("shine", "Riflesso"), ("zoom", "Zoom lento"), ("breath", "Respiro"), ("fog", "Nebbia"), ("particles", "Particelle") })
+            foreach (var (key, label) in new[] { ("", "Predefinito"), ("none", "Nessuno"), ("shine", "Riflesso"), ("zoom", "Zoom lento"), ("breath", "Respiro"), ("fog", "Nebbia"), ("particles", "Particelle") })
             {
                 var choice = new ToggleMenuFlyoutItem { Text = Loc.T(label), IsChecked = current == key };
                 choice.Click += (s, e) => SetEffect(g, key);
@@ -1073,6 +1079,7 @@ namespace GameShelf.Widget
             MenuXbox.IsChecked = On("xbox");
             HiddenIcon.Glyph = user.ShowHidden ? "\uE73A" : "\uE739"; // casella spuntata / vuota
             NamesIcon.Glyph = user.HideNames ? "\uE73A" : "\uE739";
+            AlwaysIcon.Glyph = user.AlwaysAnimate ? "\uE73A" : "\uE739";
             CornerTl.IsChecked = user.BadgeCorner == "tl";
             CornerTr.IsChecked = user.BadgeCorner == "tr";
             CornerBl.IsChecked = user.BadgeCorner == "bl";
@@ -1096,6 +1103,15 @@ namespace GameShelf.Widget
             user.HideNames = !user.HideNames;
             await SaveUser();
             Rebuild();
+        }
+
+        async void Always_Click(object s, RoutedEventArgs e)
+        {
+            user.AlwaysAnimate = !user.AlwaysAnimate;
+            AlwaysIcon.Glyph = user.AlwaysAnimate ? "\uE73A" : "\uE739";
+            await SaveUser();
+            foreach (var v in vms.Values)
+                if (Shelf.ContainerFromItem(v) is GridViewItem ci) UpdateTile(ci);
         }
 
         async void Corner_Click(object s, RoutedEventArgs e)
