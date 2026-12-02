@@ -1,18 +1,14 @@
 using System;
 using System.Numerics;
-using System.Threading.Tasks;
-using Windows.Graphics.Imaging;
-using Windows.Storage.Streams;
 using Windows.UI;
 using Windows.UI.Composition;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Hosting;
-using Windows.UI.Xaml.Media;
 
 namespace GameShelf.Widget
 {
     /// <summary>
-    /// Effetti animati sopra la copertina (riflesso, zoom, respiro, nebbia, fumo, brace, particelle, pioggia, fulmini, vento, parallasse).
+    /// Effetti animati sopra la copertina (riflesso, zoom, respiro, nebbia, brace, particelle, pioggia, fulmini, vento, parallasse).
     /// Sono strati disegnati dalla scheda grafica con la composizione di Windows: la copertina non viene modificata
     /// e l'effetto esiste solo finché il gioco è selezionato.
     /// </summary>
@@ -37,14 +33,13 @@ namespace GameShelf.Widget
                 case "shine": Shine(c, layer, w, h); break;
                 case "zoom": Zoom(c, root, art, w, h, 1.10f, 14); break;
                 case "breath": Zoom(c, root, art, w, h, 1.03f, 4); Vignette(c, layer, w, h); break;
-                case "fog": if (Light == null) return false; Fog(c, layer, w, h); break;
-                case "smoke": if (Dark == null) return false; Smoke(c, layer, w, h); break;
+                case "fog": Fog(c, layer, w, h); break;
                 case "embers": Embers(c, layer, w, h); break;
                 case "particles": Particles(c, layer, w, h); break;
                 case "rain": Rain(c, layer, w, h); break;
                 case "lightning": Lightning(c, layer, w, h); break;
                 case "wind": Drift(c, root, art, w, h, 1.05f, w * 0.014f, 0, 3.6); Wind(c, layer, w, h); break;
-                case "parallax": if (Light == null) return false; Drift(c, root, art, w, h, 1.09f, w * 0.024f, h * 0.015f, 16); Haze(c, layer, w, h); break;
+                case "parallax": Drift(c, root, art, w, h, 1.09f, w * 0.024f, h * 0.015f, 16); Haze(c, layer, w, h); break;
                 default: return false;
             }
 
@@ -133,72 +128,6 @@ namespace GameShelf.Widget
             layer.Children.InsertAtTop(shade);
         }
 
-        // ------------------------------------------------------------------ texture di nuvole
-
-        // Rumore morbido generato una volta sola (256x256, bianco e grigio scuro con trasparenza): è la "materia" di nebbia, fumo e foschia.
-        static LoadedImageSurface Light, Dark;
-        static IRandomAccessStream keepLight, keepDark;
-
-        /// <summary>Prepara le texture di nebbia e fumo. Va chiamata una volta all'avvio; finché non è finita questi due effetti non partono.</summary>
-        public static async Task PrepareAsync()
-        {
-            if (Light != null) return;
-            keepLight = await Encode(255);
-            keepDark = await Encode(60);
-            Light = LoadedImageSurface.StartLoadFromStream(keepLight);
-            Dark = LoadedImageSurface.StartLoadFromStream(keepDark);
-        }
-
-        static async Task<IRandomAccessStream> Encode(byte gray)
-        {
-            const int N = 256;
-            var rnd = new Random(7);
-            int[] periods = { 4, 8, 16, 32 };
-            var lattice = new float[periods.Length][];
-            for (int o = 0; o < periods.Length; o++)
-            {
-                lattice[o] = new float[periods[o] * periods[o]];
-                for (int i = 0; i < lattice[o].Length; i++) lattice[o][i] = (float)rnd.NextDouble();
-            }
-
-            var px = new byte[N * N * 4];
-            for (int y = 0; y < N; y++)
-                for (int x = 0; x < N; x++)
-                {
-                    float v = 0, amp = 0.5f, sum = 0;
-                    for (int o = 0; o < periods.Length; o++, amp /= 2)
-                    {
-                        int n = periods[o];
-                        float fx = (float)x / N * n, fy = (float)y / N * n;
-                        int ix = (int)fx, iy = (int)fy;
-                        float tx = fx - ix, ty = fy - iy;
-                        tx = tx * tx * (3 - 2 * tx); ty = ty * ty * (3 - 2 * ty); // raccordo morbido, e il bordo si ripete senza stacchi
-                        float a = lattice[o][iy % n * n + ix % n], b = lattice[o][iy % n * n + (ix + 1) % n];
-                        float c = lattice[o][(iy + 1) % n * n + ix % n], d = lattice[o][(iy + 1) % n * n + (ix + 1) % n];
-                        v += amp * ((a + (b - a) * tx) + ((c + (d - c) * tx) - (a + (b - a) * tx)) * ty);
-                        sum += amp;
-                    }
-                    float alpha = Math.Max(0, Math.Min(1, (v / sum - 0.36f) * 2.4f)) * 0.9f;
-                    int k = (y * N + x) * 4;
-                    px[k] = px[k + 1] = px[k + 2] = (byte)(gray * alpha); // colore già moltiplicato per la trasparenza
-                    px[k + 3] = (byte)(alpha * 255);
-                }
-
-            var ms = new InMemoryRandomAccessStream();
-            var enc = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, ms);
-            enc.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied, N, N, 96, 96, px);
-            await enc.FlushAsync();
-            ms.Seek(0);
-            return ms;
-        }
-
-        static CompositionSurfaceBrush Cloud(Compositor c, LoadedImageSurface surface)
-        {
-            var b = c.CreateSurfaceBrush(surface);
-            b.Stretch = CompositionStretch.Fill;
-            return b;
-        }
-
         static float R(float a, float b) => a + (float)Rng.NextDouble() * (b - a);
 
         static ScalarKeyFrameAnimation Forever(Compositor c, double seconds, double delay = 0)
@@ -212,88 +141,27 @@ namespace GameShelf.Widget
 
         static CubicBezierEasingFunction Soft(Compositor c) => c.CreateCubicBezierEasingFunction(new Vector2(0.37f, 0), new Vector2(0.63f, 1));
 
-        /// <summary>Un banco di nuvole che va avanti e indietro lentamente, con respiro e dissolvenza.</summary>
-        static void Bank(Compositor c, ContainerVisual layer, LoadedImageSurface tex, float w, float h, float sw, float sh, float y, float alpha, float travel, double seconds, double delay, bool reverse)
-        {
-            var s = c.CreateSpriteVisual();
-            s.Brush = Cloud(c, tex);
-            s.Size = new Vector2(sw, sh);
-            s.CenterPoint = new Vector3(sw / 2, sh / 2, 0);
-            float x0 = -(sw - w) / 2;
-            s.Offset = new Vector3(x0, y, 0);
-            s.Opacity = alpha;
-
-            float from = x0 + (reverse ? travel : -travel), to = x0 + (reverse ? -travel : travel);
-            var drift = Forever(c, seconds, delay);
-            drift.InsertKeyFrame(0f, from);
-            drift.InsertKeyFrame(0.5f, to, Soft(c));
-            drift.InsertKeyFrame(1f, from, Soft(c));
-            s.StartAnimation("Offset.X", drift);
-
-            var breathe = c.CreateVector3KeyFrameAnimation();
-            breathe.InsertKeyFrame(0f, new Vector3(1, 1, 1));
-            breathe.InsertKeyFrame(0.5f, new Vector3(1.12f, 1.25f, 1), Soft(c));
-            breathe.InsertKeyFrame(1f, new Vector3(1, 1, 1), Soft(c));
-            breathe.Duration = TimeSpan.FromSeconds(seconds * 0.8);
-            breathe.IterationBehavior = AnimationIterationBehavior.Forever;
-            s.StartAnimation("Scale", breathe);
-            layer.Children.InsertAtTop(s);
-        }
-
-        // ------------------------------------------------------------------ atmosfera
-
-        /// <summary>Nebbia chiara e densa nella metà bassa, in due strati che scorrono in versi opposti.</summary>
+        /// <summary>Banchi di nebbia chiara che scorrono lentamente da sinistra a destra.</summary>
         static void Fog(Compositor c, ContainerVisual layer, float w, float h)
-        {
-            Bank(c, layer, Light, w, h, w * 2.2f, h * 0.75f, h * 0.38f, 0.85f, w * 0.30f, 22, 0, false);
-            Bank(c, layer, Light, w, h, w * 1.9f, h * 0.55f, h * 0.62f, 0.95f, w * 0.22f, 15, 0, true);
-            Bank(c, layer, Light, w, h, w * 2.0f, h * 0.45f, h * 0.05f, 0.35f, w * 0.18f, 28, 0, true);
-        }
-
-        /// <summary>Fumo scuro che sale dal basso, si allarga e svanisce.</summary>
-        static void Smoke(Compositor c, ContainerVisual layer, float w, float h)
         {
             for (int i = 0; i < 4; i++)
             {
-                float sw = w * R(1.2f, 1.6f), sh = h * R(0.7f, 0.95f);
-                var s = c.CreateSpriteVisual();
-                s.Brush = Cloud(c, Dark);
-                s.Size = new Vector2(sw, sh);
-                s.CenterPoint = new Vector3(sw / 2, sh / 2, 0);
-                float x = -(sw - w) / 2 + R(-w * 0.15f, w * 0.15f);
-                s.Offset = new Vector3(x, h, 0);
-                s.Opacity = 0;
-                double secs = R(9, 13), delay = i * 2.4;
+                float sw = w * (1.0f + (float)Rng.NextDouble() * 0.4f), sh = h * (0.45f + (float)Rng.NextDouble() * 0.3f);
+                var blob = Blob(c, sw, sh, Color.FromArgb(255, 232, 238, 244), 0.30f);
+                blob.Offset = new Vector3(-sw, (float)Rng.NextDouble() * (h - sh * 0.5f) - sh * 0.25f, 0);
 
-                var rise = Forever(c, secs, delay);
-                rise.InsertKeyFrame(0f, h * 0.55f);
-                rise.InsertKeyFrame(1f, -sh * 0.55f, c.CreateLinearEasingFunction());
-                var sway = Forever(c, secs, delay);
-                sway.InsertKeyFrame(0f, x);
-                sway.InsertKeyFrame(1f, x + R(-w * 0.25f, w * 0.25f), Soft(c));
-                var fade = Forever(c, secs, delay);
-                fade.InsertKeyFrame(0f, 0);
-                fade.InsertKeyFrame(0.25f, 0.8f);
-                fade.InsertKeyFrame(0.7f, 0.55f);
-                fade.InsertKeyFrame(1f, 0);
-                var grow = c.CreateVector3KeyFrameAnimation();
-                grow.InsertKeyFrame(0f, new Vector3(0.8f, 0.8f, 1));
-                grow.InsertKeyFrame(1f, new Vector3(1.4f, 1.4f, 1), c.CreateLinearEasingFunction());
-                grow.Duration = TimeSpan.FromSeconds(secs); grow.DelayTime = TimeSpan.FromSeconds(delay); grow.IterationBehavior = AnimationIterationBehavior.Forever;
-                var turn = Forever(c, secs, delay);
-                turn.InsertKeyFrame(0f, 0);
-                turn.InsertKeyFrame(1f, R(-12, 12), c.CreateLinearEasingFunction());
-
-                s.StartAnimation("Offset.Y", rise);
-                s.StartAnimation("Offset.X", sway);
-                s.StartAnimation("Opacity", fade);
-                s.StartAnimation("Scale", grow);
-                s.StartAnimation("RotationAngleInDegrees", turn);
-                layer.Children.InsertAtTop(s);
+                var drift = c.CreateScalarKeyFrameAnimation();
+                drift.InsertKeyFrame(0f, -sw);
+                drift.InsertKeyFrame(1f, w, c.CreateLinearEasingFunction());
+                drift.Duration = TimeSpan.FromSeconds(16 + Rng.NextDouble() * 12);
+                drift.DelayTime = TimeSpan.FromSeconds(Rng.NextDouble() * 6);
+                drift.IterationBehavior = AnimationIterationBehavior.Forever;
+                blob.StartAnimation("Offset.X", drift);
+                layer.Children.InsertAtTop(blob);
             }
         }
 
-        /// <summary>Foschia in primo piano che si muove più della copertina, in senso opposto: dà profondità al parallasse.</summary>
+        /// <summary>Ombra in basso e foschia in primo piano che si muove in senso opposto alla copertina: dà profondità al parallasse.</summary>
         static void Haze(Compositor c, ContainerVisual layer, float w, float h)
         {
             var shade = c.CreateLinearGradientBrush();
@@ -306,7 +174,14 @@ namespace GameShelf.Widget
             floor.Offset = new Vector3(0, h * 0.5f, 0);
             layer.Children.InsertAtTop(floor);
 
-            Bank(c, layer, Light, w, h, w * 1.6f, h * 0.45f, h * 0.62f, 0.55f, w * 0.12f, 16, 0, true);
+            var slide = Forever(c, 16);
+            slide.InsertKeyFrame(0f, -w * 0.06f);
+            slide.InsertKeyFrame(0.5f, w * 0.06f, Soft(c));
+            slide.InsertKeyFrame(1f, -w * 0.06f, Soft(c));
+            var mist = Blob(c, w * 1.4f, h * 0.5f, Color.FromArgb(255, 230, 236, 244), 0.35f);
+            mist.Offset = new Vector3(-w * 0.2f, h * 0.6f, 0);
+            mist.StartAnimation("Offset.X", slide);
+            layer.Children.InsertAtTop(mist);
         }
 
         // ------------------------------------------------------------------ pioggia, vento, brace, fulmini
@@ -377,47 +252,84 @@ namespace GameShelf.Widget
             }
         }
 
-        /// <summary>Scintille arancioni che salgono con sfarfallio, sopra un bagliore caldo in basso.</summary>
+        /// <summary>Fiamme che guizzano dal basso (lingue di fuoco sovrapposte) con scintille che salgono.</summary>
         static void Embers(Compositor c, ContainerVisual layer, float w, float h)
         {
             var glow = c.CreateLinearGradientBrush();
             glow.StartPoint = new Vector2(0, 1); glow.EndPoint = new Vector2(0, 0);
-            glow.ColorStops.Add(c.CreateColorGradientStop(0f, Color.FromArgb(95, 255, 110, 20)));
-            glow.ColorStops.Add(c.CreateColorGradientStop(1f, Color.FromArgb(0, 255, 110, 20)));
+            glow.ColorStops.Add(c.CreateColorGradientStop(0f, Color.FromArgb(100, 255, 90, 10)));
+            glow.ColorStops.Add(c.CreateColorGradientStop(1f, Color.FromArgb(0, 255, 90, 10)));
             var floor = c.CreateSpriteVisual();
             floor.Brush = glow;
-            floor.Size = new Vector2(w, h * 0.4f);
-            floor.Offset = new Vector3(0, h * 0.6f, 0);
-            var pulse = Forever(c, 2.4);
-            pulse.InsertKeyFrame(0f, 0.55f);
-            pulse.InsertKeyFrame(0.5f, 1f, Soft(c));
-            pulse.InsertKeyFrame(1f, 0.55f, Soft(c));
-            floor.StartAnimation("Opacity", pulse);
+            floor.Size = new Vector2(w, h * 0.35f);
+            floor.Offset = new Vector3(0, h * 0.65f, 0);
             layer.Children.InsertAtTop(floor);
 
-            for (int i = 0; i < 28; i++)
+            // ogni lingua: centro giallo, poi arancio, poi rosso che sfuma; si allunga e si accorcia a ritmo diverso
+            var flame = c.CreateRadialGradientBrush();
+            flame.EllipseCenter = new Vector2(0.5f, 0.7f);
+            flame.EllipseRadius = new Vector2(0.5f, 0.7f);
+            flame.ColorStops.Add(c.CreateColorGradientStop(0f, Color.FromArgb(225, 255, 235, 120)));
+            flame.ColorStops.Add(c.CreateColorGradientStop(0.3f, Color.FromArgb(165, 255, 150, 30)));
+            flame.ColorStops.Add(c.CreateColorGradientStop(0.7f, Color.FromArgb(75, 215, 50, 10)));
+            flame.ColorStops.Add(c.CreateColorGradientStop(1f, Color.FromArgb(0, 160, 20, 0)));
+
+            float u = Math.Min(w, h); // lato corto: con copertine orizzontali le fiamme restano strette
+            int n = Math.Min(32, (int)Math.Round(14 * w / u));
+            for (int i = 0; i < n; i++)
             {
-                float size = R(3, 8);
-                var e = Blob(c, size, size, Color.FromArgb(255, 255, (byte)Rng.Next(110, 200), 40), 1f);
-                float x = R(0, w), y = h + 6;
+                float fw = u * R(0.14f, 0.24f), fh = h * R(0.22f, 0.42f);
+                var f = c.CreateSpriteVisual();
+                f.Brush = flame;
+                f.Size = new Vector2(fw, fh);
+                f.CenterPoint = new Vector3(fw / 2, fh, 0);
+                f.Offset = new Vector3((i + 0.5f) / n * w - fw / 2 + R(-w * 0.04f, w * 0.04f), h - fh * 0.8f, 0);
+
+                var lick = c.CreateVector3KeyFrameAnimation();
+                lick.InsertKeyFrame(0f, new Vector3(R(0.85f, 1f), R(0.7f, 0.9f), 1));
+                lick.InsertKeyFrame(0.35f, new Vector3(R(0.8f, 1.1f), R(1.0f, 1.25f), 1), Soft(c));
+                lick.InsertKeyFrame(0.7f, new Vector3(R(0.9f, 1.15f), R(0.75f, 1.0f), 1), Soft(c));
+                lick.InsertKeyFrame(1f, new Vector3(R(0.85f, 1f), R(0.7f, 0.9f), 1), Soft(c));
+                lick.Duration = TimeSpan.FromSeconds(R(0.45f, 0.95f));
+                lick.DelayTime = TimeSpan.FromSeconds(R(0, 0.6f));
+                lick.IterationBehavior = AnimationIterationBehavior.Forever;
+                f.StartAnimation("Scale", lick);
+
+                var sway = Forever(c, R(0.7f, 1.4f));
+                sway.InsertKeyFrame(0f, -6);
+                sway.InsertKeyFrame(0.5f, 6, Soft(c));
+                sway.InsertKeyFrame(1f, -6, Soft(c));
+                f.StartAnimation("RotationAngleInDegrees", sway);
+
+                var flick = Forever(c, R(0.3f, 0.6f));
+                flick.InsertKeyFrame(0f, 0.75f);
+                flick.InsertKeyFrame(0.5f, 1f);
+                flick.InsertKeyFrame(1f, 0.75f);
+                f.StartAnimation("Opacity", flick);
+                layer.Children.InsertAtTop(f);
+            }
+
+            for (int i = 0; i < 18; i++)
+            {
+                float size = R(2.5f, 6);
+                var e = Blob(c, size, size, Color.FromArgb(255, 255, (byte)Rng.Next(150, 225), 60), 1f);
+                float x = R(0, w), y = h * R(0.8f, 1f);
                 e.Offset = new Vector3(x, y, 0);
                 e.Opacity = 0;
-                double secs = R(3.5f, 7.5f), delay = R(0, 5);
+                double secs = R(1.8f, 3.8f), delay = R(0, 3);
 
                 var up = Forever(c, secs, delay);
                 up.InsertKeyFrame(0f, y);
-                up.InsertKeyFrame(1f, y - h * R(0.55f, 1.15f), c.CreateLinearEasingFunction());
+                up.InsertKeyFrame(1f, y - h * R(0.5f, 1.0f), c.CreateLinearEasingFunction());
                 var side = Forever(c, secs, delay);
                 side.InsertKeyFrame(0f, x);
-                side.InsertKeyFrame(0.5f, x + R(-18, 30), Soft(c));
-                side.InsertKeyFrame(1f, x + R(-10, 60), Soft(c));
+                side.InsertKeyFrame(0.5f, x + R(-15, 25), Soft(c));
+                side.InsertKeyFrame(1f, x + R(-10, 45), Soft(c));
                 var flick = Forever(c, secs, delay);
                 flick.InsertKeyFrame(0f, 0);
                 flick.InsertKeyFrame(0.1f, 1);
-                flick.InsertKeyFrame(0.3f, 0.45f);
-                flick.InsertKeyFrame(0.5f, 1);
-                flick.InsertKeyFrame(0.7f, 0.4f);
-                flick.InsertKeyFrame(0.9f, 0.8f);
+                flick.InsertKeyFrame(0.4f, 0.5f);
+                flick.InsertKeyFrame(0.6f, 1);
                 flick.InsertKeyFrame(1f, 0);
                 e.StartAnimation("Offset.Y", up);
                 e.StartAnimation("Offset.X", side);
@@ -445,17 +357,18 @@ namespace GameShelf.Widget
             group.Opacity = 0;
 
             var flash = c.CreateSpriteVisual();
-            flash.Brush = c.CreateColorBrush(Color.FromArgb(105, 205, 222, 255));
+            flash.Brush = c.CreateColorBrush(Color.FromArgb(85, 205, 222, 255));
             flash.Size = new Vector2(w, h);
             group.Children.InsertAtTop(flash);
 
             // saetta: segmenti sottili con un po' di bagliore, dall'alto verso il basso, più un ramo
+            float u = Math.Min(w, h);
             var p = new Vector2(w * R(0.2f, 0.8f), 0);
             int steps = 8;
             Vector2 branchFrom = p;
             for (int i = 0; i < steps; i++)
             {
-                var q = new Vector2(p.X + R(-w * 0.09f, w * 0.09f), p.Y + h * R(0.6f, 0.9f) / steps);
+                var q = new Vector2(p.X + R(-u * 0.09f, u * 0.09f), p.Y + h * R(0.6f, 0.9f) / steps);
                 Segment(c, group, p, q);
                 if (i == 3) branchFrom = q;
                 p = q;
@@ -464,7 +377,7 @@ namespace GameShelf.Widget
             float dir = Rng.Next(2) == 0 ? -1 : 1;
             for (int i = 0; i < 3; i++)
             {
-                var q = new Vector2(b.X + dir * R(w * 0.03f, w * 0.08f), b.Y + h * R(0.04f, 0.09f));
+                var q = new Vector2(b.X + dir * R(u * 0.03f, u * 0.08f), b.Y + h * R(0.04f, 0.09f));
                 Segment(c, group, b, q);
                 b = q;
             }

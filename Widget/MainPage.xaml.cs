@@ -107,7 +107,6 @@ namespace GameShelf.Widget
             ApplyView();
             ApplyLanguage();
             CheckProfile();
-            _ = PrepareEffectsAsync();
             SizeChanged += (s2, e2) => { if (profileKey == null) return; CheckProfile(); ScheduleResize(); };
             try
             {
@@ -600,7 +599,7 @@ namespace GameShelf.Widget
 
             var fx = new MenuFlyoutSubItem { Text = Loc.T("Effetto") };
             string current = user.Effects.TryGetValue(g.Id, out var cur) ? cur : "";
-            foreach (var (key, label) in new[] { ("", "Predefinito"), ("none", "Nessuno"), ("shine", "Riflesso"), ("zoom", "Zoom lento"), ("breath", "Respiro"), ("fog", "Nebbia"), ("smoke", "Fumo"), ("embers", "Brace"), ("particles", "Particelle"), ("rain", "Pioggia"), ("lightning", "Fulmini"), ("wind", "Vento"), ("parallax", "Parallasse") })
+            foreach (var (key, label) in new[] { ("", "Predefinito"), ("none", "Nessuno"), ("shine", "Riflesso"), ("zoom", "Zoom lento"), ("breath", "Respiro"), ("fog", "Nebbia"), ("embers", "Brace"), ("particles", "Particelle"), ("rain", "Pioggia"), ("lightning", "Fulmini"), ("wind", "Vento"), ("parallax", "Parallasse") })
             {
                 var choice = new ToggleMenuFlyoutItem { Text = Loc.T(label), IsChecked = current == key };
                 choice.Click += (s, e) => SetEffect(g, key);
@@ -1104,15 +1103,6 @@ namespace GameShelf.Widget
             user.HideNames = !user.HideNames;
             await SaveUser();
             Rebuild();
-        }
-
-        // Le texture di nebbia e fumo si preparano una volta; poi le tessere che le aspettavano si aggiornano
-        async Task PrepareEffectsAsync()
-        {
-            try { await Effects.PrepareAsync(); }
-            catch { return; }
-            foreach (var v in vms.Values)
-                if (Shelf.ContainerFromItem(v) is GridViewItem ci) UpdateTile(ci);
         }
 
         async void Always_Click(object s, RoutedEventArgs e)

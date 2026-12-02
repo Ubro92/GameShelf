@@ -163,10 +163,12 @@ namespace GameShelf.Helper
             try
             {
                 var b = File.ReadAllBytes(path);
+                if (b.Length > 0 && (b[0] == (byte)'{' || (b.Length > 2 && b[0] == 0xEF && b[1] == 0xBB)))
+                    return (string)JObject.Parse(Encoding.UTF8.GetString(b).TrimStart('\uFEFF'))["AppNameString"]; // manifest in formato JSON
                 if (b.Length < 41 || BitConverter.ToUInt32(b, 0) != 0x44BEC00C) return null;
                 int header = (int)BitConverter.ToUInt32(b, 4);
                 byte[] data;
-                if (b[40] == 1)
+                if (b[36] == 1) // StoredAs: 1 = compresso
                     using (var ms = new MemoryStream(b, header + 2, b.Length - header - 2)) // salta l'intestazione zlib di 2 byte
                     using (var z = new System.IO.Compression.DeflateStream(ms, System.IO.Compression.CompressionMode.Decompress))
                     using (var o = new MemoryStream())
@@ -346,7 +348,7 @@ namespace GameShelf.Helper
                             var store = Path.Combine(dir, ".egstore");
                             diag.Add("epic:   .egstore: " + string.Join(", ", Directory.GetFiles(store).Select(Path.GetFileName)));
                             foreach (var f in Directory.GetFiles(store, "*.manifest"))
-                                diag.Add("epic:   " + Path.GetFileName(f) + " -> nome app: " + (ManifestAppName(f) ?? "non leggibile"));
+                                diag.Add("epic:   " + Path.GetFileName(f) + " -> nome app: " + (ManifestAppName(f) ?? "non leggibile, inizio file: " + BitConverter.ToString(File.ReadAllBytes(f).Take(40).ToArray())));
                             foreach (var f in Directory.GetFiles(store, "*.mancpn"))
                             {
                                 var text = File.ReadAllText(f);

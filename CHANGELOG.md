@@ -7,7 +7,7 @@
 > Versione di prova: le novità qui sotto non sono ancora state provate a fondo. Se qualcosa non va, apri una segnalazione e allega il testo di **Diagnostica…** (menu ⋯).
 
 ### Novità
-- **Effetti sulle copertine.** Dodici effetti animati sopra la copertina, che partono solo sul gioco selezionato: *Riflesso*, *Zoom lento*, *Respiro*, *Nebbia*, *Fumo*, *Brace*, *Particelle*, *Pioggia*, *Fulmini*, *Vento* e *Parallasse*. La nebbia è stata rifatta (più densa e vivace) e il fumo è nuovo. Non modificano l'immagine e non pesano sulla memoria.
+- **Effetti sulle copertine.** Undici effetti animati sopra la copertina, che partono solo sul gioco selezionato: *Riflesso*, *Zoom lento*, *Respiro*, *Nebbia*, *Brace*, *Particelle*, *Pioggia*, *Fulmini*, *Vento* e *Parallasse*. Non modificano l'immagine e non pesano sulla memoria.
   - Per singolo gioco: dal menu del gioco → **Effetto**.
   - Per tutti i giochi: dal menu ⋯ → **Effetti per tutti i giochi** (anche per spegnerli tutti).
 - **Animazioni sempre attive.** Dal menu ⋯ puoi far animare GIF ed effetti su tutte le copertine invece che solo sulla selezionata (consuma di più: pensata per PC potenti).
@@ -31,7 +31,7 @@
 > Test version: the changes below have not been thoroughly tested yet. If something is wrong, open an issue and attach the text from **Diagnostics…** (⋯ menu).
 
 ### New
-- **Cover effects.** Twelve animated effects drawn over the cover that only play on the selected game: *Shine*, *Slow zoom*, *Breathing*, *Fog*, *Smoke*, *Embers*, *Particles*, *Rain*, *Lightning*, *Wind* and *Parallax*. Fog was redone (denser and livelier) and smoke is new. They don't alter the image and don't use extra memory.
+- **Cover effects.** Eleven animated effects drawn over the cover that only play on the selected game: *Shine*, *Slow zoom*, *Breathing*, *Fog*, *Embers*, *Particles*, *Rain*, *Lightning*, *Wind* and *Parallax*. They don't alter the image and don't use extra memory.
   - Per game: game menu → **Effect**.
   - For all games: ⋯ menu → **Effects for all games** (also to turn them all off).
 - **Always-on animations.** From the ⋯ menu you can make GIFs and effects run on every cover instead of only the selected one (uses more power: meant for powerful PCs).

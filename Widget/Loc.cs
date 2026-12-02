@@ -56,7 +56,6 @@ namespace GameShelf.Widget
             { "Respiro", "Breathing" },
             { "Nebbia", "Fog" },
             { "Particelle", "Particles" },
-            { "Fumo", "Smoke" },
             { "Brace", "Embers" },
             { "Pioggia", "Rain" },
             { "Fulmini", "Lightning" },
