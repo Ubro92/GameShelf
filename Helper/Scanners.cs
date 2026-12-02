@@ -130,7 +130,7 @@ namespace GameShelf.Helper
                 Name = string.IsNullOrWhiteSpace(name) ? (string.IsNullOrEmpty(loc) ? app : BestTitle(Path.GetFileName(loc.TrimEnd('\\')), icon)) : name,
                 Source = "epic",
                 Kind = "uri",
-                Target = "com.epicgames.launcher://apps/" + ns + "%3A" + item + "%3A" + app + "?action=launch&silent=true",
+                Target = "com.epicgames.launcher://apps/" + ns + ":" + item + ":" + app + "?action=launch", // stessa forma che funziona a mano con GTA V (senza "silent", che salta il passaggio dal launcher)
                 IconPath = icon
             };
         }

@@ -35,6 +35,23 @@ namespace GameShelf.Widget
             catch { }
         }
 
+        public static async Task SaveGifAsync(string id, byte[] bytes)
+        {
+            var dir = await Folder.CreateFolderAsync("gifs", CreationCollisionOption.OpenIfExists);
+            var f = await dir.CreateFileAsync(Safe(id) + ".gif", CreationCollisionOption.ReplaceExisting);
+            await FileIO.WriteBytesAsync(f, bytes);
+        }
+
+        public static async Task DeleteGifAsync(string id)
+        {
+            try
+            {
+                var dir = await Folder.CreateFolderAsync("gifs", CreationCollisionOption.OpenIfExists);
+                if (await dir.TryGetItemAsync(Safe(id) + ".gif") is StorageFile f) await f.DeleteAsync();
+            }
+            catch { }
+        }
+
         public static string Safe(string id) =>
             string.Concat((id ?? "").Select(c => char.IsLetterOrDigit(c) ? c : '_'));
 

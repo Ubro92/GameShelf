@@ -107,8 +107,8 @@ namespace GameShelf.Helper
             });
         }
 
-        /// <summary>Apre "Apri file", ridimensiona (max 900 px sul lato lungo) e restituisce un JPEG in base64.</summary>
-        public static string PickImageBase64()
+        /// <summary>Finestra "Apri file" in primo piano: restituisce ciò che fa <paramref name="read"/> col file scelto, o null se si annulla.</summary>
+        static string PickFile(string title, string filter, Func<string, string> read)
         {
             return RunSta(() =>
             {
@@ -121,38 +121,52 @@ namespace GameShelf.Helper
                     Location = new Point(-32000, -32000),
                     Size = new Size(1, 1)
                 })
-                using (var dlg = new OpenFileDialog
-                {
-                    Title = "Scegli la copertina",
-                    Filter = "Immagini (PNG, JPG, BMP, GIF)|*.png;*.jpg;*.jpeg;*.bmp;*.gif|Tutti i file|*.*",
-                    CheckFileExists = true
-                })
+                using (var dlg = new OpenFileDialog { Title = title, Filter = filter, CheckFileExists = true })
                 {
                     owner.Show(); // serve per far comparire la finestra in primo piano
-                    if (dlg.ShowDialog(owner) != DialogResult.OK) return null;
+                    return dlg.ShowDialog(owner) == DialogResult.OK ? read(dlg.FileName) : null;
+                }
+            });
+        }
 
-                    using (var src = Image.FromFile(dlg.FileName))
+        /// <summary>Sceglie un'immagine, la ridimensiona (max 900 px sul lato lungo) e restituisce un JPEG in base64.</summary>
+        public static string PickImageBase64()
+        {
+            return PickFile("Scegli la copertina", "Immagini (PNG, JPG, BMP, GIF)|*.png;*.jpg;*.jpeg;*.bmp;*.gif|Tutti i file|*.*", file =>
+            {
+                using (var src = Image.FromFile(file))
+                {
+                    double k = Math.Min(1.0, 900.0 / Math.Max(src.Width, src.Height));
+                    int w = Math.Max(1, (int)(src.Width * k)), h = Math.Max(1, (int)(src.Height * k));
+                    using (var bmp = new Bitmap(w, h))
                     {
-                        double k = Math.Min(1.0, 900.0 / Math.Max(src.Width, src.Height));
-                        int w = Math.Max(1, (int)(src.Width * k)), h = Math.Max(1, (int)(src.Height * k));
-                        using (var bmp = new Bitmap(w, h))
+                        using (var g = Graphics.FromImage(bmp))
                         {
-                            using (var g = Graphics.FromImage(bmp))
-                            {
-                                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-                                g.DrawImage(src, 0, 0, w, h);
-                            }
-                            var jpeg = ImageCodecInfo.GetImageEncoders().First(c => c.MimeType == "image/jpeg");
-                            using (var ps = new EncoderParameters(1))
-                            using (var ms = new MemoryStream())
-                            {
-                                ps.Param[0] = new EncoderParameter(Encoder.Quality, 90L);
-                                bmp.Save(ms, jpeg, ps);
-                                return Convert.ToBase64String(ms.ToArray());
-                            }
+                            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                            g.DrawImage(src, 0, 0, w, h);
+                        }
+                        var jpeg = ImageCodecInfo.GetImageEncoders().First(c => c.MimeType == "image/jpeg");
+                        using (var ps = new EncoderParameters(1))
+                        using (var ms = new MemoryStream())
+                        {
+                            ps.Param[0] = new EncoderParameter(Encoder.Quality, 90L);
+                            bmp.Save(ms, jpeg, ps);
+                            return Convert.ToBase64String(ms.ToArray());
                         }
                     }
                 }
+            });
+        }
+
+        const long MaxGifBytes = 8L * 1024 * 1024;
+
+        /// <summary>Sceglie una GIF animata e la restituisce così com'è (senza ricomprimerla) in base64.</summary>
+        public static string PickGifBase64()
+        {
+            return PickFile("Scegli la GIF animata", "GIF animata (*.gif)|*.gif", file =>
+            {
+                if (new FileInfo(file).Length > MaxGifBytes) throw new InvalidOperationException("La GIF supera gli 8 MB: scegline una più leggera.");
+                return Convert.ToBase64String(File.ReadAllBytes(file));
             });
         }
     }

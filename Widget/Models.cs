@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Windows.UI;
 using Windows.UI.Xaml;
@@ -22,6 +23,7 @@ namespace GameShelf.Widget
         public string Cover;     // (non più usato: le copertine le gestisce Covers)
         public string IconPath;  // file da cui estrarre l'icona (opzionale)
         public bool GuessedName; // il nome viene dalla cartella: da correggere col titolo ufficiale
+        public bool UseExeIcon;  // gioco manuale: come icona del client usa quella dell'eseguibile
     }
 
     /// <summary>Dati dell'utente: giochi manuali, nascosti, recenti, aspetto, chiave SteamGridDB.</summary>
@@ -31,6 +33,9 @@ namespace GameShelf.Widget
         public Dictionary<string, string> Titles = new Dictionary<string, string>(); // titoli ufficiali già risolti (id gioco -> titolo)
         public List<Game> Manual = new List<Game>();
         public HashSet<string> Hidden = new HashSet<string>();
+        public HashSet<string> Gifs = new HashSet<string>();   // giochi con una GIF animata scelta dall'utente
+        public string EffectAll = "";                          // effetto per tutti i giochi senza una scelta propria ("" = nessuno)
+        public Dictionary<string, string> Effects = new Dictionary<string, string>(); // scelta per gioco: shine | zoom | breath | fog | particles | none
         public Dictionary<string, long> Recent = new Dictionary<string, long>();
         public Dictionary<string, bool> Sources = new Dictionary<string, bool>
         {
@@ -116,11 +121,29 @@ namespace GameShelf.Widget
             { "ea",      Color.FromArgb(235, 214, 51, 51) }
         };
 
+        // Client mostrato nel badge: per i giochi manuali con un indirizzo lo si ricava dallo schema (steam://, uplay://…)
+        string BadgeSrc => G.Source == "manual" ? ClientFromUrl(G.Kind == "uri" ? G.Target : null) : G.Source ?? "";
+
+        static string ClientFromUrl(string url)
+        {
+            var m = url == null ? null : Regex.Match(url, @"^([a-zA-Z][a-zA-Z0-9+.\-]*):");
+            if (m == null || !m.Success) return "";
+            switch (m.Groups[1].Value.ToLowerInvariant())
+            {
+                case "steam": return "steam";
+                case "com.epicgames.launcher": return "epic";
+                case "uplay": case "ubisoftconnect": return "ubisoft";
+                case "origin": case "origin2": case "eadesktop": return "ea";
+                case "goggalaxy": return "gog";
+                default: return "";
+            }
+        }
+
         public string BadgeText
         {
             get
             {
-                switch (G.Source)
+                switch (BadgeSrc)
                 {
                     case "steam": return "S";
                     case "epic": return "E";
@@ -135,15 +158,18 @@ namespace GameShelf.Widget
 
         // Se il client è installato mostro la sua icona reale; altrimenti ripiego sulla lettera.
         // Pennelli e immagini si creano qui, nella finestra che li usa (widget e finestra desktop hanno thread diversi).
-        bool HasClientIcon => ViewState.ClientIcons.Contains(G.Source ?? "");
-        public ImageSource BadgeIcon => HasClientIcon
-            ? new BitmapImage(new Uri("ms-appdata:///local/clients/" + G.Source + ".png")) { DecodePixelWidth = 48 }
+        // (con l'opzione "icona dell'eseguibile" si mostra quella, appena è stata estratta)
+        ImageSource exeIcon;
+        bool HasClientIcon => ViewState.ClientIcons.Contains(BadgeSrc);
+        bool ShowIcon => (G.UseExeIcon && exeIcon != null) || HasClientIcon;
+        public ImageSource BadgeIcon => G.UseExeIcon && exeIcon != null ? exeIcon
+            : HasClientIcon ? new BitmapImage(new Uri("ms-appdata:///local/clients/" + BadgeSrc + ".png")) { DecodePixelWidth = 48 }
             : null;
-        public Visibility IconVisibility => HasClientIcon ? Visibility.Visible : Visibility.Collapsed;
-        public Visibility LetterVisibility => HasClientIcon ? Visibility.Collapsed : Visibility.Visible;
-        public Brush BadgeBrush => HasClientIcon ? new SolidColorBrush(Colors.Transparent)
-            : (BadgeColors.TryGetValue(G.Source ?? "", out var c) ? new SolidColorBrush(c) : null);
-        public Visibility BadgeVisibility => BadgeText.Length == 0 || Corner == "none" ? Visibility.Collapsed : Visibility.Visible;
+        public Visibility IconVisibility => ShowIcon ? Visibility.Visible : Visibility.Collapsed;
+        public Visibility LetterVisibility => ShowIcon ? Visibility.Collapsed : Visibility.Visible;
+        public Brush BadgeBrush => ShowIcon ? new SolidColorBrush(Colors.Transparent)
+            : (BadgeColors.TryGetValue(BadgeSrc, out var c) ? new SolidColorBrush(c) : null);
+        public Visibility BadgeVisibility => (!ShowIcon && BadgeText.Length == 0) || Corner == "none" ? Visibility.Collapsed : Visibility.Visible;
 
         string Corner => ViewState.User?.BadgeCorner ?? "tl";
         public HorizontalAlignment BadgeH => Corner.EndsWith("r") ? HorizontalAlignment.Right : HorizontalAlignment.Left;
@@ -152,6 +178,10 @@ namespace GameShelf.Widget
         public double TileWidth => ViewState.TileW;
         public double TileHeight => ViewState.TileH;
         public double IconSize => Math.Max(24, Math.Round(40 * ViewState.Scale));
+
+        // GIF scelta per questo gioco (si anima solo mentre il gioco è selezionato)
+        public bool HasGif => ViewState.User?.Gifs.Contains(G.Id) == true;
+        public Uri GifUri => new Uri("ms-appdata:///local/gifs/" + Store.Safe(G.Id) + ".gif");
 
         public void RaiseSize()
         {
@@ -184,6 +214,12 @@ namespace GameShelf.Widget
             loaded = true;
             try
             {
+                if (G.UseExeIcon && !string.IsNullOrEmpty(G.IconPath))
+                {
+                    exeIcon = await Store.IconAsync(G);
+                    foreach (var n in new[] { nameof(BadgeIcon), nameof(IconVisibility), nameof(LetterVisibility), nameof(BadgeBrush), nameof(BadgeVisibility) }) Raise(n);
+                }
+
                 var file = await Covers.GetAsync(G, ViewState.Format, ViewState.User);
                 if (file != null)
                 {
