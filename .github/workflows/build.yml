@@ -101,12 +101,14 @@ jobs:
           name: GameShelf-msix
           path: release/*
 
-      # Release automatica a ogni build sul ramo principale (tag v1.0.<n>)
+      # Release automatica: ramo "main" = release normale (tag v1.0.<n>), ramo "beta" = pre-release (tag v1.0.<n>-beta).
+      # Gli altri rami e le pull request compilano soltanto.
       - name: Publish release
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && (github.ref_name == 'main' || github.ref_name == 'beta')
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: v1.0.${{ github.run_number }}
-          name: GameShelf ${{ env.VERSION }}
+          tag_name: v1.0.${{ github.run_number }}${{ github.ref_name == 'beta' && '-beta' || '' }}
+          name: GameShelf ${{ env.VERSION }}${{ github.ref_name == 'beta' && ' (beta)' || '' }}
+          prerelease: ${{ github.ref_name == 'beta' }}
           generate_release_notes: true
           files: release/*
