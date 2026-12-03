@@ -48,7 +48,7 @@ namespace GameShelf.Widget
         bool released; // immagini rilasciate perché il widget è nascosto
 
         // Stato per-tile (mouse sopra)
-        class TileState { public bool Hover; public string Fx; public bool Hooked; }
+        class TileState { public bool Hover; public string Fx; public bool Hooked; public int Retries; }
 
         public MainPage()
         {
@@ -156,9 +156,23 @@ namespace GameShelf.Widget
             }
             released = false;
             if (Shelf.ItemsSource == null) Rebuild();
+            RefreshTilesAfterLayout();
             if (lastScanFailed || cache.Count == 0) { scanRetries = 0; _ = RescanAsync(); }
             if (profileKey != null) CheckProfile();
             EnsureFocus();
+        }
+
+        // Dopo la riapertura le tessere si ricreano: appena il layout è pronto si aggiornano tutte (effetti, GIF, selezione)
+        void RefreshTilesAfterLayout()
+        {
+            EventHandler<object> once = null;
+            once = (o, a) =>
+            {
+                Shelf.LayoutUpdated -= once;
+                foreach (var v in items)
+                    if (Shelf.ContainerFromItem(v) is GridViewItem ci) UpdateTile(ci);
+            };
+            Shelf.LayoutUpdated += once;
         }
 
         int modal; // menu o finestre di dialogo aperti: in quel caso i tasti li gestisce XAML
@@ -346,7 +360,15 @@ namespace GameShelf.Widget
         {
             var root = c.ContentTemplateRoot as FrameworkElement;
             var vm = c.Content as GameVM;
-            if (root == null || vm == null) return;
+            if (vm == null) return;
+            if (root == null)
+            {
+                // il modello della tessera non è ancora pronto (succede alla riapertura della Game Bar): riprova subito dopo
+                if (c.Tag is TileState pending && pending.Retries++ < 8)
+                    _ = Dispatcher.RunAsync(CoreDispatcherPriority.Low, () => UpdateTile(c));
+                return;
+            }
+            if (c.Tag is TileState ready) ready.Retries = 0;
 
             bool focused = vm.Selected;
             bool hover = (c.Tag as TileState)?.Hover ?? false;
