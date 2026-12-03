@@ -48,7 +48,7 @@ namespace GameShelf.Widget
         bool released; // immagini rilasciate perché il widget è nascosto
 
         // Stato per-tile (mouse sopra)
-        class TileState { public bool Hover; public string Fx; }
+        class TileState { public bool Hover; public string Fx; public bool Hooked; }
 
         public MainPage()
         {
@@ -355,47 +355,25 @@ namespace GameShelf.Widget
                 ring.Visibility = focused ? Visibility.Visible : Visibility.Collapsed;
             if (root.FindName("GifImage") is Image gif)
             {
-                // con una GIF impostata, la GIF È la copertina: fuori selezione mostra il primo fotogramma e si anima su selezione, mouse o "sempre attive"
-                bool play = focused || hover || user.AlwaysAnimate;
-                if (!vm.HasGif)
-                {
-                    gif.Source = null;
-                    gif.Visibility = Visibility.Collapsed;
-                }
-                else
-                {
-                    if (!(gif.Source is BitmapImage bmp))
-                    {
-                        bmp = new BitmapImage { AutoPlay = false, DecodePixelWidth = (int)Math.Ceiling(vm.TileWidth * 1.5) };
-                        bmp.ImageOpened += (s2, e2) =>
-                        {
-                            bool now = vm.Selected || ((c.Tag as TileState)?.Hover ?? false) || user.AlwaysAnimate;
-                            if (now && bmp.IsAnimatedBitmap) bmp.Play();
-                        };
-                        bmp.UriSource = vm.GifUri;
-                        gif.Source = bmp;
-                    }
-                    else if (bmp.IsAnimatedBitmap)
-                    {
-                        if (play) bmp.Play(); else bmp.Stop();
-                    }
-                    gif.Visibility = Visibility.Visible;
-                }
+                // la GIF anima la copertina (che da ferma mostra già il suo primo fotogramma) solo su selezione, mouse o "sempre attive"
+                bool play = (focused || hover || user.AlwaysAnimate) && vm.HasGif;
+                if (play && gif.Source == null) gif.Source = new BitmapImage(vm.GifUri) { DecodePixelWidth = (int)Math.Ceiling(vm.TileWidth * 1.5) };
+                else if (!play && gif.Source != null) gif.Source = null;
+                gif.Visibility = play ? Visibility.Visible : Visibility.Collapsed;
             }
             if (c.Tag is TileState st && root.FindName("FxHost") is FrameworkElement host && root.FindName("ArtImage") is FrameworkElement art)
             {
                 // l'effetto esiste solo mentre il gioco è selezionato (o sotto il mouse), a meno che l'utente voglia le animazioni sempre
+                if (!st.Hooked) // se la tessera cambia dimensione (avvio, resize), l'effetto riparte con la misura giusta
+                {
+                    st.Hooked = true;
+                    host.SizeChanged += (o, a) => { if (st.Fx != null) { Effects.Stop(art, host); st.Fx = null; } UpdateTile(c); };
+                }
                 string want = focused || hover || user.AlwaysAnimate ? EffectFor(vm.G.Id) : null;
                 if (want != st.Fx)
                 {
                     if (st.Fx != null) Effects.Stop(art, host);
                     st.Fx = want != null && Effects.Start(root, art, host, want) ? want : null;
-                    if (want != null && st.Fx == null && host.ActualWidth < 20) // tessera non ancora dimensionata: riprova appena lo è
-                    {
-                        SizeChangedEventHandler retry = null;
-                        retry = (o, a) => { host.SizeChanged -= retry; UpdateTile(c); };
-                        host.SizeChanged += retry;
-                    }
                 }
             }
             if (root.FindName("TitleBar") is UIElement bar)

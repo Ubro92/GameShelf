@@ -221,6 +221,14 @@ namespace GameShelf.Widget
                     foreach (var n in new[] { nameof(BadgeIcon), nameof(IconVisibility), nameof(LetterVisibility), nameof(BadgeBrush), nameof(BadgeVisibility) }) Raise(n);
                 }
 
+                if (HasGif)
+                {
+                    // la GIF è la copertina: da ferma si vede il suo primo fotogramma (l'animazione la gestisce la tessera)
+                    ArtSource = new BitmapImage(GifUri) { AutoPlay = false, DecodePixelWidth = DecodeWidth() };
+                    TitleVisibility = Visibility.Collapsed;
+                    return;
+                }
+
                 var file = await Covers.GetAsync(G, ViewState.Format, ViewState.User);
                 if (file != null)
                 {

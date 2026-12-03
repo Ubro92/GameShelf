@@ -213,7 +213,7 @@ namespace GameShelf.Widget
                 (30, 0.09f, 0.14f, 1.3f, 0.45f, 0.5f, 0.65f),
                 (14, 0.16f, 0.24f, 1.9f, 0.65f, 0.36f, 0.46f)
             })
-                for (int i = 0; i < count; i++)
+                for (int i = 0, total = (int)Math.Round(count * Area(w, h)); i < total; i++)
                 {
                     float len = h * R(lenMin, lenMax), slope = R(0.2f, 0.28f); // inclinazione leggermente diversa per goccia
                     var d = c.CreateSpriteVisual();
@@ -270,68 +270,53 @@ namespace GameShelf.Widget
             }
         }
 
-        /// <summary>Brace: scintille sottili e allungate, arancioni, sparse su tutta la copertina, con qualche bagliore sfocato vicino e un caldo riverbero in basso.</summary>
+        /// <summary>Quanto è grande la tessera rispetto a una copertina verticale tipica: serve a tenere la stessa densità di elementi nei tre formati.</summary>
+        static float Area(float w, float h) => Math.Max(0.5f, Math.Min(2.5f, w * h / 60000f));
+
+        /// <summary>
+        /// Brace: punti incandescenti rotondi e morbidi, di varie dimensioni, che galleggiano e salgono piano dalla parte bassa
+        /// (nei formati larghi la fascia è più bassa e più estesa), su un fondo che si scurisce e arrossa verso il bordo.
+        /// </summary>
         static void Embers(Compositor c, ContainerVisual layer, float w, float h)
         {
-            // riverbero: bagliori larghi e bassi che respirano, più un velo rosso sul fondo
-            var floorBrush = c.CreateLinearGradientBrush();
-            floorBrush.StartPoint = new Vector2(0, 1); floorBrush.EndPoint = new Vector2(0, 0);
-            floorBrush.ColorStops.Add(c.CreateColorGradientStop(0f, Color.FromArgb(55, 230, 60, 10)));
-            floorBrush.ColorStops.Add(c.CreateColorGradientStop(1f, Color.FromArgb(0, 230, 60, 10)));
+            bool wide = w > h * 1.25f;
+            float band = wide ? 0.5f : 0.4f; // altezza della fascia dove nascono (frazione dell'altezza)
+
+            var shade = c.CreateLinearGradientBrush();
+            shade.StartPoint = new Vector2(0, 1); shade.EndPoint = new Vector2(0, 0);
+            shade.ColorStops.Add(c.CreateColorGradientStop(0f, Color.FromArgb(120, 20, 0, 0)));
+            shade.ColorStops.Add(c.CreateColorGradientStop(0.5f, Color.FromArgb(50, 90, 12, 0)));
+            shade.ColorStops.Add(c.CreateColorGradientStop(1f, Color.FromArgb(0, 90, 12, 0)));
             var floor = c.CreateSpriteVisual();
-            floor.Brush = floorBrush;
-            floor.Size = new Vector2(w, h * 0.35f);
-            floor.Offset = new Vector3(0, h * 0.65f, 0);
+            floor.Brush = shade;
+            floor.Size = new Vector2(w, h * band);
+            floor.Offset = new Vector3(0, h * (1 - band), 0);
             layer.Children.InsertAtTop(floor);
 
-            for (int i = 0; i < 5; i++)
+            var glow = c.CreateRadialGradientBrush();
+            glow.ColorStops.Add(c.CreateColorGradientStop(0f, Color.FromArgb(255, 255, 190, 120)));
+            glow.ColorStops.Add(c.CreateColorGradientStop(0.25f, Color.FromArgb(255, 255, 110, 30)));
+            glow.ColorStops.Add(c.CreateColorGradientStop(0.6f, Color.FromArgb(110, 230, 50, 10)));
+            glow.ColorStops.Add(c.CreateColorGradientStop(1f, Color.FromArgb(0, 200, 30, 0)));
+
+            int count = (int)Math.Round(46 * Area(w, h));
+            for (int i = 0; i < count; i++)
             {
-                float gw = w * R(0.4f, 0.7f), gh = h * R(0.12f, 0.2f);
-                var g = Blob(c, gw, gh, Color.FromArgb(255, 255, (byte)Rng.Next(70, 120), 15), 0.26f);
-                g.Offset = new Vector3((i + 0.5f) / 5 * w - gw / 2, h - gh * 0.7f, 0);
-                float lo = R(0.45f, 0.65f);
-                var flick = Forever(c, R(0.8f, 1.6f), 0);
-                flick.InsertKeyFrame(0f, lo);
-                flick.InsertKeyFrame(0.5f, 1f);
-                flick.InsertKeyFrame(1f, lo);
-                g.StartAnimation("Opacity", flick);
-                layer.Children.InsertAtTop(g);
-            }
+                bool big = i % 6 == 0; // ogni tanto una più grande e più fievole, come fuori fuoco
+                float size = big ? R(9, 16) : R(3, 7);
+                var e = c.CreateSpriteVisual();
+                e.Brush = glow;
+                e.Size = new Vector2(size, size);
 
-            // scintille: strisce verticali con la punta calda in alto, leggermente inclinate
-            var spark = c.CreateLinearGradientBrush();
-            spark.StartPoint = new Vector2(0, 0); spark.EndPoint = new Vector2(0, 1);
-            spark.ColorStops.Add(c.CreateColorGradientStop(0f, Color.FromArgb(255, 255, 210, 110)));
-            spark.ColorStops.Add(c.CreateColorGradientStop(0.5f, Color.FromArgb(235, 255, 140, 30)));
-            spark.ColorStops.Add(c.CreateColorGradientStop(1f, Color.FromArgb(0, 230, 70, 10)));
-
-            float u = Math.Min(w, h);
-            for (int i = 0; i < 46; i++)
-            {
-                bool near = i < 8; // le più vicine: grandi, sfocate, lente
-                float ew, eh;
-                SpriteVisual e;
-                if (near)
-                {
-                    ew = u * R(0.05f, 0.1f); eh = ew * R(1.2f, 2.2f);
-                    e = Blob(c, ew, eh, Color.FromArgb(255, 255, 120, 30), 0.5f);
-                }
-                else
-                {
-                    ew = R(1.3f, 2.8f); eh = R(7, 17);
-                    e = c.CreateSpriteVisual();
-                    e.Brush = spark;
-                    e.Size = new Vector2(ew, eh);
-                }
-                e.CenterPoint = new Vector3(ew / 2, eh / 2, 0);
-                e.RotationAngleInDegrees = R(-16, 16);
-
-                float x = R(0, w), y = h * R(0.55f, 1.1f), rise = h * R(0.4f, 1.0f) * (near ? 0.7f : 1f);
-                double secs = near ? R(4, 7) : R(2.2f, 4.5f);
-                float phase = R(0, 1), dx = R(-18, 36);
+                float x = R(0, w);
+                float y = h * (1 - band * (float)Math.Pow(Rng.NextDouble(), 1.6)); // più fitte vicino al bordo
+                float rise = h * R(0.08f, 0.35f);
+                double secs = big ? R(6, 10) : R(4, 8);
+                float phase = R(0, 1), dx = R(-14, 24);
+                float peak = big ? 0.45f : 1f;
                 e.StartAnimation("Offset.Y", Loop(c, secs, phase, (0f, y), (1f, y - rise)));
-                e.StartAnimation("Offset.X", Loop(c, secs, phase, (0f, x), (1f, x + dx)));
-                e.StartAnimation("Opacity", Loop(c, secs, phase, EmberFade));
+                e.StartAnimation("Offset.X", Loop(c, secs, phase, (0f, x), (0.5f, x + dx * 0.4f), (1f, x + dx)));
+                e.StartAnimation("Opacity", Loop(c, secs, phase, (0f, 0), (0.12f, peak), (0.3f, peak * 0.45f), (0.45f, peak), (0.65f, peak * 0.6f), (0.85f, peak * 0.9f), (1f, 0)));
                 layer.Children.InsertAtTop(e);
             }
         }
@@ -439,7 +424,7 @@ namespace GameShelf.Widget
         /// <summary>Puntini luminosi che salgono ondeggiando e svaniscono, già distribuiti su tutta la copertina fin dall'inizio.</summary>
         static void Particles(Compositor c, ContainerVisual layer, float w, float h)
         {
-            for (int i = 0; i < 22; i++)
+            for (int i = 0, total = (int)Math.Round(22 * Area(w, h)); i < total; i++)
             {
                 float size = R(3, 7);
                 var dot = Blob(c, size, size, Color.FromArgb(255, 255, 238, 196), 0.95f);

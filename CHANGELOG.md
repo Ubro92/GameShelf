@@ -7,7 +7,7 @@
 > Versione di prova: le novità qui sotto non sono ancora state provate a fondo. Se qualcosa non va, apri una segnalazione e allega il testo di **Diagnostica…** (menu ⋯).
 
 ### Novità
-- **Effetti sulle copertine.** Nove effetti animati sopra la copertina, che partono solo sul gioco selezionato: *Riflesso*, *Zoom lento*, *Respiro*, *Nebbia*, *Brace*, *Particelle*, *Pioggia*, *Fulmini* e *Vento*. Non modificano l'immagine e non pesano sulla memoria. Brace, nebbia, pioggia e fulmini sono stati rifatti dopo le prime prove.
+- **Effetti sulle copertine.** Nove effetti animati sopra la copertina, che partono solo sul gioco selezionato: *Riflesso*, *Zoom lento*, *Respiro*, *Nebbia*, *Brace*, *Particelle*, *Pioggia*, *Fulmini* e *Vento*. Non modificano l'immagine e non pesano sulla memoria. Brace (ora braci incandescenti sparse), nebbia, pioggia e fulmini sono stati rifatti dopo le prime prove.
   - Per singolo gioco: dal menu del gioco → **Effetto**.
   - Per tutti i giochi: dal menu ⋯ → **Effetti per tutti i giochi** (anche per spegnerli tutti).
 - **Animazioni sempre attive.** Dal menu ⋯ puoi far animare GIF ed effetti su tutte le copertine invece che solo sulla selezionata (consuma di più: pensata per PC potenti).
