@@ -2,12 +2,12 @@
 
 🇮🇹 Italiano · [🇬🇧 English](#english)
 
-## Beta
+## Novità della versione stabile
 
-> Versione di prova: le novità qui sotto non sono ancora state provate a fondo. Se qualcosa non va, apri una segnalazione e allega il testo di **Diagnostica…** (menu ⋯).
+> Se qualcosa non va, apri una segnalazione e allega il testo di **Diagnostica…** (menu ⋯).
 
 ### Novità
-- **Effetti sulle copertine.** Nove effetti animati sopra la copertina, che partono solo sul gioco selezionato: *Riflesso*, *Zoom lento*, *Respiro*, *Nebbia*, *Brace*, *Particelle*, *Pioggia*, *Fulmini* e *Vento*. Non modificano l'immagine e non pesano sulla memoria. Brace (ora braci incandescenti sparse), nebbia, pioggia e fulmini sono stati rifatti dopo le prime prove.
+- **Effetti sulle copertine.** Dieci effetti animati sopra la copertina, che partono solo sul gioco selezionato: *Riflesso*, *Zoom lento*, *Respiro*, *Nebbia*, *Brace*, *Flare*, *Particelle*, *Pioggia*, *Fulmini* e *Vento*. Non modificano l'immagine e non pesano sulla memoria. *Brace* è un vero fuoco sul fondo, semitrasparente, con alone rosso, fumo nero, puntini dorati e scintille; *Flare* è un riflesso di sole morbido dall'angolo in alto a sinistra. Funzionano sulle copertine verticali, orizzontali e quadrate.
   - Per singolo gioco: dal menu del gioco → **Effetto**.
   - Per tutti i giochi: dal menu ⋯ → **Effetti per tutti i giochi** (anche per spegnerli tutti).
 - **Animazioni sempre attive.** Dal menu ⋯ puoi far animare GIF ed effetti su tutte le copertine invece che solo sulla selezionata (consuma di più: pensata per PC potenti).
@@ -17,6 +17,9 @@
 
 ### Correzioni
 - **Epic Games: alcuni giochi non partivano** (ad esempio Grand Theft Auto V Enhanced, che chiedeva di aprirlo dal launcher Rockstar). Ora i giochi Epic si avviano dal launcher; se mancano i dati completi, il nome dell'app viene letto dal manifest in `.egstore`. Dopo l'aggiornamento fai **Aggiorna libreria**. Il launcher Epic può mostrarsi un attimo all'avvio.
+- **Effetti e GIF dopo aver riaperto la Game Bar**: ripartono correttamente. Le copertine senza immagine non mostrano più il nome in testo quando hanno una GIF.
+- **Icona nella barra**: il bianco è più tenue (`B3B4B5`), come le icone di Windows.
+- **Larghezza e altezza della finestra**: la Game Bar può rifiutare misure troppo grandi per lo schermo. Ora i cursori si fermano al massimo accettato, e **Diagnostica…** mostra misura, esito della richiesta e risoluzione (solo numeri).
 
 ### Da sapere
 - Gli effetti e le GIF non sono ancora stati provati su schermi diversi: se la velocità o l'intensità non ti convincono, dillo nella segnalazione.
@@ -26,12 +29,12 @@
 
 ## English
 
-## Beta
+## What's new in the stable release
 
-> Test version: the changes below have not been thoroughly tested yet. If something is wrong, open an issue and attach the text from **Diagnostics…** (⋯ menu).
+> If something is wrong, open an issue and attach the text from **Diagnostics…** (⋯ menu).
 
 ### New
-- **Cover effects.** Nine animated effects drawn over the cover that only play on the selected game: *Shine*, *Slow zoom*, *Breathing*, *Fog*, *Embers*, *Particles*, *Rain*, *Lightning* and *Wind*. They don't alter the image and don't use extra memory.
+- **Cover effects.** Ten animated effects drawn over the cover that only play on the selected game: *Shine*, *Slow zoom*, *Breathing*, *Fog*, *Embers*, *Flare*, *Particles*, *Rain*, *Lightning* and *Wind*. *Embers* is a real, semi-transparent fire along the bottom with a red glow, black smoke, golden specks and crackling sparks; *Flare* is a soft sunlight glare from the top-left corner. They work on portrait, landscape and square covers. They don't alter the image and don't use extra memory.
   - Per game: game menu → **Effect**.
   - For all games: ⋯ menu → **Effects for all games** (also to turn them all off).
 - **Always-on animations.** From the ⋯ menu you can make GIFs and effects run on every cover instead of only the selected one (uses more power: meant for powerful PCs).
@@ -41,6 +44,9 @@
 
 ### Fixes
 - **Epic Games: some games wouldn't launch** (for example Grand Theft Auto V Enhanced, which asked to be opened from the Rockstar launcher). Epic games now launch through the launcher; when the full data is missing, the app name is read from the manifest in `.egstore`. After updating, run **Refresh library**. The Epic launcher may flash on screen briefly when a game starts.
+- **Effects and GIFs after reopening the Game Bar** now restart correctly. Covers without an image no longer show the text name when they have a GIF.
+- **Tray icon**: the white is softer (`B3B4B5`), like Windows icons.
+- **Window width and height**: the Game Bar can refuse sizes that are too large for the screen. The sliders now stop at the largest accepted size, and **Diagnostics…** shows the size, the request result and the resolution (numbers only).
 
 ### Good to know
 - Effects and GIFs haven't been tried on different screens yet: if the speed or intensity feels off, mention it in your report.

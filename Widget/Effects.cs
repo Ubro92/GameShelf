@@ -4,11 +4,12 @@ using Windows.UI;
 using Windows.UI.Composition;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Hosting;
+using Windows.UI.Xaml.Media;
 
 namespace GameShelf.Widget
 {
     /// <summary>
-    /// Effetti animati sopra la copertina (riflesso, zoom, respiro, nebbia, brace, particelle, pioggia, fulmini, vento).
+    /// Effetti animati sopra la copertina (riflesso, zoom, respiro, nebbia, brace, flare, particelle, pioggia, fulmini, vento).
     /// Sono strati disegnati dalla scheda grafica con la composizione di Windows: la copertina non viene modificata
     /// e l'effetto esiste solo finché il gioco è selezionato.
     /// </summary>
@@ -35,6 +36,7 @@ namespace GameShelf.Widget
                 case "breath": Zoom(c, root, art, w, h, 1.03f, 4); Vignette(c, layer, w, h); break;
                 case "fog": Fog(c, layer, w, h); break;
                 case "embers": Embers(c, layer, w, h); break;
+                case "flare": Flare(c, layer, w, h); break;
                 case "particles": Particles(c, layer, w, h); break;
                 case "rain": Rain(c, layer, w, h); break;
                 case "lightning": Lightning(c, layer, w, h); break;
@@ -273,51 +275,231 @@ namespace GameShelf.Widget
         /// <summary>Quanto è grande la tessera rispetto a una copertina verticale tipica: serve a tenere la stessa densità di elementi nei tre formati.</summary>
         static float Area(float w, float h) => Math.Max(0.5f, Math.Min(2.5f, w * h / 60000f));
 
+        // ------------------------------------------------------------------ immagini usate dagli effetti (caricate una volta sola)
+
+        static LoadedImageSurface fireSheet, smokeSheet, smokeSide;
+
+        /// <summary>Pennello con una delle immagini in Assets, stirata a riempire lo strato.</summary>
+        static CompositionSurfaceBrush Surface(Compositor c, ref LoadedImageSurface cache, string file)
+        {
+            if (cache == null) cache = LoadedImageSurface.StartLoadFromUri(new Uri("ms-appx:///Assets/" + file));
+            var b = c.CreateSurfaceBrush(cache);
+            b.Stretch = CompositionStretch.Fill;
+            return b;
+        }
+
+        static Color Col(double alpha, byte r, byte g, byte b) => Color.FromArgb((byte)Math.Round(Math.Max(0, Math.Min(1, alpha)) * 255), r, g, b);
+
+        static SpriteVisual Fill(Compositor c, ContainerVisual layer, CompositionBrush brush, float x, float y, float w, float h)
+        {
+            var s = c.CreateSpriteVisual();
+            s.Brush = brush;
+            s.Size = new Vector2(w, h);
+            s.Offset = new Vector3(x, y, 0);
+            layer.Children.InsertAtTop(s);
+            return s;
+        }
+
+        static CompositionLinearGradientBrush VGradient(Compositor c, bool bottomUp, params (float o, Color col)[] stops)
+        {
+            var g = c.CreateLinearGradientBrush();
+            g.StartPoint = new Vector2(0, bottomUp ? 1 : 0); g.EndPoint = new Vector2(0, bottomUp ? 0 : 1);
+            foreach (var (o, col) in stops) g.ColorStops.Add(c.CreateColorGradientStop(o, col));
+            return g;
+        }
+
+        static CompositionRadialGradientBrush Radial(Compositor c, float cx, float cy, float rx, float ry, params (float o, Color col)[] stops)
+        {
+            var g = c.CreateRadialGradientBrush();
+            g.EllipseCenter = new Vector2(cx, cy); g.EllipseRadius = new Vector2(rx, ry);
+            foreach (var (o, col) in stops) g.ColorStops.Add(c.CreateColorGradientStop(o, col));
+            return g;
+        }
+
         /// <summary>
-        /// Brace: punti incandescenti rotondi e morbidi, di varie dimensioni, che galleggiano e salgono piano dalla parte bassa
-        /// (nei formati larghi la fascia è più bassa e più estesa), su un fondo che si scurisce e arrossa verso il bordo.
+        /// Brace: un vero fuoco sul fondo (sequenza di 40 fotogrammi di fiamme turbolente, in ciclo perfetto, su due strati sfasati e
+        /// specchiati e semitrasparenti), con un alone rosso, fumo nero che sale, puntini dorati lenti e scintille che scoppiettano.
         /// </summary>
         static void Embers(Compositor c, ContainerVisual layer, float w, float h)
         {
             bool wide = w > h * 1.25f;
-            float band = wide ? 0.5f : 0.4f; // altezza della fascia dove nascono (frazione dell'altezza)
+            float hb = h * (wide ? 0.29f : 0.21f);
 
-            var shade = c.CreateLinearGradientBrush();
-            shade.StartPoint = new Vector2(0, 1); shade.EndPoint = new Vector2(0, 0);
-            shade.ColorStops.Add(c.CreateColorGradientStop(0f, Color.FromArgb(120, 20, 0, 0)));
-            shade.ColorStops.Add(c.CreateColorGradientStop(0.5f, Color.FromArgb(50, 90, 12, 0)));
-            shade.ColorStops.Add(c.CreateColorGradientStop(1f, Color.FromArgb(0, 90, 12, 0)));
-            var floor = c.CreateSpriteVisual();
-            floor.Brush = shade;
-            floor.Size = new Vector2(w, h * band);
-            floor.Offset = new Vector3(0, h * (1 - band), 0);
-            layer.Children.InsertAtTop(floor);
+            // bordi che si scuriscono e arrossano, alone rosso dal basso
+            Fill(c, layer, Radial(c, 0.5f, 0.45f, 0.85f, 0.85f, (0.55f, Col(0, 0, 0, 0)), (1f, Col(0.55, 10, 0, 0))), 0, 0, w, h);
+            Fill(c, layer, VGradient(c, true, (0f, Col(0.34, 150, 25, 0)), (0.45f, Col(0.22, 110, 15, 0)), (0.85f, Col(0, 60, 0, 0)), (1f, Col(0, 60, 0, 0))), 0, 0, w, h);
 
-            var glow = c.CreateRadialGradientBrush();
-            glow.ColorStops.Add(c.CreateColorGradientStop(0f, Color.FromArgb(255, 255, 190, 120)));
-            glow.ColorStops.Add(c.CreateColorGradientStop(0.25f, Color.FromArgb(255, 255, 110, 30)));
-            glow.ColorStops.Add(c.CreateColorGradientStop(0.6f, Color.FromArgb(110, 230, 50, 10)));
-            glow.ColorStops.Add(c.CreateColorGradientStop(1f, Color.FromArgb(0, 200, 30, 0)));
+            // fumo nero: nasce dalle fiamme, denso in basso, e sale sfumandosi (sequenza di 60 fotogrammi, 10x6)
+            Frames(c, layer, ref smokeSheet, "smoke_sheet.png", 256, 192, 10, 6, 60, w, h * 0.62f, 0, h * 0.38f, 0.85f, false, 8, 0);
+            Frames(c, layer, ref smokeSheet, "smoke_sheet.png", 256, 192, 10, 6, 60, w, h * 0.46f, 0, h * 0.54f, 0.55f, true, 9, 30);
 
-            int count = (int)Math.Round(46 * Area(w, h));
-            for (int i = 0; i < count; i++)
+            // alone caldo: giallo al centro delle fiamme, poi rosso, che si dissolve piano salendo
+            Fill(c, layer, Radial(c, 0.5f, 1f, 0.75f, 0.62f,
+                (0f, Col(0.46, 255, 196, 70)), (0.3f, Col(0.30, 255, 130, 30)), (0.58f, Col(0.16, 225, 60, 12)), (1f, Col(0, 200, 40, 0))), 0, 0, w, h);
+
+            // fumo ai lati: colonne che salgono molto in alto e si dissolvono verso il centro (vignetta fumosa)
+            float sw = w * (wide ? 0.3f : 0.45f);
+            Frames(c, layer, ref smokeSide, "smoke_side_sheet.png", 192, 256, 10, 6, 60, sw, h * 0.92f, 0, h * 0.08f, 0.65f, false, 8, 12);
+            Frames(c, layer, ref smokeSide, "smoke_side_sheet.png", 192, 256, 10, 6, 60, sw, h * 0.92f, w - sw, h * 0.08f, 0.55f, true, 9, 40);
+
+            // fuoco: due strati sfasati e specchiati, bassi e semitrasparenti (sequenza di 40 fotogrammi, 8x5)
+            float fh = hb * 1.05f;
+            Frames(c, layer, ref fireSheet, "fire_sheet.png", 256, 128, 8, 5, 40, w, fh * 1.2f, 0, h - fh * 1.2f + fh * 0.024f, 0.38f, true, 11, 20);
+            Frames(c, layer, ref fireSheet, "fire_sheet.png", 256, 128, 8, 5, 40, w, fh, 0, h - fh + fh * 0.02f, 0.62f, false, 13, 0);
+
+            // puntini dorati che salgono piano, ogni tanto uno più grande e fievole
+            var glow = Radial(c, 0.5f, 0.5f, 0.5f, 0.5f,
+                (0f, Col(1, 255, 235, 150)), (0.35f, Col(1, 255, 200, 40)), (0.65f, Col(0.35, 255, 140, 10)), (1f, Col(0, 255, 100, 0)));
+            for (int i = 0, count = (int)Math.Round(34 * Area(w, h)); i < count; i++)
             {
-                bool big = i % 6 == 0; // ogni tanto una più grande e più fievole, come fuori fuoco
-                float size = big ? R(9, 16) : R(3, 7);
+                bool big = i % 6 == 0;
+                float size = big ? R(5, 8) : R(1.8f, 3.6f);
                 var e = c.CreateSpriteVisual();
                 e.Brush = glow;
                 e.Size = new Vector2(size, size);
-
-                float x = R(0, w);
-                float y = h * (1 - band * (float)Math.Pow(Rng.NextDouble(), 1.6)); // più fitte vicino al bordo
-                float rise = h * R(0.08f, 0.35f);
-                double secs = big ? R(6, 10) : R(4, 8);
-                float phase = R(0, 1), dx = R(-14, 24);
-                float peak = big ? 0.45f : 1f;
+                float x = R(0, w), y = h * (1 - 0.75f * (float)Math.Pow(Rng.NextDouble(), 1.1)), rise = h * R(0.1f, 0.4f), dx = R(-12, 20), peak = big ? 0.4f : 0.9f, phase = R(0, 1);
+                double secs = R(5, 11);
                 e.StartAnimation("Offset.Y", Loop(c, secs, phase, (0f, y), (1f, y - rise)));
-                e.StartAnimation("Offset.X", Loop(c, secs, phase, (0f, x), (0.5f, x + dx * 0.4f), (1f, x + dx)));
-                e.StartAnimation("Opacity", Loop(c, secs, phase, (0f, 0), (0.12f, peak), (0.3f, peak * 0.45f), (0.45f, peak), (0.65f, peak * 0.6f), (0.85f, peak * 0.9f), (1f, 0)));
+                e.StartAnimation("Offset.X", Loop(c, secs, phase, (0f, x), (1f, x + dx)));
+                e.StartAnimation("Opacity", Loop(c, secs, phase, (0f, 0), (0.15f, peak), (0.4f, peak * 0.5f), (0.6f, peak), (1f, 0)));
                 layer.Children.InsertAtTop(e);
+            }
+
+            // scintille: lanci brevi e veloci che partono dalle fiamme, salgono ad arco e si spengono, a raffiche irregolari
+            var spark = VGradient(c, false, (0f, Col(1, 255, 250, 215)), (0.35f, Col(1, 255, 200, 90)), (1f, Col(0, 255, 110, 20)));
+            for (int i = 0, count = (int)Math.Round(10 * Area(w, h)); i < count; i++)
+            {
+                float len = R(4, 9), th = R(1.1f, 2);
+                var e = c.CreateSpriteVisual();
+                e.Brush = spark;
+                e.Size = new Vector2(th, len);
+                e.CenterPoint = new Vector3(th / 2, len / 2, 0);
+                float x0 = R(w * 0.05f, w * 0.95f), y0 = h - R(0, hb * 0.55f), up = h * R(0.14f, 0.4f), dx = R(-w * 0.22f, w * 0.22f), phase = R(0, 1);
+                double period = R(2.2f, 6.5f);
+                e.RotationAngleInDegrees = (float)(Math.Atan2(dx, up) * 180 / Math.PI);
+                e.StartAnimation("Offset.X", Loop(c, period, phase, (0f, x0), (0.06f, x0 + dx * 0.55f), (0.17f, x0 + dx), (1f, x0 + dx)));
+                e.StartAnimation("Offset.Y", Loop(c, period, phase, (0f, y0), (0.06f, y0 - up), (0.17f, y0 - up * 0.62f), (1f, y0 - up * 0.62f)));
+                e.StartAnimation("Opacity", Loop(c, period, phase, (0f, 0), (0.005f, 1), (0.07f, 1), (0.1f, 0.3f), (0.12f, 1), (0.17f, 0), (1f, 0)));
+                layer.Children.InsertAtTop(e);
+            }
+        }
+
+        /// <summary>
+        /// Sequenza di fotogrammi: l'immagine è una griglia di fotogrammi; lo strato ne mostra uno alla volta spostando la griglia a scatti.
+        /// Ogni fotogramma ha 4 px di bordo ripetuto e lo strato mostra solo la parte interna: così il filtro non prende nulla dal fotogramma
+        /// vicino (niente righe). Dall'ultimo si torna al primo senza stacco (il rumore è costruito in ciclo).
+        /// </summary>
+        static void Frames(Compositor c, ContainerVisual layer, ref LoadedImageSurface cache, string file, int fw, int fhh, int cols, int rows, int n,
+                           float w, float h, float x, float y, float opacity, bool flip, double fps, int start)
+        {
+            const int Pad = 4;
+            float cw = fw + 2 * Pad, ch = fhh + 2 * Pad;
+
+            var holder = c.CreateContainerVisual();
+            holder.Size = new Vector2(w, h);
+            holder.Offset = new Vector3(x, y, 0);
+            holder.Clip = c.CreateInsetClip();
+            holder.Opacity = opacity;
+            if (flip) { holder.CenterPoint = new Vector3(w / 2, 0, 0); holder.Scale = new Vector3(-1, 1, 1); }
+
+            var sheet = c.CreateSpriteVisual();
+            sheet.Brush = Surface(c, ref cache, file);
+            sheet.Size = new Vector2(cols * cw / fw * w, rows * ch / fhh * h);
+            holder.Children.InsertAtTop(sheet);
+
+            var step = c.CreateStepEasingFunction(1);
+            var ax = Forever(c, n / fps);
+            var ay = Forever(c, n / fps);
+            for (int i = 0; i <= n; i++)
+            {
+                int k = (i % n + start) % n;
+                ax.InsertKeyFrame(i / (float)n, -((k % cols) * cw + Pad) / fw * w, step);
+                ay.InsertKeyFrame(i / (float)n, -((k / cols) * ch + Pad) / fhh * h, step);
+            }
+            sheet.StartAnimation("Offset.X", ax);
+            sheet.StartAnimation("Offset.Y", ay);
+            layer.Children.InsertAtTop(holder);
+        }
+
+        /// <summary>
+        /// Flare: riflesso solare morbido e semitrasparente da un angolo in alto a sinistra: alone che pulsa, fasci di luce larghi che
+        /// ruotano piano, una striscia sfumata e dischi di riflesso lungo la diagonale.
+        /// </summary>
+        static void Flare(Compositor c, ContainerVisual layer, float w, float h)
+        {
+            float d = (float)Math.Sqrt(w * w + h * h), sx = w * 0.04f, sy = h * 0.03f, m = Math.Min(w, h);
+
+            var wash = c.CreateLinearGradientBrush();
+            wash.StartPoint = new Vector2(0, 0); wash.EndPoint = new Vector2(1, 1);
+            wash.ColorStops.Add(c.CreateColorGradientStop(0f, Col(0.2, 255, 196, 110)));
+            wash.ColorStops.Add(c.CreateColorGradientStop(0.45f, Col(0.047, 255, 170, 80)));
+            wash.ColorStops.Add(c.CreateColorGradientStop(1f, Col(0, 255, 150, 70)));
+            Fill(c, layer, wash, 0, 0, w, h);
+
+            CompositionRadialGradientBrush Soft3(byte r, byte g, byte b, double a) =>
+                Radial(c, 0.5f, 0.5f, 0.5f, 0.5f, (0f, Col(a, r, g, b)), (0.3f, Col(a * 0.55, r, g, b)), (0.62f, Col(a * 0.18, r, g, b)), (1f, Col(0, r, g, b)));
+
+            Vector3KeyFrameAnimation Pulse3(Vector3 a, Vector3 b, double secs)
+            {
+                var an = c.CreateVector3KeyFrameAnimation();
+                an.Duration = TimeSpan.FromSeconds(secs);
+                an.IterationBehavior = AnimationIterationBehavior.Forever;
+                an.InsertKeyFrame(0f, a); an.InsertKeyFrame(0.5f, b, Soft(c)); an.InsertKeyFrame(1f, a, Soft(c));
+                return an;
+            }
+            ScalarKeyFrameAnimation PulseOp(float a, float b, double secs)
+            {
+                var an = Forever(c, secs);
+                an.InsertKeyFrame(0f, a); an.InsertKeyFrame(0.5f, b, Soft(c)); an.InsertKeyFrame(1f, a, Soft(c));
+                return an;
+            }
+
+            // alone: due strati che pulsano sfasati
+            var g1 = Fill(c, layer, Soft3(255, 214, 150, 0.78), sx - m * 0.95f, sy - m * 0.95f, m * 1.9f, m * 1.9f);
+            g1.CenterPoint = new Vector3(m * 0.95f, m * 0.95f, 0);
+            g1.StartAnimation("Scale", Pulse3(new Vector3(0.92f, 0.92f, 1), new Vector3(1.06f, 1.06f, 1), 6));
+            g1.StartAnimation("Opacity", PulseOp(0.8f, 1f, 6));
+            var g2 = Fill(c, layer, Soft3(255, 246, 224, 0.9), sx - m * 0.4f, sy - m * 0.4f, m * 0.8f, m * 0.8f);
+            g2.CenterPoint = new Vector3(m * 0.4f, m * 0.4f, 0);
+            g2.StartAnimation("Scale", Pulse3(new Vector3(1.05f, 1.05f, 1), new Vector3(0.9f, 0.9f, 1), 4.5));
+
+            // fasci larghi e molto sfumati che oscillano piano attorno alla sorgente
+            var rays = new (float ang, double al, double dur)[] { (-2, 0.8, 13), (10, 0.6, 17), (24, 0.5, 21), (38, 0.38, 15) };
+            foreach (var (ang, al, dur) in rays)
+            {
+                float rw = m * R(0.28f, 0.42f), len = d * 1.25f;
+                var ray = Fill(c, layer, Radial(c, 0.5f, 0f, 0.5f, 0.7f,
+                    (0f, Col(0.2 * al, 255, 222, 160)), (0.45f, Col(0.09 * al, 255, 206, 134)), (1f, Col(0, 255, 190, 110))), sx - rw / 2, sy, rw, len);
+                ray.CenterPoint = new Vector3(rw / 2, 0, 0);
+                var rot = Forever(c, dur);
+                rot.InsertKeyFrame(0f, ang - 6); rot.InsertKeyFrame(0.5f, ang + 6, Soft(c)); rot.InsertKeyFrame(1f, ang - 6, Soft(c));
+                ray.StartAnimation("RotationAngleInDegrees", rot);
+                ray.StartAnimation("Opacity", PulseOp(0.55f, 1f, dur * 0.6));
+            }
+
+            // striscia orizzontale sfumata (una lente, non una linea)
+            float sh = Math.Max(10, m * 0.09f);
+            var strip = Fill(c, layer, Radial(c, 0.18f, 0.5f, 0.5f, 0.5f, (0f, Col(0.45, 255, 226, 170)), (0.4f, Col(0.16, 255, 210, 140)), (1f, Col(0, 255, 200, 120))),
+                -w * 0.15f, sy - sh / 2, w * 1.5f, sh);
+            strip.StartAnimation("Opacity", PulseOp(0.6f, 1f, 7));
+
+            // riflessi: dischi morbidi con un bordo appena più luminoso, lungo la diagonale
+            var ghosts = new (float t, float size, byte r, byte g, byte b)[] { (0.36f, 0.14f, 130, 225, 205), (0.56f, 0.22f, 255, 196, 112), (0.8f, 0.1f, 176, 150, 255), (1.02f, 0.28f, 255, 160, 100) };
+            for (int i = 0; i < ghosts.Length; i++)
+            {
+                var (t, size, r, g, b) = ghosts[i];
+                float gs = m * size * 1.8f, gx = sx + (w - sx) * t - gs / 2, gy = sy + (h - sy) * t - gs / 2;
+                var e = Fill(c, layer, Radial(c, 0.5f, 0.5f, 0.5f, 0.5f,
+                    (0f, Col(0.05, r, g, b)), (0.55f, Col(0.08, r, g, b)), (0.8f, Col(0.17, r, g, b)), (1f, Col(0, r, g, b))), gx, gy, gs, gs);
+                float sgn = i % 2 == 0 ? 1 : -1;
+                var drift = c.CreateVector3KeyFrameAnimation();
+                drift.Duration = TimeSpan.FromSeconds(10 + i * 2);
+                drift.IterationBehavior = AnimationIterationBehavior.Forever;
+                drift.InsertKeyFrame(0f, new Vector3(gx, gy, 0));
+                drift.InsertKeyFrame(0.5f, new Vector3(gx + w * 0.025f * sgn, gy + h * 0.025f * sgn, 0), Soft(c));
+                drift.InsertKeyFrame(1f, new Vector3(gx, gy, 0), Soft(c));
+                e.StartAnimation("Offset", drift);
+                e.StartAnimation("Opacity", PulseOp(0.55f, 1f, 7 + i));
             }
         }
 

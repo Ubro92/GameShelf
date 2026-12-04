@@ -216,6 +216,12 @@ namespace GameShelf.Widget
             sb.AppendLine(Loc.T("PROFILI SCHERMO (in uso: ") + profileKey + ")");
             foreach (var kv in user.Profiles) sb.AppendLine("  " + kv.Key + ": " + Math.Round(kv.Value.Scale * 100) + "%, " + kv.Value.W + "x" + kv.Value.H);
             sb.AppendLine();
+            sb.AppendLine(Loc.T("FINESTRA"));
+            sb.AppendLine(Loc.F("  misura attuale {0}x{1}, limiti dichiarati {2}x{3} - {4}x{5}", (int)ActualWidth, (int)ActualHeight, 320, 240, 1800, 1400));
+            sb.AppendLine(Loc.F("  cursori: larghezza massima {0}, altezza massima {1}", winWSlider != null ? (int)winWSlider.Maximum : 0, winHSlider != null ? (int)winHSlider.Maximum : 0));
+            sb.AppendLine("  " + (resizeInfo.Length == 0 ? Loc.T("nessun ridimensionamento richiesto") : resizeInfo));
+            try { var d = DisplayInformation.GetForCurrentView(); sb.AppendLine(Loc.F("  schermo {0}x{1}, scala {2}%", d.ScreenWidthInRawPixels, d.ScreenHeightInRawPixels, (int)d.ResolutionScale)); } catch { }
+            sb.AppendLine();
             sb.AppendLine(Loc.T("INPUT (premi tasti o muovi il controller: i numeri si aggiornano)"));
             sb.AppendLine(Loc.F("  Tasti ricevuti: {0} (dal controller: {1}), ultimo: {2}", keyEvents, padKeyEvents, lastKey));
             sb.AppendLine(Loc.F("  Colonne: {0}, selezione: {1} su {2}", colsInfo, sel, items.Count));
@@ -620,7 +626,7 @@ namespace GameShelf.Widget
 
             var fx = new MenuFlyoutSubItem { Text = Loc.T("Effetto") };
             string current = user.Effects.TryGetValue(g.Id, out var cur) ? cur : "";
-            foreach (var (key, label) in new[] { ("", "Predefinito"), ("none", "Nessuno"), ("shine", "Riflesso"), ("zoom", "Zoom lento"), ("breath", "Respiro"), ("fog", "Nebbia"), ("embers", "Brace"), ("particles", "Particelle"), ("rain", "Pioggia"), ("lightning", "Fulmini"), ("wind", "Vento") })
+            foreach (var (key, label) in new[] { ("", "Predefinito"), ("none", "Nessuno"), ("shine", "Riflesso"), ("zoom", "Zoom lento"), ("breath", "Respiro"), ("fog", "Nebbia"), ("embers", "Brace"), ("flare", "Flare"), ("particles", "Particelle"), ("rain", "Pioggia"), ("lightning", "Fulmini"), ("wind", "Vento") })
             {
                 var choice = new ToggleMenuFlyoutItem { Text = Loc.T(label), IsChecked = current == key };
                 choice.Click += (s, e) => SetEffect(g, key);
@@ -665,13 +671,56 @@ namespace GameShelf.Widget
         TextBlock winWLabel, winHLabel;
         bool winDirty;
 
+        string resizeInfo = "";   // esito dell'ultimo ridimensionamento (visibile in Diagnostica)
+
+        /// <summary>
+        /// Chiede alla Game Bar la nuova misura. Se la rifiuta (la Game Bar ha un suo limite, legato allo schermo), cerco con poche prove
+        /// la misura più grande che accetta e la uso come massimo del cursore, così non ci si illude di poter andare oltre.
+        /// Succede solo quando l'utente rilascia il cursore.
+        /// </summary>
         async void CommitWindowSize()
         {
             if (!winDirty) return;
             winDirty = false;
             var w = MyWidget;
             if (w == null) return;
-            try { await w.TryResizeWindowAsync(new Size(winWSlider.Value, winHSlider.Value)); } catch { }
+            double reqW = winWSlider.Value, reqH = winHSlider.Value, curW = Math.Round(ActualWidth), curH = Math.Round(ActualHeight);
+            try
+            {
+                if (await w.TryResizeWindowAsync(new Size(reqW, reqH)))
+                {
+                    resizeInfo = Loc.F("richiesta {0}x{1}: accettata", (int)reqW, (int)reqH);
+                    return;
+                }
+
+                double bestW = curW, bestH = curH;
+                if (reqW > curW + 5) bestW = await LargestAccepted(w, curW, reqW, curH, true);
+                if (reqH > curH + 5) bestH = await LargestAccepted(w, curH, reqH, bestW, false);
+                await w.TryResizeWindowAsync(new Size(bestW, bestH));
+                syncing = true;
+                if (reqW > bestW + 5) winWSlider.Maximum = Math.Max(winWSlider.Minimum + 10, bestW);
+                if (reqH > bestH + 5) winHSlider.Maximum = Math.Max(winHSlider.Minimum + 10, bestH);
+                winWSlider.Value = Math.Min(winWSlider.Maximum, bestW); winHSlider.Value = Math.Min(winHSlider.Maximum, bestH);
+                winWLabel.Text = Loc.F("Larghezza finestra  {0}", (int)winWSlider.Value);
+                winHLabel.Text = Loc.F("Altezza finestra  {0}", (int)winHSlider.Value);
+                syncing = false;
+                resizeInfo = Loc.F("richiesta {0}x{1}: rifiutata dalla Game Bar, massimo accettato {2}x{3}", (int)reqW, (int)reqH, (int)bestW, (int)bestH);
+            }
+            catch (Exception ex) { syncing = false; resizeInfo = Loc.F("richiesta {0}x{1}: errore {2}", (int)reqW, (int)reqH, ex.Message); }
+        }
+
+        /// <summary>Ricerca binaria (5 prove) del valore più alto accettato tra uno noto valido (lo) e uno rifiutato (hi).</summary>
+        static async Task<double> LargestAccepted(XboxGameBarWidget w, double lo, double hi, double other, bool width)
+        {
+            for (int i = 0; i < 5 && hi - lo > 10; i++)
+            {
+                double mid = Math.Round((lo + hi) / 2 / 10) * 10;
+                if (mid <= lo || mid >= hi) break;
+                bool ok;
+                try { ok = await w.TryResizeWindowAsync(width ? new Size(mid, other) : new Size(other, mid)); } catch { ok = false; }
+                if (ok) lo = mid; else hi = mid;
+            }
+            return lo;
         }
 
         void BuildSizeFlyout()
@@ -856,6 +905,7 @@ namespace GameShelf.Widget
             if (key == profileKey) return;
             profileKey = key;
             settled = DateTime.UtcNow.AddSeconds(4);
+            if (winWSlider != null) { winWSlider.Maximum = 1800; winHSlider.Maximum = 1400; } // altro schermo: il limite si ricalcola
 
             if (!user.Profiles.TryGetValue(key, out var p))
             {

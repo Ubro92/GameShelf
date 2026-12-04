@@ -87,6 +87,7 @@
                             <ToggleMenuFlyoutItem Text="Respiro" Tag="breath" Click="EffectAll_Click" />
                             <ToggleMenuFlyoutItem Text="Nebbia" Tag="fog" Click="EffectAll_Click" />
                             <ToggleMenuFlyoutItem Text="Brace" Tag="embers" Click="EffectAll_Click" />
+                            <ToggleMenuFlyoutItem Text="Flare" Tag="flare" Click="EffectAll_Click" />
                             <ToggleMenuFlyoutItem Text="Particelle" Tag="particles" Click="EffectAll_Click" />
                             <ToggleMenuFlyoutItem Text="Pioggia" Tag="rain" Click="EffectAll_Click" />
                             <ToggleMenuFlyoutItem Text="Fulmini" Tag="lightning" Click="EffectAll_Click" />
