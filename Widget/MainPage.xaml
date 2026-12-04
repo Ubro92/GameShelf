@@ -79,6 +79,23 @@
                             <ToggleMenuFlyoutItem x:Name="CornerBr" Text="In basso a destra" Tag="br" Click="Corner_Click" />
                             <ToggleMenuFlyoutItem x:Name="CornerNone" Text="Nascosta" Tag="none" Click="Corner_Click" />
                         </MenuFlyoutSubItem>
+                        <MenuFlyoutSubItem x:Name="EffectsMenu" Text="Effetti per tutti i giochi">
+                            <MenuFlyoutSubItem.Icon><FontIcon Glyph="&#xE706;" /></MenuFlyoutSubItem.Icon>
+                            <ToggleMenuFlyoutItem Text="Nessuno" Tag="" Click="EffectAll_Click" />
+                            <ToggleMenuFlyoutItem Text="Riflesso" Tag="shine" Click="EffectAll_Click" />
+                            <ToggleMenuFlyoutItem Text="Zoom lento" Tag="zoom" Click="EffectAll_Click" />
+                            <ToggleMenuFlyoutItem Text="Respiro" Tag="breath" Click="EffectAll_Click" />
+                            <ToggleMenuFlyoutItem Text="Nebbia" Tag="fog" Click="EffectAll_Click" />
+                            <ToggleMenuFlyoutItem Text="Brace" Tag="embers" Click="EffectAll_Click" />
+                            <ToggleMenuFlyoutItem Text="Flare" Tag="flare" Click="EffectAll_Click" />
+                            <ToggleMenuFlyoutItem Text="Particelle" Tag="particles" Click="EffectAll_Click" />
+                            <ToggleMenuFlyoutItem Text="Pioggia" Tag="rain" Click="EffectAll_Click" />
+                            <ToggleMenuFlyoutItem Text="Fulmini" Tag="lightning" Click="EffectAll_Click" />
+                            <ToggleMenuFlyoutItem Text="Vento" Tag="wind" Click="EffectAll_Click" />
+                        </MenuFlyoutSubItem>
+                        <MenuFlyoutItem Text="Animazioni sempre attive" Click="Always_Click">
+                            <MenuFlyoutItem.Icon><FontIcon x:Name="AlwaysIcon" Glyph="&#xE739;" /></MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
                         <MenuFlyoutSubItem Text="Lingua">
                             <MenuFlyoutSubItem.Icon><FontIcon Glyph="&#xE774;" /></MenuFlyoutSubItem.Icon>
                             <ToggleMenuFlyoutItem x:Name="LangIt" Text="Italiano" Tag="it" Click="Lang_Click" />
@@ -127,10 +144,14 @@
                           CornerRadius="8"
                           Background="{ThemeResource SystemControlBackgroundListLowBrush}"
                           ToolTipService.ToolTip="{x:Bind Name}">
-                        <Image Source="{x:Bind ArtSource, Mode=OneWay}" Stretch="UniformToFill" />
+                        <Image x:Name="ArtImage" Source="{x:Bind ArtSource, Mode=OneWay}" Stretch="UniformToFill" />
                         <Image Source="{x:Bind IconSource, Mode=OneWay}"
                                Width="{x:Bind IconSize, Mode=OneWay}" Height="{x:Bind IconSize, Mode=OneWay}"
                                HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-12,0,0" />
+
+                        <Image x:Name="GifImage" Stretch="UniformToFill" Visibility="Collapsed" IsHitTestVisible="False" />
+
+                        <Grid x:Name="FxHost" IsHitTestVisible="False" />
 
                         <Grid x:Name="TitleBar" VerticalAlignment="Bottom" Padding="8,22,8,7"
                               Visibility="{x:Bind TitleVisibility, Mode=OneWay}">
@@ -146,13 +167,13 @@
 
                         <Border HorizontalAlignment="{x:Bind BadgeH}" VerticalAlignment="{x:Bind BadgeV}" Margin="5"
                                 MinWidth="22" Height="22" CornerRadius="11" Padding="0"
-                                Background="{x:Bind BadgeBrush}" Visibility="{x:Bind BadgeVisibility}">
+                                Background="{x:Bind BadgeBrush, Mode=OneWay}" Visibility="{x:Bind BadgeVisibility, Mode=OneWay}">
                             <Grid>
-                                <Image Source="{x:Bind BadgeIcon}" Width="22" Height="22" Stretch="Uniform"
-                                       Visibility="{x:Bind IconVisibility}" />
+                                <Image Source="{x:Bind BadgeIcon, Mode=OneWay}" Width="22" Height="22" Stretch="Uniform"
+                                       Visibility="{x:Bind IconVisibility, Mode=OneWay}" />
                                 <TextBlock Text="{x:Bind BadgeText}" FontSize="10" FontWeight="SemiBold" Foreground="White"
                                            HorizontalAlignment="Center" VerticalAlignment="Center"
-                                           Visibility="{x:Bind LetterVisibility}" />
+                                           Visibility="{x:Bind LetterVisibility, Mode=OneWay}" />
                             </Grid>
                         </Border>
 

@@ -5,6 +5,7 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Microsoft.Win32;
@@ -120,7 +121,7 @@ namespace GameShelf.Helper
         // ----------------------------------------------------------------- Epic
         static Game EpicGame(string app, string ns, string item, string name, string loc, string exe)
         {
-            if (string.IsNullOrEmpty(app) || string.IsNullOrEmpty(ns) || string.IsNullOrEmpty(item)) return null;
+            if (string.IsNullOrEmpty(app)) return null;
             string icon = null;
             if (!string.IsNullOrEmpty(loc))
                 icon = !string.IsNullOrEmpty(exe) ? Path.Combine(loc, exe) : BiggestExe(loc);
@@ -130,9 +131,62 @@ namespace GameShelf.Helper
                 Name = string.IsNullOrWhiteSpace(name) ? (string.IsNullOrEmpty(loc) ? app : BestTitle(Path.GetFileName(loc.TrimEnd('\\')), icon)) : name,
                 Source = "epic",
                 Kind = "uri",
-                Target = "com.epicgames.launcher://apps/" + ns + "%3A" + item + "%3A" + app + "?action=launch&silent=true",
+                // stessa forma che funziona a mano con GTA V (senza "silent", che salta il passaggio dal launcher); se mancano gli altri dati basta il nome dell'app
+                Target = "com.epicgames.launcher://apps/" + (string.IsNullOrEmpty(ns) || string.IsNullOrEmpty(item) ? app : ns + ":" + item + ":" + app) + "?action=launch",
                 IconPath = icon
             };
+        }
+
+        /// <summary>Giochi descritti dalla cartella .egstore: *.mancpn (JSON con tutti gli id) oppure, se manca, il nome app letto dal manifest binario *.manifest.</summary>
+        static List<Game> EgStoreGames(string dir)
+        {
+            var list = new List<Game>();
+            var store = Path.Combine(dir, ".egstore");
+            foreach (var f in Directory.GetFiles(store, "*.mancpn"))
+            {
+                var j = JObject.Parse(File.ReadAllText(f));
+                var g = EpicGame((string)j["AppName"], (string)j["CatalogNamespace"], (string)j["CatalogItemId"], null, dir, null);
+                if (g != null) list.Add(g);
+            }
+            if (list.Count == 0)
+                foreach (var f in Directory.GetFiles(store, "*.manifest"))
+                {
+                    var g = EpicGame(ManifestAppName(f), null, null, null, dir, null);
+                    if (g != null && !list.Any(x => x.Id == g.Id)) list.Add(g);
+                }
+            return list;
+        }
+
+        /// <summary>Nome app (AppNameString) dal manifest binario di Epic: intestazione, dati (spesso compressi con zlib), poi FString.</summary>
+        static string ManifestAppName(string path)
+        {
+            try
+            {
+                var b = File.ReadAllBytes(path);
+                if (b.Length > 0 && (b[0] == (byte)'{' || (b.Length > 2 && b[0] == 0xEF && b[1] == 0xBB)))
+                    return (string)JObject.Parse(Encoding.UTF8.GetString(b).TrimStart('\uFEFF'))["AppNameString"]; // manifest in formato JSON
+                if (b.Length < 41 || BitConverter.ToUInt32(b, 0) != 0x44BEC00C) return null;
+                int header = (int)BitConverter.ToUInt32(b, 4);
+                byte[] data;
+                if (b[36] == 1) // StoredAs: 1 = compresso
+                    using (var ms = new MemoryStream(b, header + 2, b.Length - header - 2)) // salta l'intestazione zlib di 2 byte
+                    using (var z = new System.IO.Compression.DeflateStream(ms, System.IO.Compression.CompressionMode.Decompress))
+                    using (var o = new MemoryStream())
+                    {
+                        var buf = new byte[4096];
+                        int n, total = 0;
+                        while (total < 4096 && (n = z.Read(buf, 0, buf.Length)) > 0) { o.Write(buf, 0, n); total += n; } // bastano i primi byte (sezione meta)
+                        data = o.ToArray();
+                    }
+                else data = b.Skip(header).ToArray();
+
+                int pos = 4 + 1 + 4 + 1 + 4; // DataSize, DataVersion, FeatureLevel, IsFileData, AppID
+                int len = BitConverter.ToInt32(data, pos); pos += 4;
+                if (len > 0 && len < 200) return Encoding.ASCII.GetString(data, pos, len - 1);
+                if (len < 0 && len > -200) return Encoding.Unicode.GetString(data, pos, (-len - 1) * 2);
+            }
+            catch { }
+            return null;
         }
 
         /// <summary>
@@ -257,12 +311,8 @@ namespace GameShelf.Helper
                     {
                         var store = Path.Combine(dir, ".egstore");
                         if (!Directory.Exists(store)) continue;
-                        foreach (var f in Directory.GetFiles(store, "*.mancpn"))
-                        {
-                            var j = JObject.Parse(File.ReadAllText(f));
-                            var g = EpicGame((string)j["AppName"], (string)j["CatalogNamespace"], (string)j["CatalogItemId"], null, dir, null);
-                            if (g != null && !found.ContainsKey(g.Id)) { found[g.Id] = g; nStore++; }
-                        }
+                        foreach (var g in EgStoreGames(dir))
+                            if (!found.ContainsKey(g.Id)) { found[g.Id] = g; nStore++; }
                     }
                     catch { }
                 }
@@ -273,12 +323,8 @@ namespace GameShelf.Helper
                 int before = found.Count;
                 try
                 {
-                    foreach (var f in Directory.GetFiles(Path.Combine(dir, ".egstore"), "*.mancpn"))
-                    {
-                        var j = JObject.Parse(File.ReadAllText(f));
-                        var g = EpicGame((string)j["AppName"], (string)j["CatalogNamespace"], (string)j["CatalogItemId"], null, dir, null);
-                        if (g != null && !found.ContainsKey(g.Id)) { g.GuessedName = true; found[g.Id] = g; nStore++; }
-                    }
+                    foreach (var g in EgStoreGames(dir))
+                        if (!found.ContainsKey(g.Id)) { g.GuessedName = true; found[g.Id] = g; nStore++; }
                 }
                 catch (Exception ex) { diag.Add("epic: " + dir + " - " + ex.Message); }
 
@@ -297,12 +343,26 @@ namespace GameShelf.Helper
                         };
                         nStore++;
                         diag.Add("epic: " + dir + " - dati .egstore non validi, avvio diretto");
+                        try
+                        {
+                            var store = Path.Combine(dir, ".egstore");
+                            diag.Add("epic:   .egstore: " + string.Join(", ", Directory.GetFiles(store).Select(Path.GetFileName)));
+                            foreach (var f in Directory.GetFiles(store, "*.manifest"))
+                                diag.Add("epic:   " + Path.GetFileName(f) + " -> nome app: " + (ManifestAppName(f) ?? "non leggibile, inizio file: " + BitConverter.ToString(File.ReadAllBytes(f).Take(40).ToArray())));
+                            foreach (var f in Directory.GetFiles(store, "*.mancpn"))
+                            {
+                                var text = File.ReadAllText(f);
+                                diag.Add("epic:   " + Path.GetFileName(f) + ": " + (text.Length > 300 ? text.Substring(0, 300) : text));
+                            }
+                        }
+                        catch (Exception ex) { diag.Add("epic:   .egstore: " + ex.Message); }
                     }
                     else diag.Add("epic: " + dir + " - nessun dato e nessun eseguibile");
                 }
             }
 
             diag.Add("epic: da manifest " + nItem + ", da LauncherInstalled.dat +" + nDat + ", da .egstore +" + nStore);
+            foreach (var g in found.Values) diag.Add("epic: " + g.Name + " -> " + g.Kind + " " + g.Target);
             return found.Values.ToList();
         }
 

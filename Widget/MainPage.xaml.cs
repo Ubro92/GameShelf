@@ -48,7 +48,7 @@ namespace GameShelf.Widget
         bool released; // immagini rilasciate perché il widget è nascosto
 
         // Stato per-tile (mouse sopra)
-        class TileState { public bool Hover; }
+        class TileState { public bool Hover; public string Fx; public bool Hooked; public int Retries; }
 
         public MainPage()
         {
@@ -156,9 +156,23 @@ namespace GameShelf.Widget
             }
             released = false;
             if (Shelf.ItemsSource == null) Rebuild();
+            RefreshTilesAfterLayout();
             if (lastScanFailed || cache.Count == 0) { scanRetries = 0; _ = RescanAsync(); }
             if (profileKey != null) CheckProfile();
             EnsureFocus();
+        }
+
+        // Dopo la riapertura le tessere si ricreano: appena il layout è pronto si aggiornano tutte (effetti, GIF, selezione)
+        void RefreshTilesAfterLayout()
+        {
+            EventHandler<object> once = null;
+            once = (o, a) =>
+            {
+                Shelf.LayoutUpdated -= once;
+                foreach (var v in items)
+                    if (Shelf.ContainerFromItem(v) is GridViewItem ci) UpdateTile(ci);
+            };
+            Shelf.LayoutUpdated += once;
         }
 
         int modal; // menu o finestre di dialogo aperti: in quel caso i tasti li gestisce XAML
@@ -346,13 +360,44 @@ namespace GameShelf.Widget
         {
             var root = c.ContentTemplateRoot as FrameworkElement;
             var vm = c.Content as GameVM;
-            if (root == null || vm == null) return;
+            if (vm == null) return;
+            if (root == null)
+            {
+                // il modello della tessera non è ancora pronto (succede alla riapertura della Game Bar): riprova subito dopo
+                if (c.Tag is TileState pending && pending.Retries++ < 8)
+                    _ = Dispatcher.RunAsync(CoreDispatcherPriority.Low, () => UpdateTile(c));
+                return;
+            }
+            if (c.Tag is TileState ready) ready.Retries = 0;
 
             bool focused = vm.Selected;
             bool hover = (c.Tag as TileState)?.Hover ?? false;
 
             if (root.FindName("FocusRing") is UIElement ring)
                 ring.Visibility = focused ? Visibility.Visible : Visibility.Collapsed;
+            if (root.FindName("GifImage") is Image gif)
+            {
+                // la GIF anima la copertina (che da ferma mostra già il suo primo fotogramma) solo su selezione, mouse o "sempre attive"
+                bool play = (focused || hover || user.AlwaysAnimate) && vm.HasGif;
+                if (play && gif.Source == null) gif.Source = new BitmapImage(vm.GifUri) { DecodePixelWidth = (int)Math.Ceiling(vm.TileWidth * 1.5) };
+                else if (!play && gif.Source != null) gif.Source = null;
+                gif.Visibility = play ? Visibility.Visible : Visibility.Collapsed;
+            }
+            if (c.Tag is TileState st && root.FindName("FxHost") is FrameworkElement host && root.FindName("ArtImage") is FrameworkElement art)
+            {
+                // l'effetto esiste solo mentre il gioco è selezionato (o sotto il mouse), a meno che l'utente voglia le animazioni sempre
+                if (!st.Hooked) // se la tessera cambia dimensione (avvio, resize), l'effetto riparte con la misura giusta
+                {
+                    st.Hooked = true;
+                    host.SizeChanged += (o, a) => { if (st.Fx != null) { Effects.Stop(art, host); st.Fx = null; } UpdateTile(c); };
+                }
+                string want = focused || hover || user.AlwaysAnimate ? EffectFor(vm.G.Id) : null;
+                if (want != st.Fx)
+                {
+                    if (st.Fx != null) Effects.Stop(art, host);
+                    st.Fx = want != null && Effects.Start(root, art, host, want) ? want : null;
+                }
+            }
             if (root.FindName("TitleBar") is UIElement bar)
                 bar.Visibility = (!vm.HasArt || (!user.HideNames && (focused || hover))) ? Visibility.Visible : Visibility.Collapsed;
         }
@@ -416,7 +461,16 @@ namespace GameShelf.Widget
 
             // Giochi disinstallati o rimossi: via anche le loro copertine e icone in cache
             if (errors.Count == 0 && !lastScanFailed)
-                await Covers.PruneAsync(found.Select(g => g.Id).Concat(user.Manual.Select(g => g.Id)), src => src == "manual" || On(src));
+            {
+                var keep = found.Select(g => g.Id).Concat(user.Manual.Select(g => g.Id)).ToList();
+                await Covers.PruneAsync(keep, src => src == "manual" || On(src));
+                bool Gone(string id) => !keep.Contains(id) && (id.StartsWith("manual:") || On(id.Split(':')[0]));
+                var stale = user.Gifs.Where(Gone).ToList();
+                foreach (var id in stale) { user.Gifs.Remove(id); await Store.DeleteGifAsync(id); }
+                var staleFx = user.Effects.Keys.Where(Gone).ToList();
+                foreach (var id in staleFx) user.Effects.Remove(id);
+                if (stale.Count > 0 || staleFx.Count > 0) await SaveUser();
+            }
 
             scanning = false;
             Busy.IsActive = false;
@@ -562,6 +616,26 @@ namespace GameShelf.Widget
 
             Add(Loc.T("Avvia"), async () => await LaunchAsync(vm));
             Add(Loc.T("Cambia copertina…"), async () => await PickCoverAsync(g));
+            Add(Loc.T("Animazione GIF…"), async () => await PickGifAsync(g));
+
+            var fx = new MenuFlyoutSubItem { Text = Loc.T("Effetto") };
+            string current = user.Effects.TryGetValue(g.Id, out var cur) ? cur : "";
+            foreach (var (key, label) in new[] { ("", "Predefinito"), ("none", "Nessuno"), ("shine", "Riflesso"), ("zoom", "Zoom lento"), ("breath", "Respiro"), ("fog", "Nebbia"), ("embers", "Brace"), ("flare", "Flare"), ("particles", "Particelle"), ("rain", "Pioggia"), ("lightning", "Fulmini"), ("wind", "Vento") })
+            {
+                var choice = new ToggleMenuFlyoutItem { Text = Loc.T(label), IsChecked = current == key };
+                choice.Click += (s, e) => SetEffect(g, key);
+                fx.Items.Add(choice);
+            }
+            menu.Items.Add(fx);
+            if (user.Gifs.Contains(g.Id))
+                Add(Loc.T("Rimuovi animazione"), async () =>
+                {
+                    user.Gifs.Remove(g.Id);
+                    await Store.DeleteGifAsync(g.Id);
+                    await SaveUser();
+                    vms.Remove(g.Id);
+                    Rebuild();
+                });
 
             bool hidden = user.Hidden.Contains(g.Id);
             Add(Loc.T(hidden ? "Mostra nella libreria" : "Nascondi"), async () =>
@@ -577,6 +651,8 @@ namespace GameShelf.Widget
                 Add(Loc.T("Rimuovi"), async () =>
                 {
                     user.Manual.RemoveAll(x => x.Id == g.Id);
+                    if (user.Gifs.Remove(g.Id)) await Store.DeleteGifAsync(g.Id);
+                    user.Effects.Remove(g.Id);
                     vms.Remove(g.Id);
                     await SaveUser();
                     Rebuild();
@@ -1024,11 +1100,13 @@ namespace GameShelf.Widget
             MenuXbox.IsChecked = On("xbox");
             HiddenIcon.Glyph = user.ShowHidden ? "\uE73A" : "\uE739"; // casella spuntata / vuota
             NamesIcon.Glyph = user.HideNames ? "\uE73A" : "\uE739";
+            AlwaysIcon.Glyph = user.AlwaysAnimate ? "\uE73A" : "\uE739";
             CornerTl.IsChecked = user.BadgeCorner == "tl";
             CornerTr.IsChecked = user.BadgeCorner == "tr";
             CornerBl.IsChecked = user.BadgeCorner == "bl";
             CornerBr.IsChecked = user.BadgeCorner == "br";
             CornerNone.IsChecked = user.BadgeCorner == "none";
+            foreach (var i in EffectsMenu.Items.OfType<ToggleMenuFlyoutItem>()) i.IsChecked = (string)i.Tag == user.EffectAll;
             LangIt.IsChecked = Loc.Lang == "it";
             LangEn.IsChecked = Loc.Lang == "en";
         }
@@ -1046,6 +1124,15 @@ namespace GameShelf.Widget
             user.HideNames = !user.HideNames;
             await SaveUser();
             Rebuild();
+        }
+
+        async void Always_Click(object s, RoutedEventArgs e)
+        {
+            user.AlwaysAnimate = !user.AlwaysAnimate;
+            AlwaysIcon.Glyph = user.AlwaysAnimate ? "\uE73A" : "\uE739";
+            await SaveUser();
+            foreach (var v in vms.Values)
+                if (Shelf.ContainerFromItem(v) is GridViewItem ci) UpdateTile(ci);
         }
 
         async void Corner_Click(object s, RoutedEventArgs e)
@@ -1164,6 +1251,47 @@ namespace GameShelf.Widget
         }
 
         sealed class CoverChoice { public string Url; }
+
+        // Scelta del gioco, se c'è ("none" = spento per lui); altrimenti quella per tutti
+        string EffectFor(string id)
+        {
+            var k = user.Effects.TryGetValue(id, out var own) ? own : user.EffectAll;
+            return string.IsNullOrEmpty(k) || k == "none" ? null : k;
+        }
+
+        async void EffectAll_Click(object s, RoutedEventArgs e)
+        {
+            user.EffectAll = (string)((FrameworkElement)s).Tag;
+            user.Effects.Clear(); // "per tutti" vale davvero per tutti: cancella le scelte dei singoli giochi
+            await SaveUser();
+            foreach (var v in vms.Values)
+                if (Shelf.ContainerFromItem(v) is GridViewItem ci) UpdateTile(ci);
+        }
+
+        async void SetEffect(Game g, string key)
+        {
+            if (key.Length == 0) user.Effects.Remove(g.Id); else user.Effects[g.Id] = key;
+            await SaveUser();
+            if (vms.TryGetValue(g.Id, out var v) && Shelf.ContainerFromItem(v) is GridViewItem ci) UpdateTile(ci); // lo si vede subito
+        }
+
+        async Task PickGifAsync(Game g)
+        {
+            try
+            {
+                Status.Text = Loc.T("Scegli la GIF nella finestra che si apre…");
+                var r = await HelperBridge.SendAsync(new { cmd = "pickgif" });
+                var b64 = (string)r["data"];
+                if (string.IsNullOrEmpty(b64)) { Status.Text = (string)r["error"] ?? ""; return; }
+                await Store.SaveGifAsync(g.Id, Convert.FromBase64String(b64));
+                user.Gifs.Add(g.Id);
+                await SaveUser();
+                vms.Remove(g.Id);
+                Rebuild();
+                Status.Text = Loc.T("Animazione impostata: parte quando il gioco è selezionato");
+            }
+            catch (Exception ex) { Status.Text = ex.Message; }
+        }
 
         async Task PickCoverAsync(Game g)
         {
@@ -1291,6 +1419,12 @@ namespace GameShelf.Widget
             panel.Children.Add(path);
             panel.Children.Add(args);
 
+            // L'icona dell'eseguibile come icona del client: ha senso solo per un programma, non per un indirizzo
+            bool IsUrl(string t) => Regex.IsMatch(t.Trim(), @"^[a-zA-Z][a-zA-Z0-9+.\-]+://");
+            var exeIcon = new CheckBox { Content = Loc.T("Usa l'icona del programma come icona del client"), IsChecked = existing?.UseExeIcon ?? false, IsEnabled = !IsUrl(path.Text) };
+            path.TextChanged += (s2, e2) => exeIcon.IsEnabled = !IsUrl(path.Text);
+            panel.Children.Add(exeIcon);
+
             var dialog = new ContentDialog
             {
                 Title = Loc.T(existing == null ? "Aggiungi gioco" : "Modifica gioco"),
@@ -1317,7 +1451,8 @@ namespace GameShelf.Widget
                 Kind = isUri ? "uri" : "exe",
                 Target = target,
                 Args = args.Text.Trim(),
-                IconPath = isUri ? null : target
+                IconPath = isUri ? null : target,
+                UseExeIcon = !isUri && exeIcon.IsChecked == true
             };
 
             user.Manual.RemoveAll(x => x.Id == game.Id);
