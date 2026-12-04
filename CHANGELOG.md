@@ -17,6 +17,8 @@
 
 ### Correzioni
 - **Epic Games: alcuni giochi non partivano** (ad esempio Grand Theft Auto V Enhanced, che chiedeva di aprirlo dal launcher Rockstar). Ora i giochi Epic si avviano dal launcher; se mancano i dati completi, il nome dell'app viene letto dal manifest in `.egstore`. Dopo l'aggiornamento fai **Aggiorna libreria**. Il launcher Epic può mostrarsi un attimo all'avvio.
+- **Effetti e GIF dopo aver riaperto la Game Bar**: ripartono correttamente. Le copertine senza immagine non mostrano più il nome in testo quando hanno una GIF.
+- **Icona nella barra**: il bianco è più tenue (`B3B4B5`), come le icone di Windows.
 
 ### Da sapere
 - Gli effetti e le GIF non sono ancora stati provati su schermi diversi: se la velocità o l'intensità non ti convincono, dillo nella segnalazione.
@@ -41,6 +43,8 @@
 
 ### Fixes
 - **Epic Games: some games wouldn't launch** (for example Grand Theft Auto V Enhanced, which asked to be opened from the Rockstar launcher). Epic games now launch through the launcher; when the full data is missing, the app name is read from the manifest in `.egstore`. After updating, run **Refresh library**. The Epic launcher may flash on screen briefly when a game starts.
+- **Effects and GIFs after reopening the Game Bar** now restart correctly. Covers without an image no longer show the text name when they have a GIF.
+- **Tray icon**: the white is softer (`B3B4B5`), like Windows icons.
 
 ### Good to know
 - Effects and GIFs haven't been tried on different screens yet: if the speed or intensity feels off, mention it in your report.

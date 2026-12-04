@@ -277,7 +277,7 @@ namespace GameShelf.Widget
 
         // ------------------------------------------------------------------ immagini usate dagli effetti (caricate una volta sola)
 
-        static LoadedImageSurface fireSheet, smokeNoise;
+        static LoadedImageSurface fireSheet, smokeSheet, smokeSide;
 
         /// <summary>Pennello con una delle immagini in Assets, stirata a riempire lo strato.</summary>
         static CompositionSurfaceBrush Surface(Compositor c, ref LoadedImageSurface cache, string file)
@@ -323,20 +323,29 @@ namespace GameShelf.Widget
         static void Embers(Compositor c, ContainerVisual layer, float w, float h)
         {
             bool wide = w > h * 1.25f;
-            float hb = h * (wide ? 0.42f : 0.30f);
+            float hb = h * (wide ? 0.29f : 0.21f);
 
             // bordi che si scuriscono e arrossano, alone rosso dal basso
             Fill(c, layer, Radial(c, 0.5f, 0.45f, 0.85f, 0.85f, (0.55f, Col(0, 0, 0, 0)), (1f, Col(0.55, 10, 0, 0))), 0, 0, w, h);
-            Fill(c, layer, VGradient(c, true, (0f, Col(0.45, 150, 25, 0)), (0.45f, Col(0.30, 110, 15, 0)), (0.85f, Col(0, 60, 0, 0)), (1f, Col(0, 60, 0, 0))), 0, 0, w, h);
+            Fill(c, layer, VGradient(c, true, (0f, Col(0.34, 150, 25, 0)), (0.45f, Col(0.22, 110, 15, 0)), (0.85f, Col(0, 60, 0, 0)), (1f, Col(0, 60, 0, 0))), 0, 0, w, h);
 
-            // fumo nero: due strati di rumore scuro che salgono lentamente
-            Smoke(c, layer, 0, h * 0.08f, w, h * 0.72f, new[] { (0f, 0.0), (0.30f, 1.0), (0.60f, 0.7), (1f, 0.0) }, 15, 0.2f, 0.85f, false);
-            Smoke(c, layer, -w * 0.1f, h * 0.22f, w * 1.2f, h * 0.6f, new[] { (0f, 0.0), (0.35f, 0.9), (1f, 0.0) }, 22, 0.65f, 0.6f, true);
+            // fumo nero: nasce dalle fiamme, denso in basso, e sale sfumandosi (sequenza di 60 fotogrammi, 10x6)
+            Frames(c, layer, ref smokeSheet, "smoke_sheet.png", 256, 192, 10, 6, 60, w, h * 0.62f, 0, h * 0.38f, 0.85f, false, 8, 0);
+            Frames(c, layer, ref smokeSheet, "smoke_sheet.png", 256, 192, 10, 6, 60, w, h * 0.46f, 0, h * 0.54f, 0.55f, true, 9, 30);
 
-            // fiamme: due strati
+            // alone caldo: giallo al centro delle fiamme, poi rosso, che si dissolve piano salendo
+            Fill(c, layer, Radial(c, 0.5f, 1f, 0.75f, 0.62f,
+                (0f, Col(0.46, 255, 196, 70)), (0.3f, Col(0.30, 255, 130, 30)), (0.58f, Col(0.16, 225, 60, 12)), (1f, Col(0, 200, 40, 0))), 0, 0, w, h);
+
+            // fumo ai lati: colonne che salgono molto in alto e si dissolvono verso il centro (vignetta fumosa)
+            float sw = w * (wide ? 0.3f : 0.45f);
+            Frames(c, layer, ref smokeSide, "smoke_side_sheet.png", 192, 256, 10, 6, 60, sw, h * 0.92f, 0, h * 0.08f, 0.65f, false, 8, 12);
+            Frames(c, layer, ref smokeSide, "smoke_side_sheet.png", 192, 256, 10, 6, 60, sw, h * 0.92f, w - sw, h * 0.08f, 0.55f, true, 9, 40);
+
+            // fuoco: due strati sfasati e specchiati, bassi e semitrasparenti (sequenza di 40 fotogrammi, 8x5)
             float fh = hb * 1.05f;
-            FireFrames(c, layer, w, h, fh * 1.2f, 0.45f, true, 11, 20);
-            FireFrames(c, layer, w, h, fh, 0.8f, false, 13, 0);
+            Frames(c, layer, ref fireSheet, "fire_sheet.png", 256, 128, 8, 5, 40, w, fh * 1.2f, 0, h - fh * 1.2f + fh * 0.024f, 0.38f, true, 11, 20);
+            Frames(c, layer, ref fireSheet, "fire_sheet.png", 256, 128, 8, 5, 40, w, fh, 0, h - fh + fh * 0.02f, 0.62f, false, 13, 0);
 
             // puntini dorati che salgono piano, ogni tanto uno più grande e fievole
             var glow = Radial(c, 0.5f, 0.5f, 0.5f, 0.5f,
@@ -376,64 +385,40 @@ namespace GameShelf.Widget
         }
 
         /// <summary>
-        /// Fiamme in sequenza: l'immagine è una griglia 8x5 di fotogrammi; lo strato mostra un fotogramma alla volta spostando la griglia a scatti.
-        /// Dal 40° si torna al 1° senza stacco (il rumore è costruito in ciclo).
+        /// Sequenza di fotogrammi: l'immagine è una griglia di fotogrammi; lo strato ne mostra uno alla volta spostando la griglia a scatti.
+        /// Ogni fotogramma ha 4 px di bordo ripetuto e lo strato mostra solo la parte interna: così il filtro non prende nulla dal fotogramma
+        /// vicino (niente righe). Dall'ultimo si torna al primo senza stacco (il rumore è costruito in ciclo).
         /// </summary>
-        static void FireFrames(Compositor c, ContainerVisual layer, float w, float h, float fh, float opacity, bool flip, double fps, int start)
+        static void Frames(Compositor c, ContainerVisual layer, ref LoadedImageSurface cache, string file, int fw, int fhh, int cols, int rows, int n,
+                           float w, float h, float x, float y, float opacity, bool flip, double fps, int start)
         {
-            const int Cols = 8, Rows = 5, N = 40;
+            const int Pad = 4;
+            float cw = fw + 2 * Pad, ch = fhh + 2 * Pad;
+
             var holder = c.CreateContainerVisual();
-            holder.Size = new Vector2(w, fh);
-            holder.Offset = new Vector3(0, h - fh + fh * 0.02f, 0);
+            holder.Size = new Vector2(w, h);
+            holder.Offset = new Vector3(x, y, 0);
             holder.Clip = c.CreateInsetClip();
             holder.Opacity = opacity;
             if (flip) { holder.CenterPoint = new Vector3(w / 2, 0, 0); holder.Scale = new Vector3(-1, 1, 1); }
 
             var sheet = c.CreateSpriteVisual();
-            sheet.Brush = Surface(c, ref fireSheet, "fire_sheet.png");
-            sheet.Size = new Vector2(w * Cols, fh * Rows);
+            sheet.Brush = Surface(c, ref cache, file);
+            sheet.Size = new Vector2(cols * cw / fw * w, rows * ch / fhh * h);
             holder.Children.InsertAtTop(sheet);
 
             var step = c.CreateStepEasingFunction(1);
-            var ax = Forever(c, N / fps);
-            var ay = Forever(c, N / fps);
-            for (int i = 0; i <= N; i++)
+            var ax = Forever(c, n / fps);
+            var ay = Forever(c, n / fps);
+            for (int i = 0; i <= n; i++)
             {
-                int idx = (i % N + start) % N;
-                ax.InsertKeyFrame(i / (float)N, -(idx % Cols) * w, step);
-                ay.InsertKeyFrame(i / (float)N, -(idx / Cols) * fh, step);
+                int k = (i % n + start) % n;
+                ax.InsertKeyFrame(i / (float)n, -((k % cols) * cw + Pad) / fw * w, step);
+                ay.InsertKeyFrame(i / (float)n, -((k / cols) * ch + Pad) / fhh * h, step);
             }
             sheet.StartAnimation("Offset.X", ax);
             sheet.StartAnimation("Offset.Y", ay);
             layer.Children.InsertAtTop(holder);
-        }
-
-        /// <summary>
-        /// Strato di fumo scuro che sale: due teli di rumore alti il doppio scorrono verso l'alto sfasati di mezzo giro;
-        /// uno resta sempre pieno e l'altro si dissolve sopra la propria giunzione, quindi non si vede nessuno stacco.
-        /// La sfumatura verticale (alfa) è una maschera.
-        /// </summary>
-        static void Smoke(Compositor c, ContainerVisual layer, float x, float y, float w, float h, (float o, double a)[] mask, double secs, float phase, float opacity, bool flipX)
-        {
-            for (int k = 0; k < 2; k++)
-            {
-                var tex = Surface(c, ref smokeNoise, "smoke_noise.png");
-                tex.Scale = new Vector2(flipX ? -1 : 1, 2);
-                tex.CenterPoint = new Vector2(w / 2, 0);
-
-                var grad = c.CreateLinearGradientBrush();
-                grad.StartPoint = new Vector2(0, 1); grad.EndPoint = new Vector2(0, 0);
-                foreach (var (o, a) in mask) grad.ColorStops.Add(c.CreateColorGradientStop(o, Col(a, 0, 0, 0)));
-                var masked = c.CreateMaskBrush();
-                masked.Source = tex;
-                masked.Mask = grad;
-
-                var sp = Fill(c, layer, masked, x, y, w, h);
-                float ph = (phase + k * 0.5f) % 1f;
-                tex.StartAnimation("Offset.Y", Loop(c, secs, ph, (0f, 0), (1f, -h)));
-                if (k == 0) sp.Opacity = opacity;
-                else sp.StartAnimation("Opacity", Loop(c, secs, ph, (0f, 0), (0.5f, opacity), (1f, 0)));
-            }
         }
 
         /// <summary>
