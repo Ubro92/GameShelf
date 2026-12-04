@@ -144,7 +144,7 @@ namespace GameShelf.Widget
             { "nessun ridimensionamento richiesto", "no resize requested" },
             { "  schermo {0}x{1}, scala {2}%", "  screen {0}x{1}, scale {2}%" },
             { "richiesta {0}x{1}: accettata", "request {0}x{1}: accepted" },
-            { "richiesta {0}x{1}: rifiutata dalla Game Bar, massimo accettato {2}x{3}", "request {0}x{1}: refused by the Game Bar, largest accepted {2}x{3}" },
+            { "richiesta {0}x{1}: limitata dalla Game Bar, massimo ottenuto {2}x{3}", "request {0}x{1}: limited by the Game Bar, largest obtained {2}x{3}" },
             { "richiesta {0}x{1}: errore {2}", "request {0}x{1}: error {2}" },
             { "DETTAGLI DELLA SCANSIONE", "SCAN DETAILS" },
             { "nessuna scansione eseguita", "no scan performed" },

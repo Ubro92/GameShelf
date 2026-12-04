@@ -687,38 +687,50 @@ namespace GameShelf.Widget
             double reqW = winWSlider.Value, reqH = winHSlider.Value, curW = Math.Round(ActualWidth), curH = Math.Round(ActualHeight);
             try
             {
-                if (await w.TryResizeWindowAsync(new Size(reqW, reqH)))
+                // La Game Bar risponde "true" anche quando poi limita la finestra da sola: conta la misura realmente ottenuta
+                var got = await Probe(w, reqW, reqH);
+                bool okW = got.Width >= reqW - 8 || reqW <= curW + 5, okH = got.Height >= reqH - 8 || reqH <= curH + 5;
+                if (okW && okH)
                 {
                     resizeInfo = Loc.F("richiesta {0}x{1}: accettata", (int)reqW, (int)reqH);
                     return;
                 }
 
-                double bestW = curW, bestH = curH;
-                if (reqW > curW + 5) bestW = await LargestAccepted(w, curW, reqW, curH, true);
-                if (reqH > curH + 5) bestH = await LargestAccepted(w, curH, reqH, bestW, false);
-                await w.TryResizeWindowAsync(new Size(bestW, bestH));
+                double bestW = got.Width, bestH = got.Height;
+                // Se non è cambiato nulla in quella direzione non so ancora dove sia il limite: lo cerco con poche prove
+                if (!okW && bestW <= curW + 8) bestW = await LargestAccepted(w, curW, reqW, bestH, true);
+                if (!okH && bestH <= curH + 8) bestH = await LargestAccepted(w, curH, reqH, bestW, false);
+                await Probe(w, bestW, bestH);
                 syncing = true;
-                if (reqW > bestW + 5) winWSlider.Maximum = Math.Max(winWSlider.Minimum + 10, bestW);
-                if (reqH > bestH + 5) winHSlider.Maximum = Math.Max(winHSlider.Minimum + 10, bestH);
+                if (!okW) winWSlider.Maximum = Math.Max(winWSlider.Minimum + 10, bestW);
+                if (!okH) winHSlider.Maximum = Math.Max(winHSlider.Minimum + 10, bestH);
                 winWSlider.Value = Math.Min(winWSlider.Maximum, bestW); winHSlider.Value = Math.Min(winHSlider.Maximum, bestH);
                 winWLabel.Text = Loc.F("Larghezza finestra  {0}", (int)winWSlider.Value);
                 winHLabel.Text = Loc.F("Altezza finestra  {0}", (int)winHSlider.Value);
                 syncing = false;
-                resizeInfo = Loc.F("richiesta {0}x{1}: rifiutata dalla Game Bar, massimo accettato {2}x{3}", (int)reqW, (int)reqH, (int)bestW, (int)bestH);
+                resizeInfo = Loc.F("richiesta {0}x{1}: limitata dalla Game Bar, massimo ottenuto {2}x{3}", (int)reqW, (int)reqH, (int)bestW, (int)bestH);
             }
             catch (Exception ex) { syncing = false; resizeInfo = Loc.F("richiesta {0}x{1}: errore {2}", (int)reqW, (int)reqH, ex.Message); }
         }
 
-        /// <summary>Ricerca binaria (5 prove) del valore più alto accettato tra uno noto valido (lo) e uno rifiutato (hi).</summary>
-        static async Task<double> LargestAccepted(XboxGameBarWidget w, double lo, double hi, double other, bool width)
+        /// <summary>Chiede la misura e, dopo un attimo, legge quella che la finestra ha davvero.</summary>
+        async Task<Size> Probe(XboxGameBarWidget w, double rw, double rh)
+        {
+            try { await w.TryResizeWindowAsync(new Size(rw, rh)); } catch { }
+            await Task.Delay(250);
+            return new Size(Math.Round(ActualWidth), Math.Round(ActualHeight));
+        }
+
+        /// <summary>Ricerca binaria (5 prove) del valore più alto ottenuto tra uno noto valido (lo) e uno non ottenuto (hi).</summary>
+        async Task<double> LargestAccepted(XboxGameBarWidget w, double lo, double hi, double other, bool width)
         {
             for (int i = 0; i < 5 && hi - lo > 10; i++)
             {
                 double mid = Math.Round((lo + hi) / 2 / 10) * 10;
                 if (mid <= lo || mid >= hi) break;
-                bool ok;
-                try { ok = await w.TryResizeWindowAsync(width ? new Size(mid, other) : new Size(other, mid)); } catch { ok = false; }
-                if (ok) lo = mid; else hi = mid;
+                var g = width ? await Probe(w, mid, other) : await Probe(w, other, mid);
+                double v = width ? g.Width : g.Height;
+                if (v >= mid - 8) lo = mid; else hi = mid;
             }
             return lo;
         }
