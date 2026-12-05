@@ -28,7 +28,7 @@ namespace GameShelf.Widget
         readonly Dictionary<string, GameVM> vms = new Dictionary<string, GameVM>();
         bool scanning;
 
-        const double MinScale = 0.6, MaxScale = 2.2;
+        const double MinScale = 0.6, MaxScale = 4.0;
 
         // Slider della dimensione (in un flyout aperto dal menu)
         Slider sizeSlider;
