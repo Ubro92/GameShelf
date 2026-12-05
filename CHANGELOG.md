@@ -19,7 +19,7 @@
 - **Epic Games: alcuni giochi non partivano** (ad esempio Grand Theft Auto V Enhanced, che chiedeva di aprirlo dal launcher Rockstar). Ora i giochi Epic si avviano dal launcher; se mancano i dati completi, il nome dell'app viene letto dal manifest in `.egstore`. Dopo l'aggiornamento fai **Aggiorna libreria**. Il launcher Epic può mostrarsi un attimo all'avvio.
 - **Effetti e GIF dopo aver riaperto la Game Bar**: ripartono correttamente. Le copertine senza immagine non mostrano più il nome in testo quando hanno una GIF.
 - **Icona nella barra**: il bianco è più tenue (`B3B4B5`), come le icone di Windows.
-- **Larghezza e altezza della finestra**: la Game Bar può rifiutare misure troppo grandi per lo schermo. Ora i cursori si fermano al massimo accettato, e **Diagnostica…** mostra misura, esito della richiesta e risoluzione (solo numeri).
+- **Larghezza e altezza della finestra**: la Game Bar può limitare in silenzio le misure troppo grandi per lo schermo. Ora il widget controlla la misura realmente ottenuta e i cursori si fermano lì; **Diagnostica…** mostra richiesta, risultato e risoluzione (solo numeri).
 
 ### Da sapere
 - Gli effetti e le GIF non sono ancora stati provati su schermi diversi: se la velocità o l'intensità non ti convincono, dillo nella segnalazione.
@@ -46,7 +46,7 @@
 - **Epic Games: some games wouldn't launch** (for example Grand Theft Auto V Enhanced, which asked to be opened from the Rockstar launcher). Epic games now launch through the launcher; when the full data is missing, the app name is read from the manifest in `.egstore`. After updating, run **Refresh library**. The Epic launcher may flash on screen briefly when a game starts.
 - **Effects and GIFs after reopening the Game Bar** now restart correctly. Covers without an image no longer show the text name when they have a GIF.
 - **Tray icon**: the white is softer (`B3B4B5`), like Windows icons.
-- **Window width and height**: the Game Bar can refuse sizes that are too large for the screen. The sliders now stop at the largest accepted size, and **Diagnostics…** shows the size, the request result and the resolution (numbers only).
+- **Window width and height**: the Game Bar can silently limit sizes that are too large for the screen. The sliders now stop at the size it actually gives, and **Diagnostics…** shows the request, the result and the resolution (numbers only).
 
 ### Good to know
 - Effects and GIFs haven't been tried on different screens yet: if the speed or intensity feels off, mention it in your report.

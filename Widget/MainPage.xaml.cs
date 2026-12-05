@@ -217,7 +217,7 @@ namespace GameShelf.Widget
             foreach (var kv in user.Profiles) sb.AppendLine("  " + kv.Key + ": " + Math.Round(kv.Value.Scale * 100) + "%, " + kv.Value.W + "x" + kv.Value.H);
             sb.AppendLine();
             sb.AppendLine(Loc.T("FINESTRA"));
-            sb.AppendLine(Loc.F("  misura attuale {0}x{1}, limiti dichiarati {2}x{3} - {4}x{5}", (int)ActualWidth, (int)ActualHeight, 320, 240, 1800, 1400));
+            sb.AppendLine(Loc.F("  misura attuale {0}x{1}, limiti dichiarati {2}x{3} - {4}x{5}", (int)ActualWidth, (int)ActualHeight, 320, 240, MaxWinW, MaxWinH));
             sb.AppendLine(Loc.F("  cursori: larghezza massima {0}, altezza massima {1}", winWSlider != null ? (int)winWSlider.Maximum : 0, winHSlider != null ? (int)winHSlider.Maximum : 0));
             sb.AppendLine("  " + (resizeInfo.Length == 0 ? Loc.T("nessun ridimensionamento richiesto") : resizeInfo));
             try { var d = DisplayInformation.GetForCurrentView(); sb.AppendLine(Loc.F("  schermo {0}x{1}, scala {2}%", d.ScreenWidthInRawPixels, d.ScreenHeightInRawPixels, (int)d.ResolutionScale)); } catch { }
@@ -671,6 +671,22 @@ namespace GameShelf.Widget
         TextBlock winWLabel, winHLabel;
         bool winDirty;
 
+        const double MaxWinW = 7680, MaxWinH = 4320;   // limiti dichiarati (devono coincidere con manifest e App.xaml.cs)
+        // Massimo di partenza dei cursori: lo schermo in pixel logici (la Game Bar poi può limitarlo ancora, e lo misuriamo)
+        static double ScreenDip(bool width, double fallback)
+        {
+            try
+            {
+                var d = DisplayInformation.GetForCurrentView();
+                double scale = Math.Max(100, (double)(int)d.ResolutionScale) / 100.0;
+                double v = (width ? d.ScreenWidthInRawPixels : d.ScreenHeightInRawPixels) / scale;
+                return v > 320 ? v : fallback;
+            }
+            catch { return fallback; }
+        }
+        static double StartMaxW() { return Math.Min(MaxWinW, Math.Floor(ScreenDip(true, MaxWinW) / 10) * 10); }
+        static double StartMaxH() { return Math.Min(MaxWinH, Math.Floor(ScreenDip(false, MaxWinH) / 10) * 10); }
+
         string resizeInfo = "";   // esito dell'ultimo ridimensionamento (visibile in Diagnostica)
 
         /// <summary>
@@ -742,9 +758,9 @@ namespace GameShelf.Widget
             sizeSlider.ValueChanged += (s, e) => { if (!syncing) SetScale(e.NewValue / 100.0); };
 
             winWLabel = new TextBlock { FontSize = 13 };
-            winWSlider = new Slider { Minimum = 320, Maximum = 1800, StepFrequency = 10, Width = 280 };
+            winWSlider = new Slider { Minimum = 320, Maximum = StartMaxW(), StepFrequency = 10, Width = 280 };
             winHLabel = new TextBlock { FontSize = 13 };
-            winHSlider = new Slider { Minimum = 240, Maximum = 1400, StepFrequency = 10, Width = 280 };
+            winHSlider = new Slider { Minimum = 240, Maximum = StartMaxH(), StepFrequency = 10, Width = 280 };
             // Cambio solo le etichette mentre trascini; la finestra si ridimensiona quando rilasci
             winWSlider.ValueChanged += (s, e) => { if (!syncing) { winWLabel.Text = Loc.F("Larghezza finestra  {0}", (int)e.NewValue); winDirty = true; } };
             winHSlider.ValueChanged += (s, e) => { if (!syncing) { winHLabel.Text = Loc.F("Altezza finestra  {0}", (int)e.NewValue); winDirty = true; } };
@@ -917,7 +933,7 @@ namespace GameShelf.Widget
             if (key == profileKey) return;
             profileKey = key;
             settled = DateTime.UtcNow.AddSeconds(4);
-            if (winWSlider != null) { winWSlider.Maximum = 1800; winHSlider.Maximum = 1400; } // altro schermo: il limite si ricalcola
+            if (winWSlider != null) { winWSlider.Maximum = StartMaxW(); winHSlider.Maximum = StartMaxH(); } // altro schermo: il limite si ricalcola
 
             if (!user.Profiles.TryGetValue(key, out var p))
             {

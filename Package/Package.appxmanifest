@@ -58,8 +58,8 @@
                     <Width>520</Width>
                     <MinHeight>240</MinHeight>
                     <MinWidth>320</MinWidth>
-                    <MaxHeight>1400</MaxHeight>
-                    <MaxWidth>1800</MaxWidth>
+                    <MaxHeight>4320</MaxHeight>
+                    <MaxWidth>7680</MaxWidth>
                   </Size>
                   <ResizeSupported>
                     <Horizontal>true</Horizontal>
