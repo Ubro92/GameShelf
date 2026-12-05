@@ -92,6 +92,19 @@ namespace GameShelf.Helper
             });
         }
 
+        /// <summary>Salva un file di testo sul Desktop dell'utente (anche se Windows lo ha spostato altrove); senza Desktop usa Documenti. Non sovrascrive.</summary>
+        public static string SaveToDesktop(string fileName, string text)
+        {
+            string dir = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+            if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir)) dir = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+            fileName = Path.GetFileName(fileName);
+            string path = Path.Combine(dir, fileName);
+            for (int i = 2; File.Exists(path); i++)
+                path = Path.Combine(dir, Path.GetFileNameWithoutExtension(fileName) + " (" + i + ")" + Path.GetExtension(fileName));
+            File.WriteAllText(path, text ?? "", new System.Text.UTF8Encoding(true));
+            return path;
+        }
+
         /// <summary>"Apri file": legge un file di testo, o null se annullato.</summary>
         public static string OpenText()
         {

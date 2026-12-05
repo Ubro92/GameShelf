@@ -40,7 +40,17 @@ namespace GameShelf.Widget
             { "Esporta giochi aggiunti a mano…", "Export manually added games…" },
             { "Importa giochi aggiunti a mano…", "Import manually added games…" },
             { "Svuota cache copertine e icone…", "Clear cover and icon cache…" },
-            { "Diagnostica…", "Diagnostics…" },
+            { "Apri", "Open" },
+            { "Profili schermo…", "Display profiles…" },
+            { "Profili schermo", "Display profiles" },
+            { "nessun profilo salvato", "no profile saved" },
+            { "Per ogni schermo e risoluzione GameShelf ricorda la dimensione delle icone e della finestra (formato: risoluzione@scala/diagonale). Con > è indicato lo schermo in uso.", "For each screen and resolution GameShelf remembers the icon and window size (format: resolution@scale/diagonal). The screen in use is marked with >." },
+            { "Salva", "Save" },
+            { "Salvato: {0}", "Saved: {0}" },
+            { "Salvataggio non riuscito", "Save failed" },
+            { "Salvataggio non riuscito: {0}", "Save failed: {0}" },
+            { "Disattiva", "Disable" },
+            { "Attiva", "Enable" },
 
             // Menu del gioco
             { "Avvia", "Launch" },
@@ -99,7 +109,6 @@ namespace GameShelf.Widget
             { "Elimina tutte le copertine e le icone salvate. Si riscaricano quando servono. Le copertine scelte da file andranno scelte di nuovo.", "Deletes all saved covers and icons. They are downloaded again when needed. Covers picked from a file will have to be picked again." },
             { "Svuota", "Clear" },
             { "Annulla", "Cancel" },
-            { "Salva", "Save" },
             { "Chiudi", "Close" },
             { "Copia", "Copy" },
             { "Aggiungi gioco", "Add game" },
@@ -131,7 +140,7 @@ namespace GameShelf.Widget
 
             // Diagnostica
             { "Diagnostica", "Diagnostics" },
-            { "Mostra cosa ha trovato GameShelf per ogni client e se riceve tastiera e controller. Se manca qualcosa, premi Copia e incolla il testo nella chat.", "Shows what GameShelf found for each client and whether it receives keyboard and controller input. If something is missing, press Copy and paste the text in the chat." },
+            { "Mostra cosa ha trovato GameShelf per ogni client e se riceve tastiera e controller. Se manca qualcosa, premi Copia o Salva e invia il testo.", "Shows what GameShelf found for each client and whether it receives keyboard and controller input. If something is missing, press Copy and paste the text in the chat." },
             { "GIOCHI TROVATI PER CLIENT", "GAMES FOUND PER CLIENT" },
             { "Aggiunti a mano", "Added manually" },
             { "  (sorgente disattivata)", "  (source turned off)" },
