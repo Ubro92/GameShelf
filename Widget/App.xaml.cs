@@ -50,8 +50,8 @@ namespace GameShelf.Widget
                 WidgetView = Windows.ApplicationModel.Core.CoreApplication.GetCurrentView();
                 try
                 {
-                    Widget.MinWindowSize = new Windows.Foundation.Size(320, 240);
-                    Widget.MaxWindowSize = new Windows.Foundation.Size(1800, 1400);
+                    Widget.MinWindowSize = new Windows.Foundation.Size(MainPage.MinWinW, MainPage.MinWinH);
+                    Widget.MaxWindowSize = new Windows.Foundation.Size(MainPage.MaxWinW, MainPage.MaxWinH);
                 }
                 catch { } // limiti non accettati: restano quelli del manifest
                 Window.Current.Closed += (s, e) => { Widget = null; WidgetView = null; };

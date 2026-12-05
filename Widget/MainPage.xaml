@@ -112,9 +112,14 @@
                             <MenuFlyoutItem Text="Importa giochi aggiunti a mano…" Click="ImportManual_Click" />
                             <MenuFlyoutItem Text="Svuota cache copertine e icone…" Click="ClearCache_Click" />
                         </MenuFlyoutSubItem>
-                        <MenuFlyoutItem Text="Diagnostica…" Click="Diag_Click">
-                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE9D9;" /></MenuFlyoutItem.Icon>
+                        <MenuFlyoutItem Text="Profili schermo…" Click="Profiles_Click">
+                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE7F4;" /></MenuFlyoutItem.Icon>
                         </MenuFlyoutItem>
+                        <MenuFlyoutSubItem Text="Diagnostica">
+                            <MenuFlyoutSubItem.Icon><FontIcon Glyph="&#xE9D9;" /></MenuFlyoutSubItem.Icon>
+                            <MenuFlyoutItem x:Name="DiagOpen" Text="Apri" Click="Diag_Click" />
+                            <MenuFlyoutItem x:Name="DiagToggle" Text="Disattiva" Click="DiagToggle_Click" />
+                        </MenuFlyoutSubItem>
                         <MenuFlyoutItem x:Name="MenuVersion" IsEnabled="False" />
                     </MenuFlyout>
                 </Button.Flyout>

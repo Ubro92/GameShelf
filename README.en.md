@@ -62,7 +62,7 @@ Because the package is not signed by a well-known publisher, Windows 11 may show
 
 - From the ⋯ menu choose **Refresh library**.
 - If a game has no cover, open its menu and choose **Change cover…**.
-- To see what is going on, open **Diagnostics…** from the menu: it shows how many games each launcher found. The **Copy** button puts the text on the clipboard, handy to paste into a bug report.
+- To see what is going on, open **Diagnostics → Open** from the ⋯ menu: it shows how many games each launcher found. **Copy** puts the text on the clipboard and **Save** writes a file to the Desktop: either works for a bug report. If you do not want diagnostics, **Diagnostics → Disable** turns them off (nothing is collected any more).
 
 Steam, Epic, EA app and Ubisoft Connect are the most tested. GOG and Xbox / Microsoft Store are supported but less tested.
 

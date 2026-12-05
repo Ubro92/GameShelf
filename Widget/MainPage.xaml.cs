@@ -28,7 +28,8 @@ namespace GameShelf.Widget
         readonly Dictionary<string, GameVM> vms = new Dictionary<string, GameVM>();
         bool scanning;
 
-        const double MinScale = 0.6, MaxScale = 2.2;
+        const double MinScale = 0.6, MaxScale = 4.0;
+        static double ClampScale(double v) => Math.Max(MinScale, Math.Min(MaxScale, v));
 
         // Slider della dimensione (in un flyout aperto dal menu)
         Slider sizeSlider;
@@ -187,6 +188,7 @@ namespace GameShelf.Widget
         readonly List<string> eventLog = new List<string>();
         void Log(string text)
         {
+            if (user != null && user.DiagOff) return;
             eventLog.Add(DateTime.Now.ToString("HH:mm:ss") + " " + text);
             if (eventLog.Count > 40) eventLog.RemoveAt(0);
         }
@@ -214,7 +216,13 @@ namespace GameShelf.Widget
             foreach (var l in lastDiag.Count == 0 ? new List<string> { Loc.T("nessuna scansione eseguita") } : lastDiag) sb.AppendLine("  " + l);
             sb.AppendLine();
             sb.AppendLine(Loc.T("PROFILI SCHERMO (in uso: ") + profileKey + ")");
-            foreach (var kv in user.Profiles) sb.AppendLine("  " + kv.Key + ": " + Math.Round(kv.Value.Scale * 100) + "%, " + kv.Value.W + "x" + kv.Value.H);
+            sb.Append(ProfileLines());
+            sb.AppendLine();
+            sb.AppendLine(Loc.T("FINESTRA"));
+            sb.AppendLine(Loc.F("  misura attuale {0}x{1}, limiti dichiarati {2}x{3} - {4}x{5}", (int)ActualWidth, (int)ActualHeight, MinWinW, MinWinH, MaxWinW, MaxWinH));
+            sb.AppendLine(Loc.F("  cursori: larghezza massima {0}, altezza massima {1}", winWSlider != null ? (int)winWSlider.Maximum : 0, winHSlider != null ? (int)winHSlider.Maximum : 0));
+            sb.AppendLine("  " + (resizeInfo.Length == 0 ? Loc.T("nessun ridimensionamento richiesto") : resizeInfo));
+            try { var d = DisplayInformation.GetForCurrentView(); sb.AppendLine(Loc.F("  schermo {0}x{1}, scala {2}%", d.ScreenWidthInRawPixels, d.ScreenHeightInRawPixels, (int)d.ResolutionScale)); } catch { }
             sb.AppendLine();
             sb.AppendLine(Loc.T("INPUT (premi tasti o muovi il controller: i numeri si aggiornano)"));
             sb.AppendLine(Loc.F("  Tasti ricevuti: {0} (dal controller: {1}), ultimo: {2}", keyEvents, padKeyEvents, lastKey));
@@ -231,17 +239,66 @@ namespace GameShelf.Widget
             return sb.ToString();
         }
 
+        async Task SaveDiagAsync()
+        {
+            try
+            {
+                var name = "GameShelf-diagnostica-" + DateTime.Now.ToString("yyyy-MM-dd-HHmm") + ".txt";
+                var r = await HelperBridge.SendAsync(new { cmd = "savelog", name, text = BuildDiagText() });
+                var path = (string)r["path"];
+                Status.Text = string.IsNullOrEmpty(path) ? Loc.T("Salvataggio non riuscito") : Loc.F("Salvato: {0}", path);
+            }
+            catch (Exception ex) { Status.Text = Loc.F("Salvataggio non riuscito: {0}", ex.Message); }
+        }
+
+        /// <summary>Elenco dei profili schermo salvati: lo usano sia la Diagnostica sia la finestra "Profili schermo".</summary>
+        string ProfileLines(string prefix = "  ")
+        {
+            var sb = new System.Text.StringBuilder();
+            foreach (var kv in user.Profiles) sb.AppendLine(prefix + kv.Key + ": " + Math.Round(kv.Value.Scale * 100) + "%, " + kv.Value.W + "x" + kv.Value.H);
+            return sb.ToString();
+        }
+
+        async void Profiles_Click(object s, RoutedEventArgs e)
+        {
+            var sb = new System.Text.StringBuilder();
+            if (user.Profiles.Count == 0) sb.AppendLine(Loc.T("nessun profilo salvato"));
+            foreach (var kv in user.Profiles)
+                sb.AppendLine((kv.Key == profileKey ? "> " : "  ") + kv.Key + ": " + Math.Round(kv.Value.Scale * 100) + "%, " + kv.Value.W + "x" + kv.Value.H);
+            var (panel, _) = ReadOnlyPanel(Loc.T("Per ogni schermo e risoluzione GameShelf ricorda la dimensione delle icone e della finestra (formato: risoluzione@scala/diagonale). Con > è indicato lo schermo in uso."), sb.ToString(), 240);
+            await ShowModal(new ContentDialog { Title = Loc.T("Profili schermo"), Content = panel, CloseButtonText = Loc.T("Chiudi") });
+        }
+
+        /// <summary>Finestra di sola lettura con una frase di spiegazione sopra e il testo in carattere a spaziatura fissa.</summary>
+        static (StackPanel panel, TextBox box) ReadOnlyPanel(string intro, string text, double height)
+        {
+            var box = new TextBox { Text = text, IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.NoWrap, Height = height, Width = 460, FontFamily = new FontFamily("Consolas"), FontSize = 12 };
+            ScrollViewer.SetHorizontalScrollBarVisibility(box, ScrollBarVisibility.Auto);
+            var panel = new StackPanel { Spacing = 8 };
+            panel.Children.Add(new TextBlock { Text = intro, TextWrapping = TextWrapping.Wrap, FontSize = 12, Opacity = 0.75, Width = 460 });
+            panel.Children.Add(box);
+            return (panel, box);
+        }
+
+        // Con la diagnostica spenta "Apri" è disattivata e la voce accanto diventa "Attiva"
+        void UpdateDiagToggle()
+        {
+            bool off = user != null && user.DiagOff;
+            DiagToggle.Text = Loc.T(off ? "Attiva" : "Disattiva");
+            DiagOpen.IsEnabled = !off;
+        }
+
+        async void DiagToggle_Click(object s, RoutedEventArgs e)
+        {
+            user.DiagOff = !user.DiagOff;
+            if (user.DiagOff) { eventLog.Clear(); keyEvents = 0; padKeyEvents = 0; lastKey = "-"; }
+            UpdateDiagToggle();
+            await SaveUser();
+        }
+
         async void Diag_Click(object s, RoutedEventArgs e)
         {
-            var box = new TextBox { Text = BuildDiagText(), IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.NoWrap, Height = 340, Width = 460, FontFamily = new FontFamily("Consolas"), FontSize = 12 };
-            ScrollViewer.SetHorizontalScrollBarVisibility(box, ScrollBarVisibility.Auto);
-            var intro = new TextBlock
-            {
-                Text = Loc.T("Mostra cosa ha trovato GameShelf per ogni client e se riceve tastiera e controller. Se manca qualcosa, premi Copia e incolla il testo nella chat."),
-                TextWrapping = TextWrapping.Wrap, FontSize = 12, Opacity = 0.75, Width = 460
-            };
-            var panel = new StackPanel { Spacing = 8 };
-            panel.Children.Add(intro); panel.Children.Add(box);
+            var (panel, box) = ReadOnlyPanel(Loc.T("Mostra cosa ha trovato GameShelf per ogni client e se riceve tastiera e controller. Se manca qualcosa, premi Copia o Salva e invia il testo."), BuildDiagText(), 340);
 
             var live = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
             live.Tick += (s2, e2) =>
@@ -257,13 +314,11 @@ namespace GameShelf.Widget
             };
             live.Start();
 
-            var dialog = new ContentDialog { Title = Loc.T("Diagnostica"), Content = panel, PrimaryButtonText = Loc.T("Copia"), CloseButtonText = Loc.T("Chiudi") };
+            var dialog = new ContentDialog { Title = Loc.T("Diagnostica"), Content = panel, PrimaryButtonText = Loc.T("Copia"), SecondaryButtonText = Loc.T("Salva"), CloseButtonText = Loc.T("Chiudi") };
             var result = await ShowModal(dialog);
             live.Stop();
-            if (result == ContentDialogResult.Primary)
-            {
-                await CopyTextAsync(BuildDiagText());
-            }
+            if (result == ContentDialogResult.Primary) await CopyTextAsync(BuildDiagText());
+            else if (result == ContentDialogResult.Secondary) await SaveDiagAsync();
         }
 
         static bool IsInside(DependencyObject d, DependencyObject container)
@@ -296,7 +351,7 @@ namespace GameShelf.Widget
         {
             Loc.Lang = user.Lang == "it" || user.Lang == "en" ? user.Lang : Loc.DefaultLang();
             if (user.BadgeCorner != "tr" && user.BadgeCorner != "bl" && user.BadgeCorner != "br" && user.BadgeCorner != "none") user.BadgeCorner = "tl";
-            user.TileScale = Math.Max(MinScale, Math.Min(MaxScale, user.TileScale <= 0 ? 1.0 : user.TileScale));
+            user.TileScale = ClampScale(user.TileScale <= 0 ? 1.0 : user.TileScale);
             if (user.Format != "horizontal" && user.Format != "square") user.Format = "vertical";
             ViewState.User = user;
             ViewState.Scale = user.TileScale;
@@ -665,13 +720,84 @@ namespace GameShelf.Widget
         TextBlock winWLabel, winHLabel;
         bool winDirty;
 
+        public const double MinWinW = 320, MinWinH = 240, MaxWinW = 7680, MaxWinH = 4320;   // limiti dichiarati (devono coincidere con manifest e App.xaml.cs)
+        // Massimo di partenza dei cursori: lo schermo in pixel logici (la Game Bar poi può limitarlo ancora, e lo misuriamo)
+        static double ScreenDip(bool width, double fallback)
+        {
+            try
+            {
+                var d = DisplayInformation.GetForCurrentView();
+                double scale = Math.Max(100, (double)(int)d.ResolutionScale) / 100.0;
+                double v = (width ? d.ScreenWidthInRawPixels : d.ScreenHeightInRawPixels) / scale;
+                return v > MinWinW ? v : fallback;
+            }
+            catch { return fallback; }
+        }
+        static double StartMaxW() { return Math.Min(MaxWinW, Math.Floor(ScreenDip(true, MaxWinW) / 10) * 10); }
+        static double StartMaxH() { return Math.Min(MaxWinH, Math.Floor(ScreenDip(false, MaxWinH) / 10) * 10); }
+
+        string resizeInfo = "";   // esito dell'ultimo ridimensionamento (visibile in Diagnostica)
+
+        /// <summary>
+        /// Chiede alla Game Bar la nuova misura. Se la rifiuta (la Game Bar ha un suo limite, legato allo schermo), cerco con poche prove
+        /// la misura più grande che accetta e la uso come massimo del cursore, così non ci si illude di poter andare oltre.
+        /// Succede solo quando l'utente rilascia il cursore.
+        /// </summary>
         async void CommitWindowSize()
         {
             if (!winDirty) return;
             winDirty = false;
             var w = MyWidget;
             if (w == null) return;
-            try { await w.TryResizeWindowAsync(new Size(winWSlider.Value, winHSlider.Value)); } catch { }
+            double reqW = winWSlider.Value, reqH = winHSlider.Value, curW = Math.Round(ActualWidth), curH = Math.Round(ActualHeight);
+            try
+            {
+                // La Game Bar risponde "true" anche quando poi limita la finestra da sola: conta la misura realmente ottenuta
+                var got = await Probe(w, reqW, reqH);
+                bool okW = got.Width >= reqW - 8 || reqW <= curW + 5, okH = got.Height >= reqH - 8 || reqH <= curH + 5;
+                if (okW && okH)
+                {
+                    resizeInfo = Loc.F("richiesta {0}x{1}: accettata", (int)reqW, (int)reqH);
+                    return;
+                }
+
+                double bestW = got.Width, bestH = got.Height;
+                // Se non è cambiato nulla in quella direzione non so ancora dove sia il limite: lo cerco con poche prove
+                if (!okW && bestW <= curW + 8) bestW = await LargestAccepted(w, curW, reqW, bestH, true);
+                if (!okH && bestH <= curH + 8) bestH = await LargestAccepted(w, curH, reqH, bestW, false);
+                await Probe(w, bestW, bestH);
+                syncing = true;
+                if (!okW) winWSlider.Maximum = Math.Max(winWSlider.Minimum + 10, bestW);
+                if (!okH) winHSlider.Maximum = Math.Max(winHSlider.Minimum + 10, bestH);
+                winWSlider.Value = Math.Min(winWSlider.Maximum, bestW); winHSlider.Value = Math.Min(winHSlider.Maximum, bestH);
+                winWLabel.Text = Loc.F("Larghezza finestra  {0}", (int)winWSlider.Value);
+                winHLabel.Text = Loc.F("Altezza finestra  {0}", (int)winHSlider.Value);
+                syncing = false;
+                resizeInfo = Loc.F("richiesta {0}x{1}: limitata dalla Game Bar, massimo ottenuto {2}x{3}", (int)reqW, (int)reqH, (int)bestW, (int)bestH);
+            }
+            catch (Exception ex) { syncing = false; resizeInfo = Loc.F("richiesta {0}x{1}: errore {2}", (int)reqW, (int)reqH, ex.Message); }
+        }
+
+        /// <summary>Chiede la misura e, dopo un attimo, legge quella che la finestra ha davvero.</summary>
+        async Task<Size> Probe(XboxGameBarWidget w, double rw, double rh)
+        {
+            try { await w.TryResizeWindowAsync(new Size(rw, rh)); } catch { }
+            await Task.Delay(250);
+            return new Size(Math.Round(ActualWidth), Math.Round(ActualHeight));
+        }
+
+        /// <summary>Ricerca binaria (5 prove) del valore più alto ottenuto tra uno noto valido (lo) e uno non ottenuto (hi).</summary>
+        async Task<double> LargestAccepted(XboxGameBarWidget w, double lo, double hi, double other, bool width)
+        {
+            for (int i = 0; i < 5 && hi - lo > 10; i++)
+            {
+                double mid = Math.Round((lo + hi) / 2 / 10) * 10;
+                if (mid <= lo || mid >= hi) break;
+                var g = width ? await Probe(w, mid, other) : await Probe(w, other, mid);
+                double v = width ? g.Width : g.Height;
+                if (v >= mid - 8) lo = mid; else hi = mid;
+            }
+            return lo;
         }
 
         void BuildSizeFlyout()
@@ -681,9 +807,9 @@ namespace GameShelf.Widget
             sizeSlider.ValueChanged += (s, e) => { if (!syncing) SetScale(e.NewValue / 100.0); };
 
             winWLabel = new TextBlock { FontSize = 13 };
-            winWSlider = new Slider { Minimum = 320, Maximum = 1800, StepFrequency = 10, Width = 280 };
+            winWSlider = new Slider { Minimum = MinWinW, Maximum = StartMaxW(), StepFrequency = 10, Width = 280 };
             winHLabel = new TextBlock { FontSize = 13 };
-            winHSlider = new Slider { Minimum = 240, Maximum = 1400, StepFrequency = 10, Width = 280 };
+            winHSlider = new Slider { Minimum = MinWinH, Maximum = StartMaxH(), StepFrequency = 10, Width = 280 };
             // Cambio solo le etichette mentre trascini; la finestra si ridimensiona quando rilasci
             winWSlider.ValueChanged += (s, e) => { if (!syncing) { winWLabel.Text = Loc.F("Larghezza finestra  {0}", (int)e.NewValue); winDirty = true; } };
             winHSlider.ValueChanged += (s, e) => { if (!syncing) { winHLabel.Text = Loc.F("Altezza finestra  {0}", (int)e.NewValue); winDirty = true; } };
@@ -788,7 +914,7 @@ namespace GameShelf.Widget
 
         void SetScale(double scale)
         {
-            scale = Math.Max(MinScale, Math.Min(MaxScale, Math.Round(scale, 2)));
+            scale = ClampScale(Math.Round(scale, 2));
             if (Math.Abs(scale - user.TileScale) < 0.001) return;
 
             user.TileScale = scale;
@@ -856,6 +982,7 @@ namespace GameShelf.Widget
             if (key == profileKey) return;
             profileKey = key;
             settled = DateTime.UtcNow.AddSeconds(4);
+            if (winWSlider != null) { winWSlider.Maximum = StartMaxW(); winHSlider.Maximum = StartMaxH(); } // altro schermo: il limite si ricalcola
 
             if (!user.Profiles.TryGetValue(key, out var p))
             {
@@ -994,8 +1121,8 @@ namespace GameShelf.Widget
         /// <summary>true se il tasto è stato usato da GameShelf.</summary>
         bool HandleKey(VirtualKey key)
         {
-            keyEvents++; lastKey = key.ToString();
-            if (IsPadKey(key)) padKeyEvents++;
+            bool trace = !user.DiagOff;
+            if (trace) { keyEvents++; lastKey = key.ToString(); if (IsPadKey(key)) padKeyEvents++; }
             var on = FocusManager.GetFocusedElement();
             bool handled = HandleKeyCore(key);
             Log(Loc.F("tasto {0}", key) + (modal > 0 ? Loc.T(" (menu aperto)") : "") + " su " + (on == null ? "nessuno" : on.GetType().Name) + (handled ? " -> gestito" : " -> lasciato"));
@@ -1167,10 +1294,11 @@ namespace GameShelf.Widget
                 foreach (var i in list)
                 {
                     if (i is MenuFlyoutSubItem sub) { sub.Text = Tr(sub, sub.Text); Walk(sub.Items); }
-                    else if (i is MenuFlyoutItem mi && mi != MenuVersion) mi.Text = Tr(mi, mi.Text);
+                    else if (i is MenuFlyoutItem mi && mi != MenuVersion && mi != DiagToggle) mi.Text = Tr(mi, mi.Text);
                 }
             }
             Walk(MainMenu.Items);
+            UpdateDiagToggle();
             BuildSizeFlyout();
             SyncSlider();
         }

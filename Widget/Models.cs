@@ -45,10 +45,11 @@ namespace GameShelf.Widget
         public bool HideNames;                   // con la copertina il nome non compare mai (resta dove manca la copertina)
         public bool AlwaysAnimate;               // GIF ed effetti su tutte le tessere, non solo sulla selezionata (più consumo)
         public string BadgeCorner = "tl";        // angolo dell'icona del client: tl | tr | bl | br | none
+        public bool DiagOff;                     // diagnostica (registro degli eventi di input) disattivata dall'utente
         public string Lang;                      // it | en (vuoto = lingua di Windows)
 
         // Aspetto
-        public double TileScale = 1.0;           // 0.6 .. 2.2 (valore in uso: quello del profilo dello schermo corrente)
+        public double TileScale = 1.0;           // 0.6 .. 4.0 (valore in uso: quello del profilo dello schermo corrente)
         public Dictionary<string, Profile> Profiles = new Dictionary<string, Profile>(); // per schermo e risoluzione: "1920x1080@96/15.6" -> dimensioni
         public string Format = "vertical";       // vertical | horizontal | square
 

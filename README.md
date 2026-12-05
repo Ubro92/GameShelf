@@ -62,7 +62,7 @@ Poiché il pacchetto non è firmato da un editore conosciuto, Windows 11 può mo
 
 - Dal menu ⋯ scegli **Aggiorna libreria**.
 - Se un gioco non ha la copertina, aprine il menu e scegli **Cambia copertina…**.
-- Per capire cosa succede, apri **Diagnostica…** dal menu: mostra quanti giochi ha trovato ogni programma. Il pulsante **Copia** mette il testo negli appunti, ottimo da incollare in una segnalazione.
+- Per capire cosa succede, apri **Diagnostica → Apri** dal menu ⋯: mostra quanti giochi ha trovato ogni programma. **Copia** mette il testo negli appunti e **Salva** crea un file sul Desktop: vanno bene entrambi per una segnalazione. Se non vuoi la diagnostica, **Diagnostica → Disattiva** la spegne (non raccoglie più nulla).
 
 Steam, Epic, EA app e Ubisoft Connect sono i più provati. GOG e Xbox / Microsoft Store sono supportati ma meno testati.
 
