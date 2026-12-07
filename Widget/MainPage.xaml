@@ -39,7 +39,7 @@
                 </Button.Resources>
                 <Button.Flyout>
                     <MenuFlyout x:Name="MainMenu" Opening="MainMenu_Opening">
-                        <MenuFlyoutItem Text="Aggiungi gioco…" Click="Add_Click">
+                        <MenuFlyoutItem Text="Aggiungi gioco" Click="Add_Click">
                             <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE710;" /></MenuFlyoutItem.Icon>
                         </MenuFlyoutItem>
                         <MenuFlyoutItem Text="Aggiorna libreria" Click="Refresh_Click">
@@ -53,7 +53,7 @@
                             <ToggleMenuFlyoutItem x:Name="FmtHorizontal" Text="Orizzontale" Tag="horizontal" Click="Format_Click" />
                             <ToggleMenuFlyoutItem x:Name="FmtSquare" Text="Quadrata" Tag="square" Click="Format_Click" />
                         </MenuFlyoutSubItem>
-                        <MenuFlyoutItem Text="Dimensione…" Click="Size_Click">
+                        <MenuFlyoutItem Text="Dimensione" Click="Size_Click">
                             <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE9A6;" /></MenuFlyoutItem.Icon>
                         </MenuFlyoutItem>
                         <MenuFlyoutSubItem Text="Sorgenti">
@@ -102,17 +102,17 @@
                             <ToggleMenuFlyoutItem x:Name="LangEn" Text="English" Tag="en" Click="Lang_Click" />
                         </MenuFlyoutSubItem>
                         <MenuFlyoutSeparator />
-                        <MenuFlyoutItem Text="Copertine online (SteamGridDB)…" Click="Sgdb_Click">
+                        <MenuFlyoutItem Text="Copertine online (SteamGridDB)" Click="Sgdb_Click">
                             <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE896;" /></MenuFlyoutItem.Icon>
                         </MenuFlyoutItem>
                         <MenuFlyoutSeparator />
                         <MenuFlyoutSubItem Text="Dati e cache">
                             <MenuFlyoutSubItem.Icon><FontIcon Glyph="&#xE8B7;" /></MenuFlyoutSubItem.Icon>
-                            <MenuFlyoutItem Text="Esporta giochi aggiunti a mano…" Click="ExportManual_Click" />
-                            <MenuFlyoutItem Text="Importa giochi aggiunti a mano…" Click="ImportManual_Click" />
-                            <MenuFlyoutItem Text="Svuota cache copertine e icone…" Click="ClearCache_Click" />
+                            <MenuFlyoutItem Text="Esporta lista giochi" Click="ExportManual_Click" />
+                            <MenuFlyoutItem Text="Importa lista giochi" Click="ImportManual_Click" />
+                            <MenuFlyoutItem Text="Svuota cache icone e copertine" Click="ClearCache_Click" />
                         </MenuFlyoutSubItem>
-                        <MenuFlyoutItem Text="Profili schermo…" Click="Profiles_Click">
+                        <MenuFlyoutItem Text="Profili schermo" Click="Profiles_Click">
                             <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE7F4;" /></MenuFlyoutItem.Icon>
                         </MenuFlyoutItem>
                         <MenuFlyoutSubItem Text="Diagnostica">
