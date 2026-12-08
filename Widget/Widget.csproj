@@ -57,6 +57,7 @@
     </Compile>
     <Compile Include="MainPage.Covers.cs" />
     <Compile Include="MainPage.Diagnostics.cs" />
+    <Compile Include="MainPage.Games.cs" />
     <Compile Include="Models.cs" />
     <Compile Include="Effects.cs" />
     <Compile Include="Loc.cs" />
