@@ -55,6 +55,7 @@
     <Compile Include="MainPage.xaml.cs">
       <DependentUpon>MainPage.xaml</DependentUpon>
     </Compile>
+    <Compile Include="MainPage.Covers.cs" />
     <Compile Include="Models.cs" />
     <Compile Include="Effects.cs" />
     <Compile Include="Loc.cs" />
