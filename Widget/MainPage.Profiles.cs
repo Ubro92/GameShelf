@@ -63,7 +63,9 @@ namespace GameShelf.Widget
             {
                 // Schermo nuovo: parte dall'aspetto attuale e la misura della finestra si memorizza appena si è assestata
                 user.Profiles[key] = new Profile { Scale = user.TileScale };
-                await Task.Delay(4500);
+                await Task.Delay(600);
+                await ReapplySize(ActualWidth, ActualHeight); // cambia solo il DPI: la cornice della Game Bar va riallineata anche qui
+                await Task.Delay(3900);
                 ScheduleResize();
                 return;
             }
@@ -71,11 +73,28 @@ namespace GameShelf.Widget
             SetScale(p.Scale);
             var w = MyWidget;
             if (w == null || p.W < 100 || p.H < 100) return;
-            for (int i = 0; i < 2; i++) // la Game Bar a volte non è ancora pronta: riprovo una volta
+            // La Game Bar a volte non è ancora pronta, e dopo un cambio di DPI tiene la cornice nei vecchi pixel fisici: due passate
+            await Task.Delay(600);
+            await ReapplySize(p.W, p.H);
+            await Task.Delay(1300);
+            await ReapplySize(p.W, p.H);
+        }
+
+        /// <summary>
+        /// Dopo un cambio di DPI la misura in pixel logici può restare uguale (es. 2340x794 al 100% e 2340x795 al 125%): la Game Bar la
+        /// considera già soddisfatta e lascia la cornice nei vecchi pixel fisici, più grande del contenuto. Uno scarto di 2 pixel la costringe a ridisegnarla.
+        /// </summary>
+        async Task ReapplySize(double w, double h)
+        {
+            var win = MyWidget;
+            if (win == null || w < 100 || h < 100) return;
+            try
             {
-                await Task.Delay(i == 0 ? 600 : 1500);
-                try { if (await w.TryResizeWindowAsync(new Size(p.W, p.H))) break; } catch { }
+                await win.TryResizeWindowAsync(new Size(Math.Max(MinWinW, w - 2), Math.Max(MinWinH, h - 2)));
+                await Task.Delay(150);
+                await win.TryResizeWindowAsync(new Size(w, h));
             }
+            catch { }
         }
 
         void SaveProfile()
