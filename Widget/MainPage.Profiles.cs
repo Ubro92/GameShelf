@@ -56,6 +56,8 @@ namespace GameShelf.Widget
             var key = DisplayKey();
             if (key == profileKey) return;
             profileKey = key;
+            reframe = true;
+            Log("DPI: nuovo profilo " + key + (widgetVisible ? ", widget visibile" : ", widget nascosto"));
             settled = DateTime.UtcNow.AddSeconds(8);
             if (winWSlider != null) { winWSlider.Maximum = StartMaxW(); winHSlider.Maximum = StartMaxH(); } // altro schermo: il limite si ricalcola
 
@@ -67,6 +69,7 @@ namespace GameShelf.Widget
                 await ReapplySize(ActualWidth, ActualHeight); // cambia solo il DPI: la cornice della Game Bar va riallineata anche qui
                 await Task.Delay(1300);
                 await ReapplySize(ActualWidth, ActualHeight);
+                if (widgetVisible) reframe = false;
                 await Task.Delay(6500);
                 ScheduleResize();
                 return;
@@ -82,6 +85,17 @@ namespace GameShelf.Widget
             await ReapplySize(p.W, p.H);
             await Task.Delay(2500);
             await ReapplySize(p.W, p.H);
+            if (widgetVisible) reframe = false;
+        }
+
+        // Se il cambio di DPI è avvenuto a widget nascosto la cornice non si è ridisegnata: lo faccio alla riapertura
+        async void ReframeIfNeeded()
+        {
+            reframe = false;
+            await Task.Delay(500);
+            if (profileKey == null || !user.Profiles.TryGetValue(profileKey, out var p)) return;
+            bool has = p.W >= 100 && p.H >= 100;
+            await ReapplySize(has ? p.W : ActualWidth, has ? p.H : ActualHeight);
         }
 
         // Il cambio di DPI a volte arriva prima che Windows aggiorni la scala: riprovo a leggere il profilo più tardi

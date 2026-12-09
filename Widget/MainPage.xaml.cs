@@ -145,6 +145,9 @@ namespace GameShelf.Widget
 
         void OnWidgetVisible(bool visible)
         {
+            widgetVisible = visible;
+            Log(visible ? "widget visibile" : "widget nascosto");
+            if (visible && reframe) ReframeIfNeeded();
             if (!visible)
             {
                 if (released || scanning) return;
@@ -558,6 +561,8 @@ namespace GameShelf.Widget
 
         // ---- profili per schermo e risoluzione (utile sugli handheld che cambiano risoluzione o si collegano a un monitor)
         string profileKey;
+        bool reframe;                 // dopo un cambio di DPI la cornice della Game Bar va riallineata appena il widget è visibile
+        bool widgetVisible = true;
         DateTime settled = DateTime.MaxValue; // la misura della finestra si memorizza solo dopo che si è assestata
 
         // ---- tastiera e controller
