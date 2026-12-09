@@ -112,7 +112,7 @@ namespace GameShelf.Widget
             try
             {
                 var di = DisplayInformation.GetForCurrentView();
-                di.DpiChanged += (s2, e2) => CheckProfile();
+                di.DpiChanged += (s2, e2) => DpiRecheck();
                 di.OrientationChanged += (s2, e2) => CheckProfile();
             }
             catch { }

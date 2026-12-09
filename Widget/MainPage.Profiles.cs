@@ -56,7 +56,7 @@ namespace GameShelf.Widget
             var key = DisplayKey();
             if (key == profileKey) return;
             profileKey = key;
-            settled = DateTime.UtcNow.AddSeconds(4);
+            settled = DateTime.UtcNow.AddSeconds(8);
             if (winWSlider != null) { winWSlider.Maximum = StartMaxW(); winHSlider.Maximum = StartMaxH(); } // altro schermo: il limite si ricalcola
 
             if (!user.Profiles.TryGetValue(key, out var p))
@@ -65,7 +65,9 @@ namespace GameShelf.Widget
                 user.Profiles[key] = new Profile { Scale = user.TileScale };
                 await Task.Delay(600);
                 await ReapplySize(ActualWidth, ActualHeight); // cambia solo il DPI: la cornice della Game Bar va riallineata anche qui
-                await Task.Delay(3900);
+                await Task.Delay(1300);
+                await ReapplySize(ActualWidth, ActualHeight);
+                await Task.Delay(6500);
                 ScheduleResize();
                 return;
             }
@@ -73,16 +75,31 @@ namespace GameShelf.Widget
             SetScale(p.Scale);
             var w = MyWidget;
             if (w == null || p.W < 100 || p.H < 100) return;
-            // La Game Bar a volte non è ancora pronta, e dopo un cambio di DPI tiene la cornice nei vecchi pixel fisici: due passate
+            // La Game Bar a volte non è ancora pronta, e dopo un cambio di DPI tiene la cornice nei vecchi pixel fisici: tre passate
             await Task.Delay(600);
             await ReapplySize(p.W, p.H);
             await Task.Delay(1300);
             await ReapplySize(p.W, p.H);
+            await Task.Delay(2500);
+            await ReapplySize(p.W, p.H);
+        }
+
+        // Il cambio di DPI a volte arriva prima che Windows aggiorni la scala: riprovo a leggere il profilo più tardi
+        void DpiRecheck()
+        {
+            CheckProfile();
+            foreach (var ms in new[] { 800, 2500 })
+            {
+                var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(ms) };
+                t.Tick += (o, a) => { t.Stop(); CheckProfile(); };
+                t.Start();
+            }
         }
 
         /// <summary>
         /// Dopo un cambio di DPI la misura in pixel logici può restare uguale (es. 2340x794 al 100% e 2340x795 al 125%): la Game Bar la
-        /// considera già soddisfatta e lascia la cornice nei vecchi pixel fisici, più grande del contenuto. Uno scarto di 2 pixel la costringe a ridisegnarla.
+        /// considera già soddisfatta e lascia la cornice nei vecchi pixel fisici, più grande del contenuto. Passare per una misura
+        /// diversa (di 48 pixel) la costringe a ridisegnarla. L'esito di ogni richiesta finisce in Diagnostica.
         /// </summary>
         async Task ReapplySize(double w, double h)
         {
@@ -90,11 +107,14 @@ namespace GameShelf.Widget
             if (win == null || w < 100 || h < 100) return;
             try
             {
-                await win.TryResizeWindowAsync(new Size(Math.Max(MinWinW, w - 2), Math.Max(MinWinH, h - 2)));
-                await Task.Delay(150);
-                await win.TryResizeWindowAsync(new Size(w, h));
+                double nw = w - 48 >= MinWinW ? w - 48 : w + 48, nh = h - 48 >= MinWinH ? h - 48 : h + 48;
+                bool a = await win.TryResizeWindowAsync(new Size(nw, nh));
+                await Task.Delay(300);
+                bool b = await win.TryResizeWindowAsync(new Size(w, h));
+                await Task.Delay(250);
+                Log(string.Format("DPI: provvisoria {0}x{1} {2}, finale {3}x{4} {5}, misura {6}x{7}", (int)nw, (int)nh, a, (int)w, (int)h, b, (int)ActualWidth, (int)ActualHeight));
             }
-            catch { }
+            catch (Exception ex) { Log("DPI: " + ex.Message); }
         }
 
         void SaveProfile()
