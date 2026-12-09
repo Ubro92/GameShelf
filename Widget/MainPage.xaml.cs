@@ -112,7 +112,7 @@ namespace GameShelf.Widget
             try
             {
                 var di = DisplayInformation.GetForCurrentView();
-                di.DpiChanged += (s2, e2) => DpiRecheck();
+                di.DpiChanged += (s2, e2) => CheckProfile();
                 di.OrientationChanged += (s2, e2) => CheckProfile();
             }
             catch { }
@@ -147,7 +147,6 @@ namespace GameShelf.Widget
         {
             widgetVisible = visible;
             Log(visible ? "widget visibile" : "widget nascosto");
-            if (visible && reframe) ReframeIfNeeded();
             if (!visible)
             {
                 if (released || scanning) return;
@@ -561,7 +560,6 @@ namespace GameShelf.Widget
 
         // ---- profili per schermo e risoluzione (utile sugli handheld che cambiano risoluzione o si collegano a un monitor)
         string profileKey;
-        bool reframe;                 // dopo un cambio di DPI la cornice della Game Bar va riallineata appena il widget è visibile
         bool widgetVisible = true;
         DateTime settled = DateTime.MaxValue; // la misura della finestra si memorizza solo dopo che si è assestata
 

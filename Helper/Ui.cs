@@ -29,6 +29,18 @@ namespace GameShelf.Helper
             keybd_event(Win, 0, Up, UIntPtr.Zero);
         }
 
+        // Chiude i processi della Game Bar e la riapre. Lo fa un cmd separato: se il widget (e l'helper con lui) si chiude, la sequenza continua
+        public static void RestartGameBar()
+        {
+            var psi = new System.Diagnostics.ProcessStartInfo("cmd.exe",
+                "/c ping -n 2 127.0.0.1 >nul & taskkill /f /im GameBar.exe /im GameBarFTServer.exe >nul 2>&1 & ping -n 3 127.0.0.1 >nul & start \"\" ms-gamebar:")
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+            System.Diagnostics.Process.Start(psi);
+        }
+
         static T RunSta<T>(Func<T> f)
         {
             T result = default(T);

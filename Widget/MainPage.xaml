@@ -13,23 +13,23 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- Barra minima: stato a sinistra, un solo menu a destra -->
-        <Grid Grid.Row="0" Padding="16,6,6,0" ColumnSpacing="6">
+        <!-- Barra minima: menu a sinistra (resta visibile anche se la cornice della Game Bar è più stretta), poi lo stato -->
+        <Grid Grid.Row="0" Padding="6,6,16,0" ColumnSpacing="6">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
-            <TextBlock x:Name="Status" Grid.Column="0" FontSize="11" Opacity="0.55"
+            <TextBlock x:Name="Status" Grid.Column="1" FontSize="11" Opacity="0.55"
                        VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-            <ProgressRing x:Name="Busy" Grid.Column="1" Width="16" Height="16" VerticalAlignment="Center" />
+            <ProgressRing x:Name="Busy" Grid.Column="2" Width="16" Height="16" VerticalAlignment="Center" />
 
-            <Button x:Name="MenuButton" Grid.Column="2" Width="32" Height="32" Padding="0" CornerRadius="16"
+            <Button x:Name="MenuButton" Grid.Column="0" Width="32" Height="32" Padding="0" CornerRadius="16"
                     Background="Transparent" BorderThickness="0" UseSystemFocusVisuals="False"
                     FocusVisualPrimaryThickness="0" FocusVisualSecondaryThickness="0"
                     GotFocus="MenuButton_FocusChanged" LostFocus="MenuButton_FocusChanged"
-                    FontFamily="Segoe MDL2 Assets" Content="&#xE712;" FontSize="16"
+                    FontFamily="Segoe MDL2 Assets" Content="&#xE700;" FontSize="16"
                     ToolTipService.ToolTip="Menu">
                 <Button.Resources>
                     <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#33808080" />
@@ -120,6 +120,10 @@
                             <MenuFlyoutItem x:Name="DiagOpen" Text="Apri" Click="Diag_Click" />
                             <MenuFlyoutItem x:Name="DiagToggle" Text="Disattiva" Click="DiagToggle_Click" />
                         </MenuFlyoutSubItem>
+                        <MenuFlyoutSeparator />
+                        <MenuFlyoutItem Text="Riavvia Game Bar" Click="RestartBar_Click">
+                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE7E8;" /></MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
                         <MenuFlyoutItem x:Name="MenuVersion" IsEnabled="False" />
                     </MenuFlyout>
                 </Button.Flyout>

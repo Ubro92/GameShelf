@@ -117,5 +117,21 @@ namespace GameShelf.Widget
             await SaveUser();
             Rebuild();
         }
+
+        // Dopo un cambio di scala di Windows la Game Bar può tenere la cornice vecchia: l'unico rimedio è riavviarla (lo fa l'helper)
+        async void RestartBar_Click(object s, RoutedEventArgs e)
+        {
+            var dialog = new ContentDialog
+            {
+                Title = Loc.T("Riavvia Game Bar"),
+                Content = new TextBlock { Text = Loc.T("Chiude la Game Bar e la riapre: serve se dopo un cambio di scala di Windows la finestra del widget resta di misura sbagliata. Si chiudono anche gli altri widget aperti; GameShelf va riaperto dalla Game Bar."), TextWrapping = TextWrapping.Wrap, MaxWidth = 420 },
+                PrimaryButtonText = Loc.T("Riavvia"),
+                CloseButtonText = Loc.T("Annulla"),
+                DefaultButton = ContentDialogButton.Close
+            };
+            if (await ShowModal(dialog) != ContentDialogResult.Primary) return;
+            await SaveUser();
+            _ = HelperBridge.SendAsync(new { cmd = "restartbar" });
+        }
     }
 }
