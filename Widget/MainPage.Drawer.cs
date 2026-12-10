@@ -86,6 +86,67 @@ namespace GameShelf.Widget
                 case "effects": return Loc.T("Effetti per tutti i giochi");
                 case "lang": return Loc.T("Lingua");
                 case "data": return Loc.T("Dati e cache");
+                case "diag": return Loc.T("Diagnostica");
+                case "restart": return Loc.T("Riavvia Game Bar");
+                default: return Loc.T("Menu");
+            }
+        }
+
+        List<DItem> DrawerItems(string page)
+        {
+            var l = new List<DItem>();
+            switch (page)
+            {
+                case "root":
+                    l.Add(DSec(Loc.T("Libreria")));
+                    l.Add(DAct(Loc.T("Aggiungi gioco"), "", () => RunAction(() => Add_Click(null, null))));
+                    l.Add(DAct(Loc.T("Aggiorna libreria"), "", () => RunAction(() => Refresh_Click(null, null))));
+                    l.Add(DNav(Loc.T("Sorgenti"), "", "sources", () => Loc.F("{0} di {1}", SourceList.Count(x => On(x.Tag)), SourceList.Length)));
+                    l.Add(DTog(Loc.T("Mostra giochi nascosti"), "", () => user.ShowHidden, () => ShowHidden_Click(null, null)));
+                    l.Add(DSec(Loc.T("Aspetto")));
+                    l.Add(DNav(Loc.T("Formato copertine"), "", "format", () => LabelOf(FormatList, user.Format)));
+                    l.Add(DNav(Loc.T("Dimensione"), "", "size"));
+                    l.Add(DTog(Loc.T("Nascondi i nomi se c'è la copertina"), "", () => user.HideNames, () => HideNames_Click(null, null)));
+                    l.Add(DNav(Loc.T("Icona del client"), "", "icon", () => LabelOf(CornerList, user.BadgeCorner)));
+                    l.Add(DNav(Loc.T("Effetti per tutti i giochi"), "", "effects", () => LabelOf(EffectList, user.EffectAll == "none" ? "" : user.EffectAll)));
+                    l.Add(DTog(Loc.T("Animazioni sempre attive"), "", () => user.AlwaysAnimate, () => Always_Click(null, null)));
+                    l.Add(DNav(Loc.T("Lingua"), "", "lang", () => LabelOf(LangList, Loc.Lang)));
+                    l.Add(DSec(Loc.T("Copertine")));
+                    l.Add(DAct(Loc.T("Copertine online (SteamGridDB)"), "", () => RunAction(() => Sgdb_Click(null, null))));
+                    l.Add(DSec(Loc.T("Strumenti")));
+                    l.Add(DNav(Loc.T("Dati e cache"), "", "data"));
+                    l.Add(DAct(Loc.T("Profili schermo"), "", () => RunAction(() => Profiles_Click(null, null))));
+                    l.Add(DNav(Loc.T("Diagnostica"), "", "diag"));
+                    l.Add(DNav(Loc.T("Riavvia Game Bar"), "", "restart"));
+                    break;
+                case "sources":
+                    foreach (var s in SourceList)
+                    {
+                        var tag = s.Tag;
+                        l.Add(DTog(s.Name, null, () => On(tag), () => Source_Click(TagItem(tag, !On(tag)), null)));
+                    }
+                    break;
+                case "format":
+                    foreach (var f in FormatList) { var t = f.Tag; l.Add(DOpt(Loc.T(f.Name), () => user.Format == t, () => Format_Click(TagItem(t), null))); }
+                    break;
+                case "icon":
+                    foreach (var f in CornerList) { var t = f.Tag; l.Add(DOpt(Loc.T(f.Name), () => user.BadgeCorner == t, () => Corner_Click(TagItem(t), null))); }
+                    break;
+                case "effects":
+                    foreach (var f in EffectList)
+                    {
+                        var t = f.Tag;
+                        l.Add(DOpt(Loc.T(f.Name), () => (user.EffectAll == "none" ? "" : user.EffectAll ?? "") == t, () => EffectAll_Click(TagItem(t), null)));
+                    }
+                    break;
+                case "lang":
+                    foreach (var f in LangList) { var t = f.Tag; l.Add(DOpt(f.Name, () => Loc.Lang == t, () => Lang_Click(TagItem(t), null))); }
+                    break;
+                case "data":
+                    l.Add(DAct(Loc.T("Esporta lista giochi"), null, () => RunAction(() => ExportManual_Click(null, null))));
+                    l.Add(DAct(Loc.T("Importa lista giochi"), null, () => RunAction(() => ImportManual_Click(null, null))));
+                    l.Add(DAct(Loc.T("Svuota cache icone e copertine"), null, () => RunAction(() => ClearCache_Click(null, null))));
+                    break;
             }
             return l;
         }
