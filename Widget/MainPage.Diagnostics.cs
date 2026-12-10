@@ -127,30 +127,5 @@ namespace GameShelf.Widget
             if (user.DiagOff) { eventLog.Clear(); keyEvents = 0; padKeyEvents = 0; lastKey = "-"; }
             await SaveUser();
         }
-
-        async void Diag_Click(object s, RoutedEventArgs e)
-        {
-            var (panel, box) = ReadOnlyPanel(Loc.T("Mostra cosa ha trovato GameShelf per ogni client e se riceve tastiera e controller. Se manca qualcosa, premi Copia o Salva e invia il testo."), BuildDiagText(), 340);
-
-            var live = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
-            live.Tick += (s2, e2) =>
-            {
-                // Il testo si sostituisce solo se è cambiato e la posizione di scorrimento resta dov'è
-                var text = BuildDiagText();
-                if (text == box.Text) return;
-                var sv = FindScroller(box);
-                double v = sv?.VerticalOffset ?? 0, h = sv?.HorizontalOffset ?? 0;
-                box.Text = text;
-                box.UpdateLayout();
-                sv?.ChangeView(h, v, null, true);
-            };
-            live.Start();
-
-            var dialog = new ContentDialog { Title = Loc.T("Diagnostica"), Content = panel, PrimaryButtonText = Loc.T("Copia"), SecondaryButtonText = Loc.T("Salva"), CloseButtonText = Loc.T("Chiudi") };
-            var result = await ShowModal(dialog);
-            live.Stop();
-            if (result == ContentDialogResult.Primary) await CopyTextAsync(BuildDiagText());
-            else if (result == ContentDialogResult.Secondary) await SaveDiagAsync();
-        }
     }
 }

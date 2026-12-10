@@ -119,6 +119,7 @@
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
                     <Grid Padding="6,6,8,6" ColumnSpacing="6" BorderBrush="{ThemeResource SystemControlForegroundBaseLowBrush}" BorderThickness="0,0,0,1">
                         <Grid.ColumnDefinitions>
@@ -132,7 +133,7 @@
                                 GotFocus="HeaderButton_FocusChanged" LostFocus="HeaderButton_FocusChanged"
                                 FontFamily="Segoe MDL2 Assets" Content="&#xE72B;" FontSize="14"
                                 Click="DrawerBack_Click" Visibility="Collapsed" />
-                        <TextBlock x:Name="DrawerTitle" Grid.Column="1" FontSize="14" FontWeight="SemiBold"
+                        <TextBlock x:Name="DrawerTitle" Grid.Column="1" FontSize="16" FontWeight="SemiBold"
                                    VerticalAlignment="Center" Margin="6,0,0,0" TextTrimming="CharacterEllipsis" />
                         <Button x:Name="DrawerClose" Grid.Column="2" Width="32" Height="32" Padding="0" CornerRadius="16"
                                 Background="Transparent" BorderThickness="0" UseSystemFocusVisuals="False"
@@ -145,6 +146,10 @@
                                   HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled">
                         <StackPanel x:Name="DrawerList" Padding="6,4,6,10" />
                     </ScrollViewer>
+                    <Border x:Name="DrawerFooter" Grid.Row="2" Visibility="Collapsed" Padding="10,8"
+                            BorderBrush="{ThemeResource SystemControlForegroundBaseLowBrush}" BorderThickness="0,1,0,0">
+                        <StackPanel x:Name="DrawerButtons" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" />
+                    </Border>
                 </Grid>
             </Border>
         </Grid>

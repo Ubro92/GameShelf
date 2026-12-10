@@ -86,70 +86,6 @@ namespace GameShelf.Widget
                 case "effects": return Loc.T("Effetti per tutti i giochi");
                 case "lang": return Loc.T("Lingua");
                 case "data": return Loc.T("Dati e cache");
-                case "diag": return Loc.T("Diagnostica");
-                default: return Loc.T("Menu");
-            }
-        }
-
-        List<DItem> DrawerItems(string page)
-        {
-            var l = new List<DItem>();
-            switch (page)
-            {
-                case "root":
-                    l.Add(DSec(Loc.T("Libreria")));
-                    l.Add(DAct(Loc.T("Aggiungi gioco"), "", () => RunAction(() => Add_Click(null, null))));
-                    l.Add(DAct(Loc.T("Aggiorna libreria"), "", () => RunAction(() => Refresh_Click(null, null))));
-                    l.Add(DNav(Loc.T("Sorgenti"), "", "sources", () => Loc.F("{0} di {1}", SourceList.Count(x => On(x.Tag)), SourceList.Length)));
-                    l.Add(DTog(Loc.T("Mostra giochi nascosti"), "", () => user.ShowHidden, () => ShowHidden_Click(null, null)));
-                    l.Add(DSec(Loc.T("Aspetto")));
-                    l.Add(DNav(Loc.T("Formato copertine"), "", "format", () => LabelOf(FormatList, user.Format)));
-                    l.Add(DNav(Loc.T("Dimensione"), "", "size"));
-                    l.Add(DTog(Loc.T("Nascondi i nomi se c'è la copertina"), "", () => user.HideNames, () => HideNames_Click(null, null)));
-                    l.Add(DNav(Loc.T("Icona del client"), "", "icon", () => LabelOf(CornerList, user.BadgeCorner)));
-                    l.Add(DNav(Loc.T("Effetti per tutti i giochi"), "", "effects", () => LabelOf(EffectList, user.EffectAll == "none" ? "" : user.EffectAll)));
-                    l.Add(DTog(Loc.T("Animazioni sempre attive"), "", () => user.AlwaysAnimate, () => Always_Click(null, null)));
-                    l.Add(DNav(Loc.T("Lingua"), "", "lang", () => LabelOf(LangList, Loc.Lang)));
-                    l.Add(DSec(Loc.T("Copertine")));
-                    l.Add(DAct(Loc.T("Copertine online (SteamGridDB)"), "", () => RunAction(() => Sgdb_Click(null, null))));
-                    l.Add(DSec(Loc.T("Strumenti")));
-                    l.Add(DNav(Loc.T("Dati e cache"), "", "data"));
-                    l.Add(DAct(Loc.T("Profili schermo"), "", () => RunAction(() => Profiles_Click(null, null))));
-                    l.Add(DNav(Loc.T("Diagnostica"), "", "diag"));
-                    l.Add(DAct(Loc.T("Riavvia Game Bar"), "", () => RunAction(() => RestartBar_Click(null, null))));
-                    break;
-                case "sources":
-                    foreach (var s in SourceList)
-                    {
-                        var tag = s.Tag;
-                        l.Add(DTog(s.Name, null, () => On(tag), () => Source_Click(TagItem(tag, !On(tag)), null)));
-                    }
-                    break;
-                case "format":
-                    foreach (var f in FormatList) { var t = f.Tag; l.Add(DOpt(Loc.T(f.Name), () => user.Format == t, () => Format_Click(TagItem(t), null))); }
-                    break;
-                case "icon":
-                    foreach (var f in CornerList) { var t = f.Tag; l.Add(DOpt(Loc.T(f.Name), () => user.BadgeCorner == t, () => Corner_Click(TagItem(t), null))); }
-                    break;
-                case "effects":
-                    foreach (var f in EffectList)
-                    {
-                        var t = f.Tag;
-                        l.Add(DOpt(Loc.T(f.Name), () => (user.EffectAll == "none" ? "" : user.EffectAll ?? "") == t, () => EffectAll_Click(TagItem(t), null)));
-                    }
-                    break;
-                case "lang":
-                    foreach (var f in LangList) { var t = f.Tag; l.Add(DOpt(f.Name, () => Loc.Lang == t, () => Lang_Click(TagItem(t), null))); }
-                    break;
-                case "data":
-                    l.Add(DAct(Loc.T("Esporta lista giochi"), null, () => RunAction(() => ExportManual_Click(null, null))));
-                    l.Add(DAct(Loc.T("Importa lista giochi"), null, () => RunAction(() => ImportManual_Click(null, null))));
-                    l.Add(DAct(Loc.T("Svuota cache icone e copertine"), null, () => RunAction(() => ClearCache_Click(null, null))));
-                    break;
-                case "diag":
-                    l.Add(DAct(Loc.T("Apri"), null, () => RunAction(() => Diag_Click(null, null)), () => !user.DiagOff));
-                    l.Add(DAct(Loc.T(user.DiagOff ? "Attiva" : "Disattiva"), null, () => DiagToggle_Click(null, null), null, true));
-                    break;
             }
             return l;
         }
@@ -190,10 +126,10 @@ namespace GameShelf.Widget
         void SizeDrawer()
         {
             double w = ActualWidth;
-            Drawer.Width = w <= 0 ? 300 : w <= 360 ? w : Math.Min(300, w * 0.88);
+            Drawer.Width = w <= 0 ? 380 : w <= 440 ? w : Math.Min(400, w * 0.88);
         }
 
-        void OpenDrawer(bool fromKey = false)
+        void OpenDrawer()
         {
             if (drawerOpen) return;
             drawerOpen = true;
@@ -204,31 +140,13 @@ namespace GameShelf.Widget
             DrawerHost.Visibility = Visibility.Visible;
             RenderDrawerPage(-1);
             Slide(-Drawer.Width - 20, 0, null);
-            if (fromKey) _ = ReclaimFocusAsync();
-        }
-
-        /// <summary>Aperto con Select/View la Game Bar può spostare il focus altrove: riporto in primo piano il widget e il focus sul menu.</summary>
-        async Task ReclaimFocusAsync()
-        {
-            foreach (int ms in new[] { 120, 350, 800 })
-            {
-                await Task.Delay(ms);
-                if (!drawerOpen) return;
-                try { Windows.UI.Core.CoreWindow.GetForCurrentThread().Activate(); } catch { }
-                var f = FocusManager.GetFocusedElement() as DependencyObject;
-                if (f == null || !IsInside(f, Drawer))
-                {
-                    Log("menu: focus recuperato dopo apertura da tasto");
-                    if (drawerRows.Count > 0) drawerRows[0].Focus(FocusState.Programmatic);
-                    else if (SizePageOpen) sizeSlider.Focus(FocusState.Programmatic);
-                }
-            }
         }
 
         void CloseDrawer()
         {
             if (!drawerOpen) return;
             drawerOpen = false;
+            StopDiagTimer();
             modal = Math.Max(0, modal - 1);
             if (winDirty) CommitWindowSize();
             Slide(0, -Drawer.Width - 20, () => { if (!drawerOpen) DrawerHost.Visibility = Visibility.Collapsed; });
@@ -273,8 +191,12 @@ namespace GameShelf.Widget
             bool noFocus = auto && focus < 0;
             double off = scroll ?? (focus == -1 && !auto ? 0 : DrawerScroll.VerticalOffset);
 
+            StopDiagTimer();
             DrawerList.Children.Clear();
             drawerRows.Clear();
+            DrawerButtons.Children.Clear();
+            DrawerFooter.Visibility = Visibility.Collapsed;
+            DrawerScroll.IsTabStop = false;
             bool root = pageStack.Count == 1;
             DrawerBack.Visibility = root ? Visibility.Collapsed : Visibility.Visible;
             DrawerTitle.Text = PageTitle(root ? "root" : page);
@@ -290,6 +212,8 @@ namespace GameShelf.Widget
                 SyncSlider();
                 DrawerList.Children.Add(sizeContent);
             }
+            else if (page == "diag") BuildDiagPage();
+            else if (page == "restart") BuildRestartPage();
             else
             {
                 foreach (var it in DrawerItems(page))
@@ -298,21 +222,85 @@ namespace GameShelf.Widget
                     if (it.Kind == DK.Option && selected < 0 && it.On()) selected = drawerRows.Count;
                     DrawerList.Children.Add(MakeRow(it, drawerRows.Count));
                 }
-                if (root) DrawerList.Children.Add(new TextBlock { Text = versionText, FontSize = 11, Opacity = 0.55, Margin = new Thickness(10, 12, 10, 4) });
+                if (root) DrawerList.Children.Add(new TextBlock { Text = versionText, FontSize = 12, Opacity = 0.55, Margin = new Thickness(10, 12, 10, 4) });
             }
             DrawerList.UpdateLayout();
             DrawerScroll.ChangeView(null, off, null, true);
 
             if (noFocus) return;
             if (onSize) { sizeSlider.Focus(FocusState.Programmatic); return; }
+            if (DrawerButtons.Children.Count > 0) { ((Button)DrawerButtons.Children[0]).Focus(FocusState.Programmatic); return; }
             if (drawerRows.Count == 0) return;
             int target = focus >= 0 ? Math.Min(focus, drawerRows.Count - 1) : selected >= 0 ? selected : 0;
             drawerRows[target].Focus(FocusState.Programmatic);
         }
 
+        // ------------------------------------------------------------- pagine con testo e pulsanti in basso
+        DispatcherTimer diagTimer;
+
+        void StopDiagTimer() { diagTimer?.Stop(); diagTimer = null; }
+
+        Button FooterButton(string text, Action click, bool enabled = true)
+        {
+            var b = new Button { Content = text, FontSize = 14, MinHeight = 38, Padding = new Thickness(14, 4, 14, 4), IsEnabled = enabled };
+            SoftFocus(b);
+            b.Click += (s, e) => click();
+            DrawerButtons.Children.Add(b);
+            DrawerFooter.Visibility = Visibility.Visible;
+            return b;
+        }
+
+        static async void Flash(Button b, string text)
+        {
+            var old = b.Content;
+            b.Content = text;
+            await Task.Delay(1500);
+            b.Content = old;
+        }
+
+        void BuildDiagPage()
+        {
+            bool off = user.DiagOff;
+            DrawerList.Children.Add(new TextBlock
+            {
+                Text = off ? Loc.T("La diagnostica è disattivata. Premi Attiva per riprendere a registrare.")
+                           : Loc.T("Mostra cosa ha trovato GameShelf per ogni client e se riceve tastiera e controller. Se manca qualcosa, premi Copia o Salva e invia il testo."),
+                TextWrapping = TextWrapping.Wrap, FontSize = 14, Opacity = 0.8, Margin = new Thickness(10, 8, 10, 8)
+            });
+            if (!off)
+            {
+                var box = new TextBlock
+                {
+                    Text = BuildDiagText(), TextWrapping = TextWrapping.Wrap, FontSize = 12, IsTextSelectionEnabled = true,
+                    FontFamily = new FontFamily("Consolas"), Margin = new Thickness(10, 0, 10, 8)
+                };
+                DrawerList.Children.Add(box);
+                DrawerScroll.IsTabStop = true; // il controller può scorrere il testo
+                diagTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+                diagTimer.Tick += (s, e) => { var t = BuildDiagText(); if (t != box.Text) box.Text = t; };
+                diagTimer.Start();
+            }
+            var copy = FooterButton(Loc.T("Copia"), () => { _ = CopyTextAsync(BuildDiagText()); Flash(copyBtn, Loc.T("Copiato")); }, !off);
+            copyBtn = copy;
+            var save = FooterButton(Loc.T("Salva"), async () => { await SaveDiagAsync(); Flash(saveBtn, Loc.T("Salvato")); }, !off);
+            saveBtn = save;
+            FooterButton(Loc.T(off ? "Attiva" : "Disattiva"), () => { DiagToggle_Click(null, null); RenderDrawerPage(0); });
+        }
+        Button copyBtn, saveBtn;
+
+        void BuildRestartPage()
+        {
+            DrawerList.Children.Add(new TextBlock
+            {
+                Text = Loc.T("Vuoi riavviare la Game Bar?"), TextWrapping = TextWrapping.Wrap, FontSize = 16, Margin = new Thickness(10, 12, 10, 8)
+            });
+            FooterButton(Loc.T("Annulla"), () => DrawerGoBack());
+            FooterButton(Loc.T("Riavvia"), () => { CloseDrawer(); DoRestartBar(); });
+        }
+
         static TextBlock MakeSection(string text) => new TextBlock
         {
-            Text = text.ToUpperInvariant(), FontSize = 11, FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+            Text = text.ToUpperInvariant(), FontSize = 12, FontWeight = Windows.UI.Text.FontWeights.SemiBold,
             Opacity = 0.6, Margin = new Thickness(10, 14, 10, 4)
         };
 
@@ -323,7 +311,7 @@ namespace GameShelf.Widget
             {
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                MinHeight = 40, Padding = new Thickness(10, 0, 10, 0),
+                MinHeight = 46, Padding = new Thickness(10, 4, 10, 4),
                 Background = transparent, BorderThickness = new Thickness(0), CornerRadius = new CornerRadius(6),
                 UseSystemFocusVisuals = false,
                 FocusVisualPrimaryThickness = new Thickness(0), FocusVisualSecondaryThickness = new Thickness(0),
@@ -337,7 +325,7 @@ namespace GameShelf.Widget
             b.Resources["ButtonBorderBrushDisabled"] = transparent;
 
             var g = new Grid { ColumnSpacing = 10 };
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(20) });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(22) });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -346,15 +334,15 @@ namespace GameShelf.Widget
             string glyph = it.Kind == DK.Option ? (optOn ? "" : null) : it.Glyph;
             if (glyph != null)
             {
-                var icon = new FontIcon { Glyph = glyph, FontSize = 15, VerticalAlignment = VerticalAlignment.Center };
+                var icon = new FontIcon { Glyph = glyph, FontSize = 17, VerticalAlignment = VerticalAlignment.Center };
                 if (optOn) icon.Foreground = Accent();
                 g.Children.Add(icon);
             }
 
             var tx = new TextBlock
             {
-                Text = it.Text, FontSize = 13, VerticalAlignment = VerticalAlignment.Center,
-                TextTrimming = TextTrimming.CharacterEllipsis,
+                Text = it.Text, FontSize = 15, VerticalAlignment = VerticalAlignment.Center,
+                TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis,
                 FontWeight = optOn ? Windows.UI.Text.FontWeights.SemiBold : Windows.UI.Text.FontWeights.Normal
             };
             Grid.SetColumn(tx, 1);
@@ -365,11 +353,11 @@ namespace GameShelf.Widget
                 string v = it.Value?.Invoke();
                 if (!string.IsNullOrEmpty(v))
                 {
-                    var val = new TextBlock { Text = v, FontSize = 12, Opacity = 0.6, MaxWidth = 110, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+                    var val = new TextBlock { Text = v, FontSize = 13, Opacity = 0.6, MaxWidth = 130, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
                     Grid.SetColumn(val, 2);
                     g.Children.Add(val);
                 }
-                var chev = new FontIcon { Glyph = "", FontSize = 11, Opacity = 0.6, VerticalAlignment = VerticalAlignment.Center };
+                var chev = new FontIcon { Glyph = "", FontSize = 12, Opacity = 0.6, VerticalAlignment = VerticalAlignment.Center };
                 Grid.SetColumn(chev, 3);
                 g.Children.Add(chev);
             }

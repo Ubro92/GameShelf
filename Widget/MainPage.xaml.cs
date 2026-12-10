@@ -422,13 +422,13 @@ namespace GameShelf.Widget
 
         void BuildSizeFlyout()
         {
-            sizeLabel = new TextBlock { FontSize = 13 };
+            sizeLabel = new TextBlock { FontSize = 15 };
             sizeSlider = new Slider { Minimum = MinScale * 100, Maximum = MaxScale * 100, StepFrequency = 1 };
             sizeSlider.ValueChanged += (s, e) => { if (!syncing) SetScale(e.NewValue / 100.0); };
 
-            winWLabel = new TextBlock { FontSize = 13 };
+            winWLabel = new TextBlock { FontSize = 15 };
             winWSlider = new Slider { Minimum = MinWinW, Maximum = StartMaxW(), StepFrequency = 10 };
-            winHLabel = new TextBlock { FontSize = 13 };
+            winHLabel = new TextBlock { FontSize = 15 };
             winHSlider = new Slider { Minimum = MinWinH, Maximum = StartMaxH(), StepFrequency = 10 };
             // Cambio solo le etichette mentre trascini; la finestra si ridimensiona quando rilasci
             winWSlider.ValueChanged += (s, e) => { if (!syncing) { winWLabel.Text = Loc.F("Larghezza finestra  {0}", (int)e.NewValue); winDirty = true; } };
@@ -677,11 +677,11 @@ namespace GameShelf.Widget
         bool HandleKeyCore(VirtualKey key)
         {
 
-            // Menu laterale aperto: B/Esc = indietro (dal menu principale lo chiude), Select/View lo chiude; il resto lo gestisce XAML
+            // Menu laterale aperto: B/Esc = indietro (dal menu principale lo chiude), Y lo chiude; il resto lo gestisce XAML
             if (drawerOpen)
             {
                 bool back = key == VirtualKey.GamepadB || key == VirtualKey.Escape;
-                if (!back && key != VirtualKey.GamepadView) return false;
+                if (!back && key != VirtualKey.GamepadY) return false;
                 if (DrawerKeyRepeat()) return true;
                 if (back) DrawerGoBack(); else CloseDrawer();
                 return true;
@@ -736,8 +736,7 @@ namespace GameShelf.Widget
                 case VirtualKey.Application:
                     OpenGameMenu(); return sel >= 0;
                 case VirtualKey.GamepadY:
-                case VirtualKey.GamepadView:
-                    if (!DrawerKeyRepeat()) OpenDrawer(true);
+                    if (!DrawerKeyRepeat()) OpenDrawer();
                     return true;
             }
             return false;
@@ -745,10 +744,6 @@ namespace GameShelf.Widget
 
         void Accel(CoreDispatcher sender, AcceleratorKeyEventArgs e)
         {
-            // Select/View: anche il rilascio del tasto va tolto alla Game Bar, altrimenti sposta il focus sugli altri widget
-            if ((e.EventType == CoreAcceleratorKeyEventType.KeyUp || e.EventType == CoreAcceleratorKeyEventType.SystemKeyUp)
-                && e.VirtualKey == VirtualKey.GamepadView && (drawerOpen || (DateTime.UtcNow - lastDrawerKey).TotalMilliseconds < 1000))
-            { e.Handled = true; return; }
             if (e.EventType != CoreAcceleratorKeyEventType.KeyDown && e.EventType != CoreAcceleratorKeyEventType.SystemKeyDown) return;
             if (HandleKey(e.VirtualKey)) e.Handled = true;
         }

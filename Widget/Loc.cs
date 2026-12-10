@@ -173,7 +173,10 @@ namespace GameShelf.Widget
             { "Copertine", "Covers" },
             { "Strumenti", "Tools" },
             { "Indietro", "Back" },
-            { "{0} di {1}", "{0} of {1}" }
+            { "{0} di {1}", "{0} of {1}" },
+            { "Copiato", "Copied" },
+            { "Salvato", "Saved" },
+            { "La diagnostica è disattivata. Premi Attiva per riprendere a registrare.", "Diagnostics are off. Press Enable to start recording again." }
         };
     }
 }
