@@ -64,20 +64,19 @@ namespace GameShelf.Widget
                 if (e.FocusState != FocusState.Keyboard) return;
                 _ = Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
                 {
-                    if (sel < 0 && items.Count > 0 && modal == 0 && SizePanel.Visibility != Visibility.Visible) Select(0);
+                    if (sel < 0 && items.Count > 0 && modal == 0) Select(0);
                 });
             };
-            // Con il pannello dimensioni aperto il focus non può uscire verso la libreria
+            // Con il menu laterale aperto il focus non può uscire verso la libreria
             GettingFocus += (s, e) =>
             {
-                if (SizePanel.Visibility == Visibility.Visible && !IsInside(e.NewFocusedElement, SizePanel)) e.TryCancel();
+                if (drawerOpen && !IsInside(e.NewFocusedElement, Drawer)) e.TryCancel();
             };
-            MainMenu.Opened += (s, e) => modal++;
-            MainMenu.Closed += (s, e) => modal = Math.Max(0, modal - 1);
+            SizeChanged += (s, e) => { if (drawerOpen) SizeDrawer(); };
             resizeTimer.Tick += ResizeTimer_Tick;
 
             var v = Package.Current.Id.Version;
-            MenuVersion.Text = "GameShelf " + v.Major + "." + v.Minor + "." + v.Build;
+            versionText = "GameShelf " + v.Major + "." + v.Minor + "." + v.Build;
 
             // Segue il tema chiaro/scuro della Game Bar.
             var widget = MyWidget;
@@ -211,7 +210,7 @@ namespace GameShelf.Widget
         async void EnsureFocus(bool select = false)
         {
             await Task.Delay(200);
-            if (SizePanel.Visibility != Visibility.Visible) Shelf.Focus(FocusState.Programmatic); // senza un elemento con focus la Game Bar tiene per sé tasti e D-pad
+            if (!drawerOpen) Shelf.Focus(FocusState.Programmatic); // senza un elemento con focus la Game Bar tiene per sé tasti e D-pad
             if (sel < 0 && items.Count > 0 && (select || Gamepad.Gamepads.Count > 0)) Select(0); // entrando nel widget da tastiera o controller parte dal primo gioco
         }
 
@@ -315,14 +314,22 @@ namespace GameShelf.Widget
                     host.SizeChanged += (o, a) => { if (st.Fx != null) { Effects.Stop(art, host); st.Fx = null; } UpdateTile(c); };
                 }
                 string want = focused || hover || user.AlwaysAnimate ? EffectFor(vm.G.Id) : null;
+                // Flare si adatta alla copertina: prima si misura l'angolo, poi l'effetto parte (di norma pochi millisecondi)
+                if (want == "flare" && vm.CornerLum < 0) { _ = MeasureThenUpdate(vm, c); want = st.Fx; }
                 if (want != st.Fx)
                 {
                     if (st.Fx != null) Effects.Stop(art, host);
-                    st.Fx = want != null && Effects.Start(root, art, host, want) ? want : null;
+                    st.Fx = want != null && Effects.Start(root, art, host, want, vm.CornerLum) ? want : null;
                 }
             }
             if (root.FindName("TitleBar") is UIElement bar)
                 bar.Visibility = (!vm.HasArt || (!user.HideNames && (focused || hover))) ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        async Task MeasureThenUpdate(GameVM vm, GridViewItem c)
+        {
+            await vm.EnsureLumAsync();
+            UpdateTile(c);
         }
 
         // Giochi aggiunti a mano <-> file di testo: una riga per gioco, campi separati da " | "
@@ -416,13 +423,13 @@ namespace GameShelf.Widget
         void BuildSizeFlyout()
         {
             sizeLabel = new TextBlock { FontSize = 13 };
-            sizeSlider = new Slider { Minimum = MinScale * 100, Maximum = MaxScale * 100, StepFrequency = 1, Width = 280 };
+            sizeSlider = new Slider { Minimum = MinScale * 100, Maximum = MaxScale * 100, StepFrequency = 1 };
             sizeSlider.ValueChanged += (s, e) => { if (!syncing) SetScale(e.NewValue / 100.0); };
 
             winWLabel = new TextBlock { FontSize = 13 };
-            winWSlider = new Slider { Minimum = MinWinW, Maximum = StartMaxW(), StepFrequency = 10, Width = 280 };
+            winWSlider = new Slider { Minimum = MinWinW, Maximum = StartMaxW(), StepFrequency = 10 };
             winHLabel = new TextBlock { FontSize = 13 };
-            winHSlider = new Slider { Minimum = MinWinH, Maximum = StartMaxH(), StepFrequency = 10, Width = 280 };
+            winHSlider = new Slider { Minimum = MinWinH, Maximum = StartMaxH(), StepFrequency = 10 };
             // Cambio solo le etichette mentre trascini; la finestra si ridimensiona quando rilasci
             winWSlider.ValueChanged += (s, e) => { if (!syncing) { winWLabel.Text = Loc.F("Larghezza finestra  {0}", (int)e.NewValue); winDirty = true; } };
             winHSlider.ValueChanged += (s, e) => { if (!syncing) { winHLabel.Text = Loc.F("Altezza finestra  {0}", (int)e.NewValue); winDirty = true; } };
@@ -456,7 +463,8 @@ namespace GameShelf.Widget
             }
             panel.Children.Add(buttons);
             SoftFocus(reset); SoftFocus(done);
-            SizePanel.Child = panel;
+            panel.Margin = new Thickness(10, 6, 10, 6);
+            sizeContent = panel;
         }
 
         /// <summary>Slider usabile col controller: evidenzia l'etichetta invece del riquadro e, quando è agganciato (A), sinistra/destra = passo piccolo, su/giù = passo grande.</summary>
@@ -510,20 +518,7 @@ namespace GameShelf.Widget
             syncing = false;
         }
 
-        async void Size_Click(object s, RoutedEventArgs e)
-        {
-            await Task.Delay(80); // lascia chiudere il menu
-            if (SizePanel.Visibility == Visibility.Visible) { CloseSizePanel(); return; }
-            SyncSlider();
-            SizePanel.Visibility = Visibility.Visible;
-            sizeSlider.Focus(FocusState.Programmatic);
-        }
-
-        void CloseSizePanel()
-        {
-            SizePanel.Visibility = Visibility.Collapsed;
-            Shelf.Focus(FocusState.Programmatic); // riporta l'input sulla libreria
-        }
+        void CloseSizePanel() => DrawerGoBack();
 
         void SetScale(double scale)
         {
@@ -533,7 +528,7 @@ namespace GameShelf.Widget
             user.TileScale = scale;
             ViewState.Scale = scale;
             foreach (var vm in vms.Values) vm.RaiseSize();
-            if (SizePanel.Visibility == Visibility.Visible) SyncSlider();
+            if (SizePageOpen) SyncSlider();
             ScheduleResize();
         }
 
@@ -682,19 +677,23 @@ namespace GameShelf.Widget
         bool HandleKeyCore(VirtualKey key)
         {
 
-            // Menu e finestre aperte: ci pensa XAML
-            if (modal > 0) return false;
-
-            // Pannello dimensioni: B/Esc lo chiude, il resto lo gestiscono gli slider
-            if (SizePanel.Visibility == Visibility.Visible)
+            // Menu laterale aperto: B/Esc = indietro (dal menu principale lo chiude), Select/View lo chiude; il resto lo gestisce XAML
+            if (drawerOpen)
             {
-                if (key == VirtualKey.GamepadB || key == VirtualKey.Escape) { CloseSizePanel(); return true; }
-                return false;
+                bool back = key == VirtualKey.GamepadB || key == VirtualKey.Escape;
+                if (!back && key != VirtualKey.GamepadView) return false;
+                if (DrawerKeyRepeat()) return true;
+                if (back) DrawerGoBack(); else CloseDrawer();
+                return true;
             }
+
+            // Finestre di dialogo aperte: ci pensa XAML
+            if (modal > 0) return false;
 
             // B / Esc: chiudono la Game Bar come negli altri widget (qui la Game Bar non li riceve da sola)
             if (key == VirtualKey.GamepadB || key == VirtualKey.Escape)
             {
+                if ((DateTime.UtcNow - lastDrawerKey).TotalMilliseconds < 600) return true; // dopo la chiusura del menu un B doppio non deve chiudere la Game Bar
                 if (DateTime.UtcNow - lastClose > TimeSpan.FromSeconds(1))
                 {
                     lastClose = DateTime.UtcNow;
@@ -737,7 +736,9 @@ namespace GameShelf.Widget
                 case VirtualKey.Application:
                     OpenGameMenu(); return sel >= 0;
                 case VirtualKey.GamepadY:
-                    MainMenu.ShowAt(MenuButton); return true;
+                case VirtualKey.GamepadView:
+                    if (!DrawerKeyRepeat()) OpenDrawer();
+                    return true;
             }
             return false;
         }
@@ -751,7 +752,7 @@ namespace GameShelf.Widget
         // Un clic su una zona vuota dà il focus alla libreria
         void Page_Tapped(object s, TappedRoutedEventArgs e)
         {
-            if (SizePanel.Visibility != Visibility.Visible) Shelf.Focus(FocusState.Pointer);
+            if (!drawerOpen) Shelf.Focus(FocusState.Pointer);
         }
 
         void Page_PreviewKeyDown(object s, KeyRoutedEventArgs e)
@@ -760,9 +761,6 @@ namespace GameShelf.Widget
         }
 
         bool windowActive = true;
-
-        // Il testo base dei menu è in italiano (XAML): ricordo l'originale e lo traduco da lì
-        readonly Dictionary<object, string> menuText = new Dictionary<object, string>();
 
         sealed class CoverChoice { public string Url; }
     }

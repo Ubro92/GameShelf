@@ -121,19 +121,10 @@ namespace GameShelf.Widget
             return (panel, box);
         }
 
-        // Con la diagnostica spenta "Apri" è disattivata e la voce accanto diventa "Attiva"
-        void UpdateDiagToggle()
-        {
-            bool off = user != null && user.DiagOff;
-            DiagToggle.Text = Loc.T(off ? "Attiva" : "Disattiva");
-            DiagOpen.IsEnabled = !off;
-        }
-
         async void DiagToggle_Click(object s, RoutedEventArgs e)
         {
             user.DiagOff = !user.DiagOff;
             if (user.DiagOff) { eventLog.Clear(); keyEvents = 0; padKeyEvents = 0; lastKey = "-"; }
-            UpdateDiagToggle();
             await SaveUser();
         }
 

@@ -30,7 +30,7 @@ Apri la Game Bar con `Win + G`, scegli **GameShelf** nell'elenco dei widget (e c
 | Spostarsi tra i giochi | passa sopra | frecce | D-pad o levetta |
 | Avviare un gioco | clic | Invio | **A** |
 | Menu del gioco (cambia copertina, nascondi) | clic destro o pressione lunga | tasto Menu | **X** o **Start** |
-| Menu principale (☰ in alto a sinistra) | clic su ☰ | – | **Y** |
+| Menu principale (☰ in alto a sinistra) | clic su ☰ | – | **Y** o **Select** |
 | Icone più grandi o più piccole | `Ctrl` + rotellina | – | dal menu ☰ → Dimensione |
 | Chiudere la Game Bar | – | `Esc` | **B** |
 

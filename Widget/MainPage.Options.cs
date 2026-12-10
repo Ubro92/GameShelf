@@ -25,30 +25,6 @@ namespace GameShelf.Widget
     {
 
         // ---------------------------------------------------- opzioni
-        void MainMenu_Opening(object s, object e)
-        {
-            FmtVertical.IsChecked = user.Format == "vertical";
-            FmtHorizontal.IsChecked = user.Format == "horizontal";
-            FmtSquare.IsChecked = user.Format == "square";
-            MenuSteam.IsChecked = On("steam");
-            MenuEpic.IsChecked = On("epic");
-            MenuGog.IsChecked = On("gog");
-            MenuUbisoft.IsChecked = On("ubisoft");
-            MenuEa.IsChecked = On("ea");
-            MenuXbox.IsChecked = On("xbox");
-            HiddenIcon.Glyph = user.ShowHidden ? "\uE73A" : "\uE739"; // casella spuntata / vuota
-            NamesIcon.Glyph = user.HideNames ? "\uE73A" : "\uE739";
-            AlwaysIcon.Glyph = user.AlwaysAnimate ? "\uE73A" : "\uE739";
-            CornerTl.IsChecked = user.BadgeCorner == "tl";
-            CornerTr.IsChecked = user.BadgeCorner == "tr";
-            CornerBl.IsChecked = user.BadgeCorner == "bl";
-            CornerBr.IsChecked = user.BadgeCorner == "br";
-            CornerNone.IsChecked = user.BadgeCorner == "none";
-            foreach (var i in EffectsMenu.Items.OfType<ToggleMenuFlyoutItem>()) i.IsChecked = (string)i.Tag == user.EffectAll;
-            LangIt.IsChecked = Loc.Lang == "it";
-            LangEn.IsChecked = Loc.Lang == "en";
-        }
-
         async void Source_Click(object s, RoutedEventArgs e)
         {
             var item = (ToggleMenuFlyoutItem)s;
@@ -67,7 +43,6 @@ namespace GameShelf.Widget
         async void Always_Click(object s, RoutedEventArgs e)
         {
             user.AlwaysAnimate = !user.AlwaysAnimate;
-            AlwaysIcon.Glyph = user.AlwaysAnimate ? "\uE73A" : "\uE739";
             await SaveUser();
             foreach (var v in vms.Values)
                 if (Shelf.ContainerFromItem(v) is GridViewItem ci) UpdateTile(ci);
@@ -92,23 +67,9 @@ namespace GameShelf.Widget
 
         void ApplyLanguage()
         {
-            string Tr(object key, string current)
-            {
-                if (!menuText.TryGetValue(key, out var it)) menuText[key] = it = current;
-                return Loc.T(it);
-            }
-            void Walk(IEnumerable<MenuFlyoutItemBase> list)
-            {
-                foreach (var i in list)
-                {
-                    if (i is MenuFlyoutSubItem sub) { sub.Text = Tr(sub, sub.Text); Walk(sub.Items); }
-                    else if (i is MenuFlyoutItem mi && mi != MenuVersion && mi != DiagToggle) mi.Text = Tr(mi, mi.Text);
-                }
-            }
-            Walk(MainMenu.Items);
-            UpdateDiagToggle();
             BuildSizeFlyout();
             SyncSlider();
+            if (drawerOpen) RenderDrawerPage(); // il menu aperto si ridisegna nella nuova lingua
         }
 
         async void ShowHidden_Click(object s, RoutedEventArgs e)
@@ -124,7 +85,7 @@ namespace GameShelf.Widget
             var dialog = new ContentDialog
             {
                 Title = Loc.T("Riavvia Game Bar"),
-                Content = new TextBlock { Text = Loc.T("Chiude la Game Bar e la riapre: serve se dopo un cambio di scala di Windows la finestra del widget resta di misura sbagliata. Si chiudono anche gli altri widget aperti; GameShelf va riaperto dalla Game Bar."), TextWrapping = TextWrapping.Wrap, MaxWidth = 420 },
+                Content = new TextBlock { Text = Loc.T("Vuoi riavviare la Game Bar?"), TextWrapping = TextWrapping.Wrap, MaxWidth = 420 },
                 PrimaryButtonText = Loc.T("Riavvia"),
                 CloseButtonText = Loc.T("Annulla"),
                 DefaultButton = ContentDialogButton.Close

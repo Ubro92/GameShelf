@@ -41,7 +41,7 @@ namespace GameShelf.Widget
             { "Svuota cache icone e copertine", "Clear icon and cover cache" },
             { "Apri", "Open" },
             { "Riavvia Game Bar", "Restart Game Bar" },
-            { "Chiude la Game Bar e la riapre: serve se dopo un cambio di scala di Windows la finestra del widget resta di misura sbagliata. Si chiudono anche gli altri widget aperti; GameShelf va riaperto dalla Game Bar.", "Closes Game Bar and opens it again: use it if, after a Windows display scaling change, the widget window keeps the wrong size. Other open widgets close too; reopen GameShelf from Game Bar." },
+            { "Vuoi riavviare la Game Bar?", "Do you want to restart Game Bar?" },
             { "Riavvia", "Restart" },
             { "Profili schermo", "Display profiles" },
             { "nessun profilo salvato", "no profile saved" },
@@ -166,7 +166,14 @@ namespace GameShelf.Widget
             { "  Controller collegati: {0}, finestra attiva: {1}", "  Controllers connected: {0}, window active: {1}" },
             { "  Lettura diretta: {0}  stick {1}/{2}", "  Direct reading: {0}  stick {1}/{2}" },
             { "tasto {0}", "key {0}" },
-            { " (menu aperto)", " (menu open)" }
+            { " (menu aperto)", " (menu open)" },
+            // Menu laterale
+            { "Libreria", "Library" },
+            { "Aspetto", "Appearance" },
+            { "Copertine", "Covers" },
+            { "Strumenti", "Tools" },
+            { "Indietro", "Back" },
+            { "{0} di {1}", "{0} of {1}" }
         };
     }
 }

@@ -210,6 +210,44 @@ namespace GameShelf.Widget
 
         int DecodeWidth() => (int)Math.Ceiling(TileWidth * 1.5); // niente decodifica a piena risoluzione: meno RAM
 
+        /// <summary>Luminosità (0-1) dell'angolo in alto a sinistra della copertina; -1 finché non è misurata. Serve all'effetto Flare.</summary>
+        public double CornerLum = -1;
+        Task lumTask;
+        public Task EnsureLumAsync() => CornerLum >= 0 ? Task.CompletedTask : (lumTask ?? (lumTask = MeasureLumAsync()));
+
+        async Task MeasureLumAsync()
+        {
+            double lum = 0.4; // senza misura (GIF, errori) un valore medio
+            try
+            {
+                if (!HasGif)
+                {
+                    var file = await Covers.GetAsync(G, ViewState.Format, ViewState.User);
+                    if (file != null)
+                        using (var stream = await file.OpenReadAsync())
+                        {
+                            var dec = await Windows.Graphics.Imaging.BitmapDecoder.CreateAsync(stream);
+                            var data = await dec.GetPixelDataAsync(
+                                Windows.Graphics.Imaging.BitmapPixelFormat.Bgra8, Windows.Graphics.Imaging.BitmapAlphaMode.Ignore,
+                                new Windows.Graphics.Imaging.BitmapTransform { ScaledWidth = 20, ScaledHeight = 20 },
+                                Windows.Graphics.Imaging.ExifOrientationMode.IgnoreExifOrientation, Windows.Graphics.Imaging.ColorManagementMode.DoNotColorManage);
+                            var px = data.DetachPixelData();
+                            double sum = 0; int n = 0;
+                            for (int y = 0; y < 9; y++)
+                                for (int x = 0; x < 9; x++)
+                                {
+                                    int i = (y * 20 + x) * 4;
+                                    sum += (0.2126 * px[i + 2] + 0.7152 * px[i + 1] + 0.0722 * px[i]) / 255.0;
+                                    n++;
+                                }
+                            lum = sum / n;
+                        }
+                }
+            }
+            catch { }
+            CornerLum = lum;
+        }
+
         public async Task EnsureImageAsync()
         {
             if (loaded) return;
