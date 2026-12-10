@@ -193,7 +193,7 @@ namespace GameShelf.Widget
             Drawer.Width = w <= 0 ? 300 : w <= 360 ? w : Math.Min(300, w * 0.88);
         }
 
-        void OpenDrawer()
+        void OpenDrawer(bool fromKey = false)
         {
             if (drawerOpen) return;
             drawerOpen = true;
@@ -204,6 +204,25 @@ namespace GameShelf.Widget
             DrawerHost.Visibility = Visibility.Visible;
             RenderDrawerPage(-1);
             Slide(-Drawer.Width - 20, 0, null);
+            if (fromKey) _ = ReclaimFocusAsync();
+        }
+
+        /// <summary>Aperto con Select/View la Game Bar può spostare il focus altrove: riporto in primo piano il widget e il focus sul menu.</summary>
+        async Task ReclaimFocusAsync()
+        {
+            foreach (int ms in new[] { 120, 350, 800 })
+            {
+                await Task.Delay(ms);
+                if (!drawerOpen) return;
+                try { Windows.UI.Core.CoreWindow.GetForCurrentThread().Activate(); } catch { }
+                var f = FocusManager.GetFocusedElement() as DependencyObject;
+                if (f == null || !IsInside(f, Drawer))
+                {
+                    Log("menu: focus recuperato dopo apertura da tasto");
+                    if (drawerRows.Count > 0) drawerRows[0].Focus(FocusState.Programmatic);
+                    else if (SizePageOpen) sizeSlider.Focus(FocusState.Programmatic);
+                }
+            }
         }
 
         void CloseDrawer()

@@ -737,7 +737,7 @@ namespace GameShelf.Widget
                     OpenGameMenu(); return sel >= 0;
                 case VirtualKey.GamepadY:
                 case VirtualKey.GamepadView:
-                    if (!DrawerKeyRepeat()) OpenDrawer();
+                    if (!DrawerKeyRepeat()) OpenDrawer(true);
                     return true;
             }
             return false;
@@ -745,6 +745,10 @@ namespace GameShelf.Widget
 
         void Accel(CoreDispatcher sender, AcceleratorKeyEventArgs e)
         {
+            // Select/View: anche il rilascio del tasto va tolto alla Game Bar, altrimenti sposta il focus sugli altri widget
+            if ((e.EventType == CoreAcceleratorKeyEventType.KeyUp || e.EventType == CoreAcceleratorKeyEventType.SystemKeyUp)
+                && e.VirtualKey == VirtualKey.GamepadView && (drawerOpen || (DateTime.UtcNow - lastDrawerKey).TotalMilliseconds < 1000))
+            { e.Handled = true; return; }
             if (e.EventType != CoreAcceleratorKeyEventType.KeyDown && e.EventType != CoreAcceleratorKeyEventType.SystemKeyDown) return;
             if (HandleKey(e.VirtualKey)) e.Handled = true;
         }
