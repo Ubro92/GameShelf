@@ -583,6 +583,7 @@ namespace GameShelf.Widget
             b.GotFocus += (s, e) => NavFocused(b);
             b.LostFocus += (s, e) => { if (navList.IndexOf(b) != navIdx) hl(false); };
             b.Click += (s, e) => OnRow(it, index);
+            drawerRows.Add(b); // le righe selezionabili, nell'ordine in cui compaiono
             return b;
         }
 
