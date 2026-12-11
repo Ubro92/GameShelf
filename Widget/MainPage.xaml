@@ -13,116 +13,30 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- Barra minima: stato a sinistra, un solo menu a destra -->
-        <Grid Grid.Row="0" Padding="16,6,6,0" ColumnSpacing="6">
+        <!-- Barra minima: menu a sinistra (resta visibile anche se la cornice della Game Bar è più stretta), poi lo stato -->
+        <Grid Grid.Row="0" Padding="6,6,16,0" ColumnSpacing="6">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
-            <TextBlock x:Name="Status" Grid.Column="0" FontSize="11" Opacity="0.55"
+            <TextBlock x:Name="Status" Grid.Column="1" FontSize="11" Opacity="0.55"
                        VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-            <ProgressRing x:Name="Busy" Grid.Column="1" Width="16" Height="16" VerticalAlignment="Center" />
+            <ProgressRing x:Name="Busy" Grid.Column="2" Width="16" Height="16" VerticalAlignment="Center" />
 
-            <Button x:Name="MenuButton" Grid.Column="2" Width="32" Height="32" Padding="0" CornerRadius="16"
+            <Button x:Name="MenuButton" Grid.Column="0" Width="32" Height="32" Padding="0" CornerRadius="16"
                     Background="Transparent" BorderThickness="0" UseSystemFocusVisuals="False"
                     FocusVisualPrimaryThickness="0" FocusVisualSecondaryThickness="0"
                     GotFocus="MenuButton_FocusChanged" LostFocus="MenuButton_FocusChanged"
-                    FontFamily="Segoe MDL2 Assets" Content="&#xE712;" FontSize="16"
-                    ToolTipService.ToolTip="Menu">
+                    FontFamily="Segoe MDL2 Assets" Content="&#xE700;" FontSize="16"
+                    ToolTipService.ToolTip="Menu" Click="MenuButton_Click">
                 <Button.Resources>
                     <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#33808080" />
                     <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#55808080" />
                     <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="Transparent" />
                     <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="Transparent" />
                 </Button.Resources>
-                <Button.Flyout>
-                    <MenuFlyout x:Name="MainMenu" Opening="MainMenu_Opening">
-                        <MenuFlyoutItem Text="Aggiungi gioco…" Click="Add_Click">
-                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE710;" /></MenuFlyoutItem.Icon>
-                        </MenuFlyoutItem>
-                        <MenuFlyoutItem Text="Aggiorna libreria" Click="Refresh_Click">
-                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE72C;" /></MenuFlyoutItem.Icon>
-                        </MenuFlyoutItem>
-                        <MenuFlyoutSeparator />
-
-                        <MenuFlyoutSubItem Text="Formato copertine">
-                            <MenuFlyoutSubItem.Icon><FontIcon Glyph="&#xE8B9;" /></MenuFlyoutSubItem.Icon>
-                            <ToggleMenuFlyoutItem x:Name="FmtVertical" Text="Verticale" Tag="vertical" Click="Format_Click" />
-                            <ToggleMenuFlyoutItem x:Name="FmtHorizontal" Text="Orizzontale" Tag="horizontal" Click="Format_Click" />
-                            <ToggleMenuFlyoutItem x:Name="FmtSquare" Text="Quadrata" Tag="square" Click="Format_Click" />
-                        </MenuFlyoutSubItem>
-                        <MenuFlyoutItem Text="Dimensione…" Click="Size_Click">
-                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE9A6;" /></MenuFlyoutItem.Icon>
-                        </MenuFlyoutItem>
-                        <MenuFlyoutSubItem Text="Sorgenti">
-                            <MenuFlyoutSubItem.Icon><FontIcon Glyph="&#xE8F1;" /></MenuFlyoutSubItem.Icon>
-                            <ToggleMenuFlyoutItem x:Name="MenuSteam" Text="Steam" Tag="steam" Click="Source_Click" />
-                            <ToggleMenuFlyoutItem x:Name="MenuEpic" Text="Epic Games" Tag="epic" Click="Source_Click" />
-                            <ToggleMenuFlyoutItem x:Name="MenuGog" Text="GOG" Tag="gog" Click="Source_Click" />
-                            <ToggleMenuFlyoutItem x:Name="MenuUbisoft" Text="Ubisoft Connect" Tag="ubisoft" Click="Source_Click" />
-                            <ToggleMenuFlyoutItem x:Name="MenuEa" Text="EA app" Tag="ea" Click="Source_Click" />
-                            <ToggleMenuFlyoutItem x:Name="MenuXbox" Text="Xbox / Microsoft Store" Tag="xbox" Click="Source_Click" />
-                        </MenuFlyoutSubItem>
-                        <MenuFlyoutItem Text="Mostra giochi nascosti" Click="ShowHidden_Click">
-                            <MenuFlyoutItem.Icon><FontIcon x:Name="HiddenIcon" Glyph="&#xE739;" /></MenuFlyoutItem.Icon>
-                        </MenuFlyoutItem>
-                        <MenuFlyoutItem Text="Nascondi i nomi se c'è la copertina" Click="HideNames_Click">
-                            <MenuFlyoutItem.Icon><FontIcon x:Name="NamesIcon" Glyph="&#xE739;" /></MenuFlyoutItem.Icon>
-                        </MenuFlyoutItem>
-                        <MenuFlyoutSubItem Text="Icona del client">
-                            <MenuFlyoutSubItem.Icon><FontIcon Glyph="&#xE718;" /></MenuFlyoutSubItem.Icon>
-                            <ToggleMenuFlyoutItem x:Name="CornerTl" Text="In alto a sinistra" Tag="tl" Click="Corner_Click" />
-                            <ToggleMenuFlyoutItem x:Name="CornerTr" Text="In alto a destra" Tag="tr" Click="Corner_Click" />
-                            <ToggleMenuFlyoutItem x:Name="CornerBl" Text="In basso a sinistra" Tag="bl" Click="Corner_Click" />
-                            <ToggleMenuFlyoutItem x:Name="CornerBr" Text="In basso a destra" Tag="br" Click="Corner_Click" />
-                            <ToggleMenuFlyoutItem x:Name="CornerNone" Text="Nascosta" Tag="none" Click="Corner_Click" />
-                        </MenuFlyoutSubItem>
-                        <MenuFlyoutSubItem x:Name="EffectsMenu" Text="Effetti per tutti i giochi">
-                            <MenuFlyoutSubItem.Icon><FontIcon Glyph="&#xE706;" /></MenuFlyoutSubItem.Icon>
-                            <ToggleMenuFlyoutItem Text="Nessuno" Tag="" Click="EffectAll_Click" />
-                            <ToggleMenuFlyoutItem Text="Riflesso" Tag="shine" Click="EffectAll_Click" />
-                            <ToggleMenuFlyoutItem Text="Zoom lento" Tag="zoom" Click="EffectAll_Click" />
-                            <ToggleMenuFlyoutItem Text="Respiro" Tag="breath" Click="EffectAll_Click" />
-                            <ToggleMenuFlyoutItem Text="Nebbia" Tag="fog" Click="EffectAll_Click" />
-                            <ToggleMenuFlyoutItem Text="Brace" Tag="embers" Click="EffectAll_Click" />
-                            <ToggleMenuFlyoutItem Text="Flare" Tag="flare" Click="EffectAll_Click" />
-                            <ToggleMenuFlyoutItem Text="Particelle" Tag="particles" Click="EffectAll_Click" />
-                            <ToggleMenuFlyoutItem Text="Pioggia" Tag="rain" Click="EffectAll_Click" />
-                            <ToggleMenuFlyoutItem Text="Fulmini" Tag="lightning" Click="EffectAll_Click" />
-                            <ToggleMenuFlyoutItem Text="Vento" Tag="wind" Click="EffectAll_Click" />
-                        </MenuFlyoutSubItem>
-                        <MenuFlyoutItem Text="Animazioni sempre attive" Click="Always_Click">
-                            <MenuFlyoutItem.Icon><FontIcon x:Name="AlwaysIcon" Glyph="&#xE739;" /></MenuFlyoutItem.Icon>
-                        </MenuFlyoutItem>
-                        <MenuFlyoutSubItem Text="Lingua">
-                            <MenuFlyoutSubItem.Icon><FontIcon Glyph="&#xE774;" /></MenuFlyoutSubItem.Icon>
-                            <ToggleMenuFlyoutItem x:Name="LangIt" Text="Italiano" Tag="it" Click="Lang_Click" />
-                            <ToggleMenuFlyoutItem x:Name="LangEn" Text="English" Tag="en" Click="Lang_Click" />
-                        </MenuFlyoutSubItem>
-                        <MenuFlyoutSeparator />
-                        <MenuFlyoutItem Text="Copertine online (SteamGridDB)…" Click="Sgdb_Click">
-                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE896;" /></MenuFlyoutItem.Icon>
-                        </MenuFlyoutItem>
-                        <MenuFlyoutSeparator />
-                        <MenuFlyoutSubItem Text="Dati e cache">
-                            <MenuFlyoutSubItem.Icon><FontIcon Glyph="&#xE8B7;" /></MenuFlyoutSubItem.Icon>
-                            <MenuFlyoutItem Text="Esporta giochi aggiunti a mano…" Click="ExportManual_Click" />
-                            <MenuFlyoutItem Text="Importa giochi aggiunti a mano…" Click="ImportManual_Click" />
-                            <MenuFlyoutItem Text="Svuota cache copertine e icone…" Click="ClearCache_Click" />
-                        </MenuFlyoutSubItem>
-                        <MenuFlyoutItem Text="Profili schermo…" Click="Profiles_Click">
-                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE7F4;" /></MenuFlyoutItem.Icon>
-                        </MenuFlyoutItem>
-                        <MenuFlyoutSubItem Text="Diagnostica">
-                            <MenuFlyoutSubItem.Icon><FontIcon Glyph="&#xE9D9;" /></MenuFlyoutSubItem.Icon>
-                            <MenuFlyoutItem x:Name="DiagOpen" Text="Apri" Click="Diag_Click" />
-                            <MenuFlyoutItem x:Name="DiagToggle" Text="Disattiva" Click="DiagToggle_Click" />
-                        </MenuFlyoutSubItem>
-                        <MenuFlyoutItem x:Name="MenuVersion" IsEnabled="False" />
-                    </MenuFlyout>
-                </Button.Flyout>
             </Button>
         </Grid>
 
@@ -192,10 +106,52 @@
             </GridView.ItemTemplate>
         </GridView>
 
-        <!-- Pannello dimensioni: sta dentro la pagina (non è un popup), così non si chiude quando la finestra cambia misura -->
-        <Border x:Name="SizePanel" Grid.Row="1" Visibility="Collapsed" HorizontalAlignment="Right" VerticalAlignment="Top"
-                Margin="0,2,14,0" Padding="16,12" CornerRadius="8" MaxWidth="340"
-                Background="{ThemeResource SystemControlBackgroundChromeMediumBrush}"
-                BorderBrush="{ThemeResource SystemControlForegroundBaseLowBrush}" BorderThickness="1" />
+        <!-- Menu laterale: sta dentro la pagina (non è un popup), così segue la finestra e non si chiude quando cambia misura -->
+        <Grid x:Name="DrawerHost" Grid.RowSpan="2" Visibility="Collapsed">
+            <Border x:Name="DrawerScrim" Background="#66000000" Tapped="DrawerScrim_Tapped" />
+            <Border x:Name="Drawer" HorizontalAlignment="Left" Width="300"
+                    Background="{ThemeResource SystemControlBackgroundChromeMediumBrush}"
+                    BorderBrush="{ThemeResource SystemControlForegroundBaseLowBrush}" BorderThickness="0,0,1,0">
+                <Border.RenderTransform>
+                    <TranslateTransform x:Name="DrawerShift" X="-320" />
+                </Border.RenderTransform>
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Grid Padding="6,6,8,6" ColumnSpacing="6" BorderBrush="{ThemeResource SystemControlForegroundBaseLowBrush}" BorderThickness="0,0,0,1">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Button x:Name="DrawerBack" Grid.Column="0" Width="32" Height="32" Padding="0" CornerRadius="16"
+                                Background="Transparent" BorderThickness="0" UseSystemFocusVisuals="False"
+                                FocusVisualPrimaryThickness="0" FocusVisualSecondaryThickness="0"
+                                GotFocus="HeaderButton_FocusChanged" LostFocus="HeaderButton_FocusChanged"
+                                FontFamily="Segoe MDL2 Assets" Content="&#xE72B;" FontSize="14"
+                                Click="DrawerBack_Click" Visibility="Collapsed" />
+                        <TextBlock x:Name="DrawerTitle" Grid.Column="1" FontSize="16" FontWeight="SemiBold"
+                                   VerticalAlignment="Center" Margin="6,0,0,0" TextTrimming="CharacterEllipsis" />
+                        <Button x:Name="DrawerClose" Grid.Column="2" Width="32" Height="32" Padding="0" CornerRadius="16"
+                                Background="Transparent" BorderThickness="0" UseSystemFocusVisuals="False"
+                                FocusVisualPrimaryThickness="0" FocusVisualSecondaryThickness="0"
+                                GotFocus="HeaderButton_FocusChanged" LostFocus="HeaderButton_FocusChanged"
+                                FontFamily="Segoe MDL2 Assets" Content="&#xE711;" FontSize="14"
+                                Click="DrawerClose_Click" />
+                    </Grid>
+                    <ScrollViewer x:Name="DrawerScroll" Grid.Row="1" VerticalScrollBarVisibility="Hidden" VerticalScrollMode="Auto"
+                                  HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled">
+                        <StackPanel x:Name="DrawerList" Padding="6,4,6,10" />
+                    </ScrollViewer>
+                    <Border x:Name="DrawerFooter" Grid.Row="2" Visibility="Collapsed" Padding="10,8"
+                            BorderBrush="{ThemeResource SystemControlForegroundBaseLowBrush}" BorderThickness="0,1,0,0">
+                        <StackPanel x:Name="DrawerButtons" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" />
+                    </Border>
+                </Grid>
+            </Border>
+        </Grid>
     </Grid>
 </Page>

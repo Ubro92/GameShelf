@@ -103,6 +103,10 @@ namespace GameShelf.Helper
                         Ui.ToggleGameBar();
                         reply = JsonConvert.SerializeObject(new { ok = true });
                         break;
+                    case "restartbar":
+                        Ui.RestartGameBar();
+                        reply = JsonConvert.SerializeObject(new { ok = true });
+                        break;
                     case "clients":
                         reply = JsonConvert.SerializeObject(new { icons = Scanners.ClientIcons() });
                         break;

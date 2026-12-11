@@ -30,8 +30,8 @@ Apri la Game Bar con `Win + G`, scegli **GameShelf** nell'elenco dei widget (e c
 | Spostarsi tra i giochi | passa sopra | frecce | D-pad o levetta |
 | Avviare un gioco | clic | Invio | **A** |
 | Menu del gioco (cambia copertina, nascondi) | clic destro o pressione lunga | tasto Menu | **X** o **Start** |
-| Menu principale (⋯ in alto a destra) | clic su ⋯ | – | **Y** |
-| Icone più grandi o più piccole | `Ctrl` + rotellina | – | dal menu ⋯ → Dimensione… |
+| Menu principale (☰ in alto a sinistra) | clic su ☰ | – | **Y** |
+| Icone più grandi o più piccole | `Ctrl` + rotellina | – | dal menu ☰ → Dimensione |
 | Chiudere la Game Bar | – | `Esc` | **B** |
 
 Dal menu principale puoi:
@@ -60,9 +60,9 @@ Poiché il pacchetto non è firmato da un editore conosciuto, Windows 11 può mo
 
 ## Se manca un gioco o qualcosa non va
 
-- Dal menu ⋯ scegli **Aggiorna libreria**.
-- Se un gioco non ha la copertina, aprine il menu e scegli **Cambia copertina…**.
-- Per capire cosa succede, apri **Diagnostica → Apri** dal menu ⋯: mostra quanti giochi ha trovato ogni programma. **Copia** mette il testo negli appunti e **Salva** crea un file sul Desktop: vanno bene entrambi per una segnalazione. Se non vuoi la diagnostica, **Diagnostica → Disattiva** la spegne (non raccoglie più nulla).
+- Dal menu ☰ scegli **Aggiorna libreria**.
+- Se un gioco non ha la copertina, aprine il menu e scegli **Cambia copertina**.
+- Per capire cosa succede, apri **Diagnostica → Apri** dal menu ☰: mostra quanti giochi ha trovato ogni programma. **Copia** mette il testo negli appunti e **Salva** crea un file sul Desktop: vanno bene entrambi per una segnalazione. Se non vuoi la diagnostica, **Diagnostica → Disattiva** la spegne (non raccoglie più nulla).
 
 Steam, Epic, EA app e Ubisoft Connect sono i più provati. GOG e Xbox / Microsoft Store sono supportati ma meno testati.
 

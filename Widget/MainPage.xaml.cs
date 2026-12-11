@@ -64,20 +64,19 @@ namespace GameShelf.Widget
                 if (e.FocusState != FocusState.Keyboard) return;
                 _ = Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
                 {
-                    if (sel < 0 && items.Count > 0 && modal == 0 && SizePanel.Visibility != Visibility.Visible) Select(0);
+                    if (sel < 0 && items.Count > 0 && modal == 0) Select(0);
                 });
             };
-            // Con il pannello dimensioni aperto il focus non può uscire verso la libreria
+            // Con il menu laterale aperto il focus non può uscire verso la libreria
             GettingFocus += (s, e) =>
             {
-                if (SizePanel.Visibility == Visibility.Visible && !IsInside(e.NewFocusedElement, SizePanel)) e.TryCancel();
+                if (drawerOpen && !IsInside(e.NewFocusedElement, Drawer)) e.TryCancel();
             };
-            MainMenu.Opened += (s, e) => modal++;
-            MainMenu.Closed += (s, e) => modal = Math.Max(0, modal - 1);
+            SizeChanged += (s, e) => { if (drawerOpen) SizeDrawer(); };
             resizeTimer.Tick += ResizeTimer_Tick;
 
             var v = Package.Current.Id.Version;
-            MenuVersion.Text = "GameShelf " + v.Major + "." + v.Minor + "." + v.Build;
+            versionText = "GameShelf " + v.Major + "." + v.Minor + "." + v.Build;
 
             // Segue il tema chiaro/scuro della Game Bar.
             var widget = MyWidget;
@@ -145,6 +144,8 @@ namespace GameShelf.Widget
 
         void OnWidgetVisible(bool visible)
         {
+            widgetVisible = visible;
+            Log(visible ? "widget visibile" : "widget nascosto");
             if (!visible)
             {
                 if (released || scanning) return;
@@ -186,140 +187,6 @@ namespace GameShelf.Widget
 
         // Registro eventi di input (visibile in Diagnostica)
         readonly List<string> eventLog = new List<string>();
-        void Log(string text)
-        {
-            if (user != null && user.DiagOff) return;
-            eventLog.Add(DateTime.Now.ToString("HH:mm:ss") + " " + text);
-            if (eventLog.Count > 40) eventLog.RemoveAt(0);
-        }
-
-        // Gli appunti dentro la Game Bar possono rifiutare l'accesso e far chiudere il widget: provo prima con l'helper
-        async Task CopyTextAsync(string text)
-        {
-            try { await HelperBridge.SendAsync(new { cmd = "setclip", text }); Status.Text = Loc.T("Copiato negli appunti"); return; }
-            catch { }
-            try { var pkg = new DataPackage(); pkg.SetText(text); Clipboard.SetContent(pkg); Status.Text = Loc.T("Copiato negli appunti"); }
-            catch (Exception ex) { Status.Text = Loc.F("Copia non riuscita: {0}", ex.Message); }
-        }
-
-        string BuildDiagText()
-        {
-            var names = new[] { ("steam", "Steam"), ("epic", "Epic Games"), ("gog", "GOG"), ("ubisoft", "Ubisoft Connect"), ("ea", "EA app"), ("xbox", "Xbox / Store"), ("manual", Loc.T("Aggiunti a mano")) };
-            var sb = new System.Text.StringBuilder();
-            sb.AppendLine(Loc.T("GIOCHI TROVATI PER CLIENT"));
-            foreach (var (key, label) in names)
-                sb.AppendLine("  " + label + ": " + cache.Count(x => x.Source == key) + (On(key) || key == "manual" ? "" : Loc.T("  (sorgente disattivata)")));
-            sb.AppendLine();
-            sb.AppendLine(Loc.T("ICONE CLIENT TROVATE: ") + (ViewState.ClientIcons.Count == 0 ? Loc.T("nessuna") : string.Join(", ", ViewState.ClientIcons)));
-            sb.AppendLine();
-            sb.AppendLine(Loc.T("DETTAGLI DELLA SCANSIONE"));
-            foreach (var l in lastDiag.Count == 0 ? new List<string> { Loc.T("nessuna scansione eseguita") } : lastDiag) sb.AppendLine("  " + l);
-            sb.AppendLine();
-            sb.AppendLine(Loc.T("PROFILI SCHERMO (in uso: ") + profileKey + ")");
-            sb.Append(ProfileLines());
-            sb.AppendLine();
-            sb.AppendLine(Loc.T("FINESTRA"));
-            sb.AppendLine(Loc.F("  misura attuale {0}x{1}, limiti dichiarati {2}x{3} - {4}x{5}", (int)ActualWidth, (int)ActualHeight, MinWinW, MinWinH, MaxWinW, MaxWinH));
-            sb.AppendLine(Loc.F("  cursori: larghezza massima {0}, altezza massima {1}", winWSlider != null ? (int)winWSlider.Maximum : 0, winHSlider != null ? (int)winHSlider.Maximum : 0));
-            sb.AppendLine("  " + (resizeInfo.Length == 0 ? Loc.T("nessun ridimensionamento richiesto") : resizeInfo));
-            try { var d = DisplayInformation.GetForCurrentView(); sb.AppendLine(Loc.F("  schermo {0}x{1}, scala {2}%", d.ScreenWidthInRawPixels, d.ScreenHeightInRawPixels, (int)d.ResolutionScale)); } catch { }
-            sb.AppendLine();
-            sb.AppendLine(Loc.T("INPUT (premi tasti o muovi il controller: i numeri si aggiornano)"));
-            sb.AppendLine(Loc.F("  Tasti ricevuti: {0} (dal controller: {1}), ultimo: {2}", keyEvents, padKeyEvents, lastKey));
-            sb.AppendLine(Loc.F("  Colonne: {0}, selezione: {1} su {2}", colsInfo, sel, items.Count));
-            sb.AppendLine(Loc.T("  Ultimi eventi:"));
-            foreach (var l in eventLog) sb.AppendLine("    " + l);
-            sb.AppendLine(Loc.F("  Controller collegati: {0}, finestra attiva: {1}", Gamepad.Gamepads.Count, windowActive));
-            var pad = Gamepad.Gamepads.FirstOrDefault();
-            if (pad != null)
-            {
-                var r = pad.GetCurrentReading();
-                sb.AppendLine(Loc.F("  Lettura diretta: {0}  stick {1}/{2}", r.Buttons, r.LeftThumbstickX.ToString("0.0"), r.LeftThumbstickY.ToString("0.0")));
-            }
-            return sb.ToString();
-        }
-
-        async Task SaveDiagAsync()
-        {
-            try
-            {
-                var name = "GameShelf-diagnostica-" + DateTime.Now.ToString("yyyy-MM-dd-HHmm") + ".txt";
-                var r = await HelperBridge.SendAsync(new { cmd = "savelog", name, text = BuildDiagText() });
-                var path = (string)r["path"];
-                Status.Text = string.IsNullOrEmpty(path) ? Loc.T("Salvataggio non riuscito") : Loc.F("Salvato: {0}", path);
-            }
-            catch (Exception ex) { Status.Text = Loc.F("Salvataggio non riuscito: {0}", ex.Message); }
-        }
-
-        /// <summary>Elenco dei profili schermo salvati: lo usano sia la Diagnostica sia la finestra "Profili schermo".</summary>
-        string ProfileLines(string prefix = "  ")
-        {
-            var sb = new System.Text.StringBuilder();
-            foreach (var kv in user.Profiles) sb.AppendLine(prefix + kv.Key + ": " + Math.Round(kv.Value.Scale * 100) + "%, " + kv.Value.W + "x" + kv.Value.H);
-            return sb.ToString();
-        }
-
-        async void Profiles_Click(object s, RoutedEventArgs e)
-        {
-            var sb = new System.Text.StringBuilder();
-            if (user.Profiles.Count == 0) sb.AppendLine(Loc.T("nessun profilo salvato"));
-            foreach (var kv in user.Profiles)
-                sb.AppendLine((kv.Key == profileKey ? "> " : "  ") + kv.Key + ": " + Math.Round(kv.Value.Scale * 100) + "%, " + kv.Value.W + "x" + kv.Value.H);
-            var (panel, _) = ReadOnlyPanel(Loc.T("Per ogni schermo e risoluzione GameShelf ricorda la dimensione delle icone e della finestra (formato: risoluzione@scala/diagonale). Con > è indicato lo schermo in uso."), sb.ToString(), 240);
-            await ShowModal(new ContentDialog { Title = Loc.T("Profili schermo"), Content = panel, CloseButtonText = Loc.T("Chiudi") });
-        }
-
-        /// <summary>Finestra di sola lettura con una frase di spiegazione sopra e il testo in carattere a spaziatura fissa.</summary>
-        static (StackPanel panel, TextBox box) ReadOnlyPanel(string intro, string text, double height)
-        {
-            var box = new TextBox { Text = text, IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.NoWrap, Height = height, Width = 460, FontFamily = new FontFamily("Consolas"), FontSize = 12 };
-            ScrollViewer.SetHorizontalScrollBarVisibility(box, ScrollBarVisibility.Auto);
-            var panel = new StackPanel { Spacing = 8 };
-            panel.Children.Add(new TextBlock { Text = intro, TextWrapping = TextWrapping.Wrap, FontSize = 12, Opacity = 0.75, Width = 460 });
-            panel.Children.Add(box);
-            return (panel, box);
-        }
-
-        // Con la diagnostica spenta "Apri" è disattivata e la voce accanto diventa "Attiva"
-        void UpdateDiagToggle()
-        {
-            bool off = user != null && user.DiagOff;
-            DiagToggle.Text = Loc.T(off ? "Attiva" : "Disattiva");
-            DiagOpen.IsEnabled = !off;
-        }
-
-        async void DiagToggle_Click(object s, RoutedEventArgs e)
-        {
-            user.DiagOff = !user.DiagOff;
-            if (user.DiagOff) { eventLog.Clear(); keyEvents = 0; padKeyEvents = 0; lastKey = "-"; }
-            UpdateDiagToggle();
-            await SaveUser();
-        }
-
-        async void Diag_Click(object s, RoutedEventArgs e)
-        {
-            var (panel, box) = ReadOnlyPanel(Loc.T("Mostra cosa ha trovato GameShelf per ogni client e se riceve tastiera e controller. Se manca qualcosa, premi Copia o Salva e invia il testo."), BuildDiagText(), 340);
-
-            var live = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
-            live.Tick += (s2, e2) =>
-            {
-                // Il testo si sostituisce solo se è cambiato e la posizione di scorrimento resta dov'è
-                var text = BuildDiagText();
-                if (text == box.Text) return;
-                var sv = FindScroller(box);
-                double v = sv?.VerticalOffset ?? 0, h = sv?.HorizontalOffset ?? 0;
-                box.Text = text;
-                box.UpdateLayout();
-                sv?.ChangeView(h, v, null, true);
-            };
-            live.Start();
-
-            var dialog = new ContentDialog { Title = Loc.T("Diagnostica"), Content = panel, PrimaryButtonText = Loc.T("Copia"), SecondaryButtonText = Loc.T("Salva"), CloseButtonText = Loc.T("Chiudi") };
-            var result = await ShowModal(dialog);
-            live.Stop();
-            if (result == ContentDialogResult.Primary) await CopyTextAsync(BuildDiagText());
-            else if (result == ContentDialogResult.Secondary) await SaveDiagAsync();
-        }
 
         static bool IsInside(DependencyObject d, DependencyObject container)
         {
@@ -343,7 +210,8 @@ namespace GameShelf.Widget
         async void EnsureFocus(bool select = false)
         {
             await Task.Delay(200);
-            if (SizePanel.Visibility != Visibility.Visible) Shelf.Focus(FocusState.Programmatic); // senza un elemento con focus la Game Bar tiene per sé tasti e D-pad
+            if (drawerOpen) FocusNav(); // il focus sul menu aperto
+            else Shelf.Focus(FocusState.Programmatic); // senza un elemento con focus la Game Bar tiene per sé tasti e D-pad
             if (sel < 0 && items.Count > 0 && (select || Gamepad.Gamepads.Count > 0)) Select(0); // entrando nel widget da tastiera o controller parte dal primo gioco
         }
 
@@ -447,273 +315,26 @@ namespace GameShelf.Widget
                     host.SizeChanged += (o, a) => { if (st.Fx != null) { Effects.Stop(art, host); st.Fx = null; } UpdateTile(c); };
                 }
                 string want = focused || hover || user.AlwaysAnimate ? EffectFor(vm.G.Id) : null;
+                // Flare si adatta alla copertina: prima si misura l'angolo, poi l'effetto parte (di norma pochi millisecondi)
+                if (want == "flare" && vm.CornerLum < 0) { _ = MeasureThenUpdate(vm, c); want = st.Fx; }
                 if (want != st.Fx)
                 {
                     if (st.Fx != null) Effects.Stop(art, host);
-                    st.Fx = want != null && Effects.Start(root, art, host, want) ? want : null;
+                    st.Fx = want != null && Effects.Start(root, art, host, want, vm.CornerLum) ? want : null;
                 }
             }
             if (root.FindName("TitleBar") is UIElement bar)
                 bar.Visibility = (!vm.HasArt || (!user.HideNames && (focused || hover))) ? Visibility.Visible : Visibility.Collapsed;
         }
 
-        // ---------------------------------------------------- scansione
-        async Task RescanAsync()
+        async Task MeasureThenUpdate(GameVM vm, GridViewItem c)
         {
-            if (scanning) return;
-            scanning = true;
-            Busy.IsActive = true;
-            Status.Text = Loc.T("Scansione in corso…");
-
-            var found = new List<Game>();
-            var errors = new List<string>();
-
-            var helperSources = new[] { "steam", "epic", "gog", "ubisoft", "ea" }.Where(On).ToArray();
-            if (helperSources.Length > 0)
-            {
-                try
-                {
-                    var r = await HelperBridge.SendAsync(new { cmd = "scan", sources = helperSources });
-                    if (r["error"] != null) throw new Exception((string)r["error"]);
-                    found.AddRange(r["games"].ToObject<List<Game>>());
-                    lastDiag = r["diag"]?.ToObject<List<string>>() ?? new List<string>();
-                    lastScanFailed = false;
-                }
-                catch (Exception ex)
-                {
-                    lastScanFailed = true;
-                    lastDiag = new List<string> { Loc.F("helper non raggiungibile: {0}", ex.Message) };
-                    errors.Add("helper: " + ex.Message);
-                    found.AddRange(cache.Where(g => g.Source != "xbox")); // tieni la cache precedente
-                }
-            }
-
-            if (On("xbox"))
-            {
-                try { found.AddRange(await XboxScanner.ScanAsync()); }
-                catch (Exception ex)
-                {
-                    errors.Add("xbox: " + ex.Message);
-                    found.AddRange(cache.Where(g => g.Source == "xbox"));
-                }
-            }
-
-            // Epic: dove il nome viene solo dalla cartella chiedo il titolo ufficiale al catalogo (una volta, poi resta salvato)
-            bool titlesChanged = false;
-            foreach (var g in found.Where(x => x.Source == "epic" && x.GuessedName))
-            {
-                if (!user.Titles.TryGetValue(g.Id, out var title))
-                {
-                    title = await Covers.EpicTitleAsync(g);
-                    if (title != null) { user.Titles[g.Id] = title; titlesChanged = true; }
-                }
-                if (!string.IsNullOrEmpty(title)) g.Name = title;
-            }
-            if (titlesChanged) await SaveUser();
-
-            cache = found;
-            await Store.SaveAsync("games.json", found);
-
-            // Giochi disinstallati o rimossi: via anche le loro copertine e icone in cache
-            if (errors.Count == 0 && !lastScanFailed)
-            {
-                var keep = found.Select(g => g.Id).Concat(user.Manual.Select(g => g.Id)).ToList();
-                await Covers.PruneAsync(keep, src => src == "manual" || On(src));
-                bool Gone(string id) => !keep.Contains(id) && (id.StartsWith("manual:") || On(id.Split(':')[0]));
-                var stale = user.Gifs.Where(Gone).ToList();
-                foreach (var id in stale) { user.Gifs.Remove(id); await Store.DeleteGifAsync(id); }
-                var staleFx = user.Effects.Keys.Where(Gone).ToList();
-                foreach (var id in staleFx) user.Effects.Remove(id);
-                if (stale.Count > 0 || staleFx.Count > 0) await SaveUser();
-            }
-
-            scanning = false;
-            Busy.IsActive = false;
-            Rebuild();
-            Status.Text = errors.Count > 0 ? string.Join("; ", errors) : "";
-
-            // Al primo avvio l'helper può metterci un po': riprovo da solo
-            if (lastScanFailed && ++scanRetries <= 5)
-            {
-                Status.Text = Loc.T("Avvio del servizio di scansione…");
-                await Task.Delay(1500);
-                await RescanAsync();
-            }
-            else if (!lastScanFailed) scanRetries = 0;
-        }
-
-        async void ClearCache_Click(object s, RoutedEventArgs e)
-        {
-            var dialog = new ContentDialog
-            {
-                Title = Loc.T("Svuota cache"),
-                Content = new TextBlock { TextWrapping = TextWrapping.Wrap, MaxWidth = 360, Text = Loc.T("Elimina tutte le copertine e le icone salvate. Si riscaricano quando servono. Le copertine scelte da file andranno scelte di nuovo.") },
-                PrimaryButtonText = Loc.T("Svuota"),
-                CloseButtonText = Loc.T("Annulla"),
-                DefaultButton = ContentDialogButton.Close
-            };
-            if (await ShowModal(dialog) != ContentDialogResult.Primary) return;
-            await Covers.ClearAllAsync();
-            vms.Clear();
-            Rebuild();
-            Status.Text = Loc.T("Cache svuotata");
+            await vm.EnsureLumAsync();
+            UpdateTile(c);
         }
 
         // Giochi aggiunti a mano <-> file di testo: una riga per gioco, campi separati da " | "
         const string ManualHeader = "# GameShelf - giochi aggiunti a mano\r\n# Una riga per gioco: Nome | Percorso o URL | Argomenti\r\n# Gli argomenti sono facoltativi. Le righe che iniziano con # sono ignorate.\r\n";
-
-        async void ExportManual_Click(object s, RoutedEventArgs e)
-        {
-            try
-            {
-                var sb = new System.Text.StringBuilder(Loc.T(ManualHeader));
-                string clean(string t) => (t ?? "").Replace("|", "/").Replace("\r", " ").Replace("\n", " ").Trim();
-                foreach (var g in user.Manual)
-                    sb.Append(clean(g.Name)).Append(" | ").Append(clean(g.Target)).Append(" | ").Append(clean(g.Args)).Append("\r\n");
-                var r = await HelperBridge.SendAsync(new { cmd = "savetext", name = "GameShelf-giochi.txt", text = sb.ToString() });
-                var path = (string)r["path"];
-                Status.Text = string.IsNullOrEmpty(path) ? "" : Loc.F("{0} giochi esportati", user.Manual.Count);
-            }
-            catch (Exception ex) { Status.Text = Loc.F("Esportazione non riuscita: {0}", ex.Message); }
-        }
-
-        async void ImportManual_Click(object s, RoutedEventArgs e)
-        {
-            try
-            {
-                var r = await HelperBridge.SendAsync(new { cmd = "opentext" });
-                var text = (string)r["text"];
-                if (string.IsNullOrEmpty(text)) return;
-
-                int added = 0, updated = 0;
-                foreach (var raw in text.Split('\n'))
-                {
-                    var line = raw.Trim();
-                    if (line.Length == 0 || line.StartsWith("#")) continue;
-                    var p = line.Split('|').Select(x => x.Trim().Trim('"')).ToArray();
-                    if (p.Length < 2 || p[1].Length == 0) continue;
-                    string target = p[1], args = p.Length > 2 ? p[2] : "";
-                    string name = p[0].Length > 0 ? p[0] : System.IO.Path.GetFileNameWithoutExtension(target);
-                    bool isUri = Regex.IsMatch(target, @"^[a-zA-Z][a-zA-Z0-9+.\-]+://");
-
-                    var existing = user.Manual.FirstOrDefault(x => string.Equals(x.Target, target, StringComparison.OrdinalIgnoreCase) && string.Equals(x.Args ?? "", args, StringComparison.OrdinalIgnoreCase));
-                    var game = new Game
-                    {
-                        Id = existing?.Id ?? "manual:" + Guid.NewGuid().ToString("N"),
-                        Name = name, Source = "manual", Kind = isUri ? "uri" : "exe",
-                        Target = target, Args = args, IconPath = isUri ? null : target
-                    };
-                    user.Manual.RemoveAll(x => x.Id == game.Id);
-                    user.Manual.Add(game);
-                    vms.Remove(game.Id);
-                    if (existing == null) added++; else updated++;
-                }
-                await SaveUser();
-                Rebuild();
-                Status.Text = Loc.F("{0} giochi aggiunti, {1} aggiornati", added, updated);
-            }
-            catch (Exception ex) { Status.Text = Loc.F("Importazione non riuscita: {0}", ex.Message); }
-        }
-
-        async void Refresh_Click(object s, RoutedEventArgs e)
-        {
-            await Covers.ClearMissesAsync();
-            vms.Clear(); // riprova anche le copertine mancanti
-            await RescanAsync();
-        }
-
-        // ----------------------------------------------------------- avvio gioco
-        async void Shelf_ItemClick(object s, ItemClickEventArgs e) => await LaunchAsync((GameVM)e.ClickedItem);
-
-        async Task LaunchAsync(GameVM vm)
-        {
-            var g = vm.G;
-            Status.Text = Loc.F("Avvio di {0}…", g.Name);
-            try
-            {
-                if (g.Kind == "xbox")
-                    await XboxScanner.LaunchAsync(g.Target);
-                else
-                {
-                    var r = await HelperBridge.SendAsync(new { cmd = "launch", kind = g.Kind, target = g.Target, args = g.Args, workDir = g.WorkDir });
-                    if (r["error"] != null) throw new Exception((string)r["error"]);
-                }
-                user.Recent[g.Id] = DateTime.UtcNow.Ticks;
-                await SaveUser();
-                Status.Text = Loc.F("{0} avviato", g.Name);
-            }
-            catch (Exception ex)
-            {
-                Status.Text = Loc.F("Impossibile avviare {0}: {1}", g.Name, ex.Message);
-            }
-        }
-
-        // ------------------------------------------- menu del tile (clic destro, pressione lunga, tasto X del controller)
-        void AttachMenu(GridViewItem c, GameVM vm)
-        {
-            var menu = new MenuFlyout();
-            menu.Opening += (s, e) => BuildGameMenu(menu, vm);
-            menu.Opened += (s, e) => modal++;
-            menu.Closed += (s, e) => modal = Math.Max(0, modal - 1);
-            c.ContextFlyout = menu;
-        }
-
-        void BuildGameMenu(MenuFlyout menu, GameVM vm)
-        {
-            var g = vm.G;
-            menu.Items.Clear();
-            void Add(string text, Action action)
-            {
-                var item = new MenuFlyoutItem { Text = text };
-                item.Click += (s, e) => action();
-                menu.Items.Add(item);
-            }
-
-            Add(Loc.T("Avvia"), async () => await LaunchAsync(vm));
-            Add(Loc.T("Cambia copertina…"), async () => await PickCoverAsync(g));
-            Add(Loc.T("Animazione GIF…"), async () => await PickGifAsync(g));
-
-            var fx = new MenuFlyoutSubItem { Text = Loc.T("Effetto") };
-            string current = user.Effects.TryGetValue(g.Id, out var cur) ? cur : "";
-            foreach (var (key, label) in new[] { ("", "Predefinito"), ("none", "Nessuno"), ("shine", "Riflesso"), ("zoom", "Zoom lento"), ("breath", "Respiro"), ("fog", "Nebbia"), ("embers", "Brace"), ("flare", "Flare"), ("particles", "Particelle"), ("rain", "Pioggia"), ("lightning", "Fulmini"), ("wind", "Vento") })
-            {
-                var choice = new ToggleMenuFlyoutItem { Text = Loc.T(label), IsChecked = current == key };
-                choice.Click += (s, e) => SetEffect(g, key);
-                fx.Items.Add(choice);
-            }
-            menu.Items.Add(fx);
-            if (user.Gifs.Contains(g.Id))
-                Add(Loc.T("Rimuovi animazione"), async () =>
-                {
-                    user.Gifs.Remove(g.Id);
-                    await Store.DeleteGifAsync(g.Id);
-                    await SaveUser();
-                    vms.Remove(g.Id);
-                    Rebuild();
-                });
-
-            bool hidden = user.Hidden.Contains(g.Id);
-            Add(Loc.T(hidden ? "Mostra nella libreria" : "Nascondi"), async () =>
-            {
-                if (hidden) user.Hidden.Remove(g.Id); else user.Hidden.Add(g.Id);
-                await SaveUser();
-                Rebuild();
-            });
-
-            if (g.Source == "manual")
-            {
-                Add(Loc.T("Modifica…"), async () => await EditAsync(g));
-                Add(Loc.T("Rimuovi"), async () =>
-                {
-                    user.Manual.RemoveAll(x => x.Id == g.Id);
-                    if (user.Gifs.Remove(g.Id)) await Store.DeleteGifAsync(g.Id);
-                    user.Effects.Remove(g.Id);
-                    vms.Remove(g.Id);
-                    await SaveUser();
-                    Rebuild();
-                });
-            }
-        }
 
         // ---------------------------------------------------- dimensione e formato
         Slider winWSlider, winHSlider;
@@ -802,14 +423,14 @@ namespace GameShelf.Widget
 
         void BuildSizeFlyout()
         {
-            sizeLabel = new TextBlock { FontSize = 13 };
-            sizeSlider = new Slider { Minimum = MinScale * 100, Maximum = MaxScale * 100, StepFrequency = 1, Width = 280 };
+            sizeLabel = new TextBlock { FontSize = 15 };
+            sizeSlider = new Slider { Minimum = MinScale * 100, Maximum = MaxScale * 100, StepFrequency = 1 };
             sizeSlider.ValueChanged += (s, e) => { if (!syncing) SetScale(e.NewValue / 100.0); };
 
-            winWLabel = new TextBlock { FontSize = 13 };
-            winWSlider = new Slider { Minimum = MinWinW, Maximum = StartMaxW(), StepFrequency = 10, Width = 280 };
-            winHLabel = new TextBlock { FontSize = 13 };
-            winHSlider = new Slider { Minimum = MinWinH, Maximum = StartMaxH(), StepFrequency = 10, Width = 280 };
+            winWLabel = new TextBlock { FontSize = 15 };
+            winWSlider = new Slider { Minimum = MinWinW, Maximum = StartMaxW(), StepFrequency = 10 };
+            winHLabel = new TextBlock { FontSize = 15 };
+            winHSlider = new Slider { Minimum = MinWinH, Maximum = StartMaxH(), StepFrequency = 10 };
             // Cambio solo le etichette mentre trascini; la finestra si ridimensiona quando rilasci
             winWSlider.ValueChanged += (s, e) => { if (!syncing) { winWLabel.Text = Loc.F("Larghezza finestra  {0}", (int)e.NewValue); winDirty = true; } };
             winHSlider.ValueChanged += (s, e) => { if (!syncing) { winHLabel.Text = Loc.F("Altezza finestra  {0}", (int)e.NewValue); winDirty = true; } };
@@ -843,7 +464,8 @@ namespace GameShelf.Widget
             }
             panel.Children.Add(buttons);
             SoftFocus(reset); SoftFocus(done);
-            SizePanel.Child = panel;
+            panel.Margin = new Thickness(10, 6, 10, 6);
+            sizeContent = panel;
         }
 
         /// <summary>Slider usabile col controller: evidenzia l'etichetta invece del riquadro e, quando è agganciato (A), sinistra/destra = passo piccolo, su/giù = passo grande.</summary>
@@ -897,20 +519,7 @@ namespace GameShelf.Widget
             syncing = false;
         }
 
-        async void Size_Click(object s, RoutedEventArgs e)
-        {
-            await Task.Delay(80); // lascia chiudere il menu
-            if (SizePanel.Visibility == Visibility.Visible) { CloseSizePanel(); return; }
-            SyncSlider();
-            SizePanel.Visibility = Visibility.Visible;
-            sizeSlider.Focus(FocusState.Programmatic);
-        }
-
-        void CloseSizePanel()
-        {
-            SizePanel.Visibility = Visibility.Collapsed;
-            Shelf.Focus(FocusState.Programmatic); // riporta l'input sulla libreria
-        }
+        void CloseSizePanel() => DrawerGoBack();
 
         void SetScale(double scale)
         {
@@ -920,7 +529,7 @@ namespace GameShelf.Widget
             user.TileScale = scale;
             ViewState.Scale = scale;
             foreach (var vm in vms.Values) vm.RaiseSize();
-            if (SizePanel.Visibility == Visibility.Visible) SyncSlider();
+            if (SizePageOpen) SyncSlider();
             ScheduleResize();
         }
 
@@ -945,75 +554,10 @@ namespace GameShelf.Widget
             ScheduleResize();
         }
 
-        void ScheduleResize()
-        {
-            resizeTimer.Stop();
-            resizeTimer.Start();
-        }
-
-        async void ResizeTimer_Tick(object sender, object e)
-        {
-            resizeTimer.Stop();
-            if (profileKey != null && DisplayKey() != profileKey) { CheckProfile(); return; } // lo schermo è cambiato: la misura attuale non è del vecchio profilo
-            SaveProfile();
-            await SaveUser();
-        }
-
         // ---- profili per schermo e risoluzione (utile sugli handheld che cambiano risoluzione o si collegano a un monitor)
         string profileKey;
+        bool widgetVisible = true;
         DateTime settled = DateTime.MaxValue; // la misura della finestra si memorizza solo dopo che si è assestata
-
-        static string DisplayKey()
-        {
-            try
-            {
-                // Larghezza e altezza ordinate (gli handheld cambiano orientamento), scala di Windows e diagonale arrotondata
-                var d = DisplayInformation.GetForCurrentView();
-                var diag = d.DiagonalSizeInInches;
-                uint w = d.ScreenWidthInRawPixels, h = d.ScreenHeightInRawPixels;
-                return Math.Max(w, h) + "x" + Math.Min(w, h) + "@" + (int)d.ResolutionScale + (diag.HasValue ? "/" + Math.Round(diag.Value) : "");
-            }
-            catch { return "default"; }
-        }
-
-        async void CheckProfile()
-        {
-            var key = DisplayKey();
-            if (key == profileKey) return;
-            profileKey = key;
-            settled = DateTime.UtcNow.AddSeconds(4);
-            if (winWSlider != null) { winWSlider.Maximum = StartMaxW(); winHSlider.Maximum = StartMaxH(); } // altro schermo: il limite si ricalcola
-
-            if (!user.Profiles.TryGetValue(key, out var p))
-            {
-                // Schermo nuovo: parte dall'aspetto attuale e la misura della finestra si memorizza appena si è assestata
-                user.Profiles[key] = new Profile { Scale = user.TileScale };
-                await Task.Delay(4500);
-                ScheduleResize();
-                return;
-            }
-
-            SetScale(p.Scale);
-            var w = MyWidget;
-            if (w == null || p.W < 100 || p.H < 100) return;
-            for (int i = 0; i < 2; i++) // la Game Bar a volte non è ancora pronta: riprovo una volta
-            {
-                await Task.Delay(i == 0 ? 600 : 1500);
-                try { if (await w.TryResizeWindowAsync(new Size(p.W, p.H))) break; } catch { }
-            }
-        }
-
-        void SaveProfile()
-        {
-            if (profileKey == null) return;
-            if (!user.Profiles.TryGetValue(profileKey, out var p)) user.Profiles[profileKey] = p = new Profile();
-            p.Scale = user.TileScale;
-            if (DateTime.UtcNow > settled && MyWidget != null && ActualWidth >= 100 && ActualHeight >= 100)
-            {
-                p.W = Math.Round(ActualWidth);
-                p.H = Math.Round(ActualHeight);
-            }
-        }
 
         // ---- tastiera e controller
         // La selezione è gestita da GameShelf (non dal focus XAML, che dentro la Game Bar non arriva in modo affidabile):
@@ -1134,19 +678,23 @@ namespace GameShelf.Widget
         bool HandleKeyCore(VirtualKey key)
         {
 
-            // Menu e finestre aperte: ci pensa XAML
-            if (modal > 0) return false;
-
-            // Pannello dimensioni: B/Esc lo chiude, il resto lo gestiscono gli slider
-            if (SizePanel.Visibility == Visibility.Visible)
+            // Menu laterale aperto: B/Esc = indietro (dal menu principale lo chiude), Y lo chiude; il resto lo gestisce XAML
+            if (drawerOpen)
             {
-                if (key == VirtualKey.GamepadB || key == VirtualKey.Escape) { CloseSizePanel(); return true; }
-                return false;
+                bool back = key == VirtualKey.GamepadB || key == VirtualKey.Escape;
+                if (!back && key != VirtualKey.GamepadY) return DrawerNavKey(key);
+                if (DrawerKeyRepeat()) return true;
+                if (back) DrawerGoBack(); else CloseDrawer();
+                return true;
             }
+
+            // Finestre di dialogo aperte: ci pensa XAML
+            if (modal > 0) return false;
 
             // B / Esc: chiudono la Game Bar come negli altri widget (qui la Game Bar non li riceve da sola)
             if (key == VirtualKey.GamepadB || key == VirtualKey.Escape)
             {
+                if ((DateTime.UtcNow - lastDrawerKey).TotalMilliseconds < 600) return true; // dopo la chiusura del menu un B doppio non deve chiudere la Game Bar
                 if (DateTime.UtcNow - lastClose > TimeSpan.FromSeconds(1))
                 {
                     lastClose = DateTime.UtcNow;
@@ -1189,7 +737,8 @@ namespace GameShelf.Widget
                 case VirtualKey.Application:
                     OpenGameMenu(); return sel >= 0;
                 case VirtualKey.GamepadY:
-                    MainMenu.ShowAt(MenuButton); return true;
+                    if (!DrawerKeyRepeat()) OpenDrawer();
+                    return true;
             }
             return false;
         }
@@ -1203,7 +752,7 @@ namespace GameShelf.Widget
         // Un clic su una zona vuota dà il focus alla libreria
         void Page_Tapped(object s, TappedRoutedEventArgs e)
         {
-            if (SizePanel.Visibility != Visibility.Visible) Shelf.Focus(FocusState.Pointer);
+            if (!drawerOpen) Shelf.Focus(FocusState.Pointer);
         }
 
         void Page_PreviewKeyDown(object s, KeyRoutedEventArgs e)
@@ -1213,381 +762,6 @@ namespace GameShelf.Widget
 
         bool windowActive = true;
 
-        // ---------------------------------------------------- opzioni
-        void MainMenu_Opening(object s, object e)
-        {
-            FmtVertical.IsChecked = user.Format == "vertical";
-            FmtHorizontal.IsChecked = user.Format == "horizontal";
-            FmtSquare.IsChecked = user.Format == "square";
-            MenuSteam.IsChecked = On("steam");
-            MenuEpic.IsChecked = On("epic");
-            MenuGog.IsChecked = On("gog");
-            MenuUbisoft.IsChecked = On("ubisoft");
-            MenuEa.IsChecked = On("ea");
-            MenuXbox.IsChecked = On("xbox");
-            HiddenIcon.Glyph = user.ShowHidden ? "\uE73A" : "\uE739"; // casella spuntata / vuota
-            NamesIcon.Glyph = user.HideNames ? "\uE73A" : "\uE739";
-            AlwaysIcon.Glyph = user.AlwaysAnimate ? "\uE73A" : "\uE739";
-            CornerTl.IsChecked = user.BadgeCorner == "tl";
-            CornerTr.IsChecked = user.BadgeCorner == "tr";
-            CornerBl.IsChecked = user.BadgeCorner == "bl";
-            CornerBr.IsChecked = user.BadgeCorner == "br";
-            CornerNone.IsChecked = user.BadgeCorner == "none";
-            foreach (var i in EffectsMenu.Items.OfType<ToggleMenuFlyoutItem>()) i.IsChecked = (string)i.Tag == user.EffectAll;
-            LangIt.IsChecked = Loc.Lang == "it";
-            LangEn.IsChecked = Loc.Lang == "en";
-        }
-
-        async void Source_Click(object s, RoutedEventArgs e)
-        {
-            var item = (ToggleMenuFlyoutItem)s;
-            user.Sources[(string)item.Tag] = item.IsChecked;
-            await SaveUser();
-            await RescanAsync();
-        }
-
-        async void HideNames_Click(object s, RoutedEventArgs e)
-        {
-            user.HideNames = !user.HideNames;
-            await SaveUser();
-            Rebuild();
-        }
-
-        async void Always_Click(object s, RoutedEventArgs e)
-        {
-            user.AlwaysAnimate = !user.AlwaysAnimate;
-            AlwaysIcon.Glyph = user.AlwaysAnimate ? "\uE73A" : "\uE739";
-            await SaveUser();
-            foreach (var v in vms.Values)
-                if (Shelf.ContainerFromItem(v) is GridViewItem ci) UpdateTile(ci);
-        }
-
-        async void Corner_Click(object s, RoutedEventArgs e)
-        {
-            user.BadgeCorner = (string)((FrameworkElement)s).Tag;
-            vms.Clear(); // la posizione dell'icona si legge alla creazione della tessera
-            await SaveUser();
-            Rebuild();
-        }
-
-        async void Lang_Click(object s, RoutedEventArgs e)
-        {
-            user.Lang = (string)((FrameworkElement)s).Tag;
-            Loc.Lang = user.Lang;
-            await SaveUser();
-            ApplyLanguage();
-            Rebuild();
-        }
-
-        // Il testo base dei menu è in italiano (XAML): ricordo l'originale e lo traduco da lì
-        readonly Dictionary<object, string> menuText = new Dictionary<object, string>();
-
-        void ApplyLanguage()
-        {
-            string Tr(object key, string current)
-            {
-                if (!menuText.TryGetValue(key, out var it)) menuText[key] = it = current;
-                return Loc.T(it);
-            }
-            void Walk(IEnumerable<MenuFlyoutItemBase> list)
-            {
-                foreach (var i in list)
-                {
-                    if (i is MenuFlyoutSubItem sub) { sub.Text = Tr(sub, sub.Text); Walk(sub.Items); }
-                    else if (i is MenuFlyoutItem mi && mi != MenuVersion && mi != DiagToggle) mi.Text = Tr(mi, mi.Text);
-                }
-            }
-            Walk(MainMenu.Items);
-            UpdateDiagToggle();
-            BuildSizeFlyout();
-            SyncSlider();
-        }
-
-        async void ShowHidden_Click(object s, RoutedEventArgs e)
-        {
-            user.ShowHidden = !user.ShowHidden;
-            await SaveUser();
-            Rebuild();
-        }
-
-        // ---------------------------------------------------- SteamGridDB
-        async void Sgdb_Click(object s, RoutedEventArgs e) => await AskKeyAsync();
-
-        async Task<bool> AskKeyAsync()
-        {
-            var box = new TextBox { Header = Loc.T("Chiave API SteamGridDB"), Text = user.SgdbKey ?? "", PlaceholderText = Loc.T("incolla qui la chiave") };
-            var paste = new Button { Content = Loc.T("Incolla dagli appunti") };
-            var info = new TextBlock { FontSize = 12, Opacity = 0.7, TextWrapping = TextWrapping.Wrap };
-            var note = new TextBlock
-            {
-                Text = Loc.T("Serve per scaricare le copertine mancanti o alternative. Resta salvata solo su questo PC. La trovi su steamgriddb.com → Preferences → API."),
-                TextWrapping = TextWrapping.Wrap, Opacity = 0.7, FontSize = 12
-            };
-            var link = new HyperlinkButton
-            {
-                Content = Loc.T("Apri la pagina della chiave"),
-                NavigateUri = new Uri("https://www.steamgriddb.com/profile/preferences/api")
-            };
-
-            // Dentro la Game Bar Ctrl+V può non arrivare: leggo gli appunti direttamente (prima da UWP, poi dal helper)
-            paste.Click += async (s2, e2) =>
-            {
-                string text = null;
-                try
-                {
-                    var content = Clipboard.GetContent();
-                    if (content.Contains(StandardDataFormats.Text)) text = await content.GetTextAsync();
-                }
-                catch { }
-                if (string.IsNullOrWhiteSpace(text))
-                {
-                    try { text = (string)(await HelperBridge.SendAsync(new { cmd = "clipboard" }))["text"]; } catch { }
-                }
-                if (string.IsNullOrWhiteSpace(text)) info.Text = Loc.T("Negli appunti non c'è testo: copia la chiave e riprova.");
-                else { box.Text = text.Trim(); info.Text = ""; }
-            };
-
-            var panel = new StackPanel { Spacing = 8, MinWidth = 320 };
-            panel.Children.Add(box); panel.Children.Add(paste); panel.Children.Add(info);
-            panel.Children.Add(note); panel.Children.Add(link);
-
-            var dialog = new ContentDialog
-            {
-                Title = Loc.T("Copertine online"),
-                Content = panel,
-                PrimaryButtonText = Loc.T("Salva"),
-                CloseButtonText = Loc.T("Annulla"),
-                DefaultButton = ContentDialogButton.Primary
-            };
-            if (await ShowModal(dialog) != ContentDialogResult.Primary) return !string.IsNullOrWhiteSpace(user.SgdbKey);
-
-            var key = box.Text.Trim();
-            user.SgdbKey = key;
-            await SaveUser();
-            await Covers.ClearMissesAsync();
-
-            if (key.Length > 0)
-            {
-                Status.Text = Loc.T("Verifico la chiave…");
-                bool ok = await SteamGridDb.ValidateAsync(key);
-                Status.Text = ok ? Loc.T("Chiave SteamGridDB valida") : Loc.F("SteamGridDB: {0}", SteamGridDb.LastError ?? Loc.T("chiave non accettata"));
-                if (!ok) return false;
-            }
-            vms.Clear();
-            Rebuild();
-            return key.Length > 0;
-        }
-
         sealed class CoverChoice { public string Url; }
-
-        // Scelta del gioco, se c'è ("none" = spento per lui); altrimenti quella per tutti
-        string EffectFor(string id)
-        {
-            var k = user.Effects.TryGetValue(id, out var own) ? own : user.EffectAll;
-            return string.IsNullOrEmpty(k) || k == "none" ? null : k;
-        }
-
-        async void EffectAll_Click(object s, RoutedEventArgs e)
-        {
-            user.EffectAll = (string)((FrameworkElement)s).Tag;
-            user.Effects.Clear(); // "per tutti" vale davvero per tutti: cancella le scelte dei singoli giochi
-            await SaveUser();
-            foreach (var v in vms.Values)
-                if (Shelf.ContainerFromItem(v) is GridViewItem ci) UpdateTile(ci);
-        }
-
-        async void SetEffect(Game g, string key)
-        {
-            if (key.Length == 0) user.Effects.Remove(g.Id); else user.Effects[g.Id] = key;
-            await SaveUser();
-            if (vms.TryGetValue(g.Id, out var v) && Shelf.ContainerFromItem(v) is GridViewItem ci) UpdateTile(ci); // lo si vede subito
-        }
-
-        async Task PickGifAsync(Game g)
-        {
-            try
-            {
-                Status.Text = Loc.T("Scegli la GIF nella finestra che si apre…");
-                var r = await HelperBridge.SendAsync(new { cmd = "pickgif" });
-                var b64 = (string)r["data"];
-                if (string.IsNullOrEmpty(b64)) { Status.Text = (string)r["error"] ?? ""; return; }
-                await Store.SaveGifAsync(g.Id, Convert.FromBase64String(b64));
-                user.Gifs.Add(g.Id);
-                await SaveUser();
-                vms.Remove(g.Id);
-                Rebuild();
-                Status.Text = Loc.T("Animazione impostata: parte quando il gioco è selezionato");
-            }
-            catch (Exception ex) { Status.Text = ex.Message; }
-        }
-
-        async Task PickCoverAsync(Game g)
-        {
-            var format = user.Format;
-            double w = format == "horizontal" ? 150 : format == "square" ? 110 : 96;
-            double h = format == "horizontal" ? 70 : format == "square" ? 110 : 144;
-
-            var box = new TextBox { Header = Loc.T("Cerca per nome o App ID Steam"), Text = g.Name ?? "" };
-            var steamBtn = new Button { Content = "Steam" };
-            var gridBtn = new Button { Content = "SteamGridDB", IsEnabled = !string.IsNullOrWhiteSpace(user.SgdbKey) };
-            var fileBtn = new Button { Content = Loc.T("Da file…") };
-            var info = new TextBlock { FontSize = 12, Opacity = 0.7, TextWrapping = TextWrapping.Wrap };
-            var gv = new GridView
-            {
-                SelectionMode = ListViewSelectionMode.Single, Height = 280,
-                XYFocusKeyboardNavigation = XYFocusKeyboardNavigationMode.Enabled
-            };
-
-            var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-            buttons.Children.Add(steamBtn); buttons.Children.Add(gridBtn); buttons.Children.Add(fileBtn);
-            var panel = new StackPanel { Spacing = 8, Width = 440 };
-            panel.Children.Add(box); panel.Children.Add(buttons); panel.Children.Add(info); panel.Children.Add(gv);
-
-            var dialog = new ContentDialog
-            {
-                Title = Loc.F("Copertina di {0}", g.Name),
-                Content = panel,
-                PrimaryButtonText = Loc.T("Usa questa"),
-                SecondaryButtonText = Loc.T("Automatica"),
-                CloseButtonText = Loc.T("Annulla"),
-                IsPrimaryButtonEnabled = false
-            };
-            gv.SelectionChanged += (s2, e2) => dialog.IsPrimaryButtonEnabled = gv.SelectedItem != null;
-
-            void Show(IEnumerable<(string url, string caption)> items)
-            {
-                gv.Items.Clear();
-                foreach (var (url, caption) in items)
-                {
-                    var cell = new StackPanel { Tag = new CoverChoice { Url = url }, Spacing = 2 };
-                    cell.Children.Add(new Image
-                    {
-                        Width = w, Height = h, Stretch = Stretch.UniformToFill,
-                        Source = new BitmapImage(new Uri(url)) { DecodePixelWidth = 220 }
-                    });
-                    if (!string.IsNullOrEmpty(caption))
-                        cell.Children.Add(new TextBlock { Text = caption, FontSize = 11, Width = w, TextTrimming = TextTrimming.CharacterEllipsis });
-                    gv.Items.Add(cell);
-                }
-                info.Text = gv.Items.Count == 0 ? Loc.T("Nessun risultato.") : "";
-            }
-
-            steamBtn.Click += async (s2, e2) =>
-            {
-                info.Text = Loc.T("Cerco su Steam…");
-                var hits = await SteamStore.SearchAsync(box.Text);
-                var urls = await Task.WhenAll(hits.Select(async x => await SteamStore.FirstExistingAsync(await SteamStore.CoverUrlsAsync(x.Id, format))));
-                Show(hits.Select((x, i) => (urls[i], x.Name)).Where(t => t.Item1 != null));
-            };
-
-            gridBtn.Click += async (s2, e2) =>
-            {
-                info.Text = Loc.T("Cerco su SteamGridDB…");
-                var found = await SteamGridDb.GridsAsync(user.SgdbKey, new Game { Id = g.Id, Name = box.Text.Trim() }, format, 24);
-                Show(found.Select(x => (x.Thumb, (string)null)));
-                if (found.Count == 0 && SteamGridDb.LastError != null) info.Text = Loc.F("SteamGridDB: {0}", SteamGridDb.LastError);
-            };
-
-            byte[] local = null;
-            fileBtn.Click += async (s2, e2) =>
-            {
-                try
-                {
-                    info.Text = Loc.T("Scegli un'immagine nella finestra che si apre…");
-                    var r = await HelperBridge.SendAsync(new { cmd = "pickimage" });
-                    var b64 = (string)r["data"];
-                    if (!string.IsNullOrEmpty(b64)) { local = Convert.FromBase64String(b64); dialog.Hide(); }
-                    else info.Text = (string)r["error"] ?? Loc.T("Nessun file scelto.");
-                }
-                catch (Exception ex) { info.Text = Loc.F("Impossibile aprire il file: {0}", ex.Message); }
-            };
-
-            // Primo elenco: SteamGridDB se c'è la chiave, altrimenti Steam
-            dialog.Opened += (s2, e2) =>
-            {
-                if (gridBtn.IsEnabled) gridBtn.Command = null;
-                (gridBtn.IsEnabled ? gridBtn : steamBtn).Focus(FocusState.Programmatic);
-                if (gridBtn.IsEnabled) Invoke(gridBtn); else Invoke(steamBtn);
-            };
-
-            var result = await ShowModal(dialog);
-
-            if (local != null) await Covers.SetLocalAsync(g, format, user, local);
-            else if (result == ContentDialogResult.Primary && (gv.SelectedItem as FrameworkElement)?.Tag is CoverChoice chosen)
-                await Covers.SetOverrideAsync(g, format, user, chosen.Url);
-            else if (result == ContentDialogResult.Secondary)
-                await Covers.SetOverrideAsync(g, format, user, null);
-            else { Status.Text = ""; return; }
-
-            await SaveUser();
-            vms.Remove(g.Id);
-            Rebuild();
-        }
-
-        // Simula il clic di un pulsante (per far partire la ricerca iniziale)
-        static void Invoke(Button b)
-        {
-            var peer = Windows.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer.CreatePeerForElement(b)
-                as Windows.UI.Xaml.Automation.Peers.ButtonAutomationPeer;
-            (peer?.GetPattern(Windows.UI.Xaml.Automation.Peers.PatternInterface.Invoke)
-                as Windows.UI.Xaml.Automation.Provider.IInvokeProvider)?.Invoke();
-        }
-
-        // ---------------------------------------------------- giochi manuali
-        async void Add_Click(object s, RoutedEventArgs e) => await EditAsync(null);
-
-        async Task EditAsync(Game existing)
-        {
-            var name = new TextBox { Header = Loc.T("Nome"), Text = existing?.Name ?? "" };
-            var path = new TextBox { Header = Loc.T("Percorso o URL"), PlaceholderText = @"C:\Giochi\gioco.exe", Text = existing?.Target ?? "" };
-            var args = new TextBox { Header = Loc.T("Argomenti (opzionale)"), Text = existing?.Args ?? "" };
-
-            var panel = new StackPanel { Spacing = 10, MinWidth = 320 };
-            panel.Children.Add(name);
-            panel.Children.Add(path);
-            panel.Children.Add(args);
-
-            // L'icona dell'eseguibile come icona del client: ha senso solo per un programma, non per un indirizzo
-            bool IsUrl(string t) => Regex.IsMatch(t.Trim(), @"^[a-zA-Z][a-zA-Z0-9+.\-]+://");
-            var exeIcon = new CheckBox { Content = Loc.T("Usa l'icona del programma come icona del client"), IsChecked = existing?.UseExeIcon ?? false, IsEnabled = !IsUrl(path.Text) };
-            path.TextChanged += (s2, e2) => exeIcon.IsEnabled = !IsUrl(path.Text);
-            panel.Children.Add(exeIcon);
-
-            var dialog = new ContentDialog
-            {
-                Title = Loc.T(existing == null ? "Aggiungi gioco" : "Modifica gioco"),
-                Content = panel,
-                PrimaryButtonText = Loc.T("Salva"),
-                CloseButtonText = Loc.T("Annulla"),
-                DefaultButton = ContentDialogButton.Primary
-            };
-
-            if (await ShowModal(dialog) != ContentDialogResult.Primary) return;
-
-            var target = path.Text.Trim().Trim('"');
-            if (target.Length == 0) return;
-            var title = name.Text.Trim();
-            if (title.Length == 0)
-                title = System.IO.Path.GetFileNameWithoutExtension(target);
-
-            bool isUri = Regex.IsMatch(target, @"^[a-zA-Z][a-zA-Z0-9+.\-]+://");
-            var game = new Game
-            {
-                Id = existing?.Id ?? "manual:" + Guid.NewGuid().ToString("N"),
-                Name = title,
-                Source = "manual",
-                Kind = isUri ? "uri" : "exe",
-                Target = target,
-                Args = args.Text.Trim(),
-                IconPath = isUri ? null : target,
-                UseExeIcon = !isUri && exeIcon.IsChecked == true
-            };
-
-            user.Manual.RemoveAll(x => x.Id == game.Id);
-            user.Manual.Add(game);
-            vms.Remove(game.Id); // ricrea la tessera con i nuovi dati
-            await SaveUser();
-            Rebuild();
-        }
     }
 }

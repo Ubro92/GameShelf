@@ -18,7 +18,7 @@ namespace GameShelf.Widget
         static readonly Random Rng = new Random();
 
         /// <summary>Avvia l'effetto. Restituisce false se la tessera non ha ancora una dimensione.</summary>
-        public static bool Start(FrameworkElement root, FrameworkElement art, FrameworkElement host, string kind)
+        public static bool Start(FrameworkElement root, FrameworkElement art, FrameworkElement host, string kind, double cornerLum = -1)
         {
             Stop(art, host);
             float w = (float)host.ActualWidth, h = (float)host.ActualHeight;
@@ -36,7 +36,7 @@ namespace GameShelf.Widget
                 case "breath": Zoom(c, root, art, w, h, 1.03f, 4); Vignette(c, layer, w, h); break;
                 case "fog": Fog(c, layer, w, h); break;
                 case "embers": Embers(c, layer, w, h); break;
-                case "flare": Flare(c, layer, w, h); break;
+                case "flare": Flare(c, layer, w, h, cornerLum < 0 ? 0.4 : cornerLum); break;
                 case "particles": Particles(c, layer, w, h); break;
                 case "rain": Rain(c, layer, w, h); break;
                 case "lightning": Lightning(c, layer, w, h); break;
@@ -422,10 +422,12 @@ namespace GameShelf.Widget
         }
 
         /// <summary>
-        /// Flare: riflesso solare morbido e semitrasparente da un angolo in alto a sinistra: alone che pulsa, fasci di luce larghi che
-        /// ruotano piano, una striscia sfumata e dischi di riflesso lungo la diagonale.
+        /// Flare: riflesso solare morbido e semitrasparente da un angolo in alto a sinistra: alone che pulsa, nucleo luminoso, raggi sottili
+        /// molto sfumati che respirano, una striscia corta e dischi di riflesso lungo la diagonale (in ordine di colori dello spettro).
+        /// Si adatta alla copertina: <paramref name="lum"/> è la luminosità (0-1) dell'angolo da cui parte la luce. Su zone scure l'effetto
+        /// si attenua e si ammorbidisce; su zone chiare e dorate i raggi diventano più bianchi e più forti, per non sparire.
         /// </summary>
-        static void Flare(Compositor c, ContainerVisual layer, float w, float h)
+        static void Flare(Compositor c, ContainerVisual layer, float w, float h, double lum)
         {
             float d = (float)Math.Sqrt(w * w + h * h), sx = w * 0.04f, sy = h * 0.03f, m = Math.Min(w, h);
 
@@ -483,8 +485,55 @@ namespace GameShelf.Widget
                 -w * 0.15f, sy - sh / 2, w * 1.5f, sh);
             strip.StartAnimation("Opacity", PulseOp(0.6f, 1f, 7));
 
-            // riflessi: dischi morbidi con un bordo appena più luminoso, lungo la diagonale
-            var ghosts = new (float t, float size, byte r, byte g, byte b)[] { (0.36f, 0.14f, 130, 225, 205), (0.56f, 0.22f, 255, 196, 112), (0.8f, 0.1f, 176, 150, 255), (1.02f, 0.28f, 255, 160, 100) };
+            // adattamento alla copertina (luminosità dell'angolo d'origine)
+            double kd = lum < 0.3 ? 0.55 + lum / 0.3 * 0.45 : 1;
+            double ka = lum > 0.5 ? 1 + Math.Min(0.6, (lum - 0.5) * 2.4) : kd;
+            double wh = Math.Max(0, Math.Min(1, (lum - 0.35) / 0.3));
+            if (lum < 0.3) layer.Opacity = (float)(0.7 + lum / 0.3 * 0.3);
+            Color Rg(byte r, byte g, byte b, double a) =>
+                Col(Math.Min(1, a * ka), (byte)(r + (255 - r) * wh * 0.8), (byte)(g + (255 - g) * wh * 0.8), (byte)(b + (255 - b) * wh * 0.8));
+
+            // su copertine chiare: velo bianco attorno alla sorgente
+            if (wh > 0)
+                Fill(c, layer, Radial(c, 0.5f, 0.5f, 0.5f, 0.5f, (0f, Col(0.34 * wh, 255, 255, 250)), (0.55f, Col(0.12 * wh, 255, 255, 250)), (1f, Col(0, 255, 255, 250))),
+                    sx - m * 0.7f, sy - m * 0.7f, m * 1.4f, m * 1.4f);
+
+            // nucleo luminoso che pulsa
+            float cs = m * 0.16f;
+            var core = Fill(c, layer, Radial(c, 0.5f, 0.5f, 0.5f, 0.5f,
+                (0f, Rg(255, 255, 250, 0.95)), (0.35f, Rg(255, 244, 214, 0.55)), (0.7f, Rg(255, 226, 170, 0.14)), (1f, Col(0, 255, 220, 160))),
+                sx - cs / 2, sy - cs / 2, cs, cs);
+            core.CenterPoint = new Vector3(cs / 2, cs / 2, 0);
+            core.StartAnimation("Scale", Pulse3(new Vector3(0.94f, 0.94f, 1), new Vector3(1.08f, 1.08f, 1), 3.6));
+
+            // raggi sottili e molto sfumati che respirano
+            var thin = new (float ang, double al, float k, double dur)[]
+            {
+                (-84, 0.55, 0.9f, 5.2), (-70, 0.4, 1.15f, 4.1), (-56, 0.65, 0.8f, 6.3), (-40, 0.35, 1.2f, 4.7),
+                (-26, 0.6, 0.95f, 5.6), (-12, 0.4, 1.1f, 3.9), (-4, 0.5, 0.7f, 6.8)
+            };
+            foreach (var (ang, al, k, dur) in thin)
+            {
+                float tw = (float)(Math.Max(5, m * 0.04) * (1 + (1 - kd) * 0.6)), tl = m * (k - 0.3f);
+                var tray = Fill(c, layer, Radial(c, 0.5f, 0f, 0.5f, 1f,
+                    (0f, Rg(255, 244, 214, al * 0.5)), (0.48f, Rg(255, 232, 180, al * 0.17)), (1f, Col(0, 255, 225, 170))), sx - tw / 2, sy, tw, tl);
+                tray.CenterPoint = new Vector3(tw / 2, 0, 0);
+                tray.RotationAngleInDegrees = ang;
+                tray.StartAnimation("Opacity", PulseOp(0.45f, 1f, dur));
+            }
+
+            // striscia corta e morbida dalla sorgente
+            var streak = Fill(c, layer, Radial(c, 0f, 0.5f, 1f, 0.5f,
+                (0f, Rg(215, 232, 255, 0.42)), (0.45f, Rg(215, 232, 255, 0.14)), (1f, Col(0, 215, 232, 255))), sx, sy - 5, w * 0.5f, 10);
+            streak.StartAnimation("Opacity", PulseOp(0.65f, 1f, 5));
+
+            // alone esterno appena percepibile
+            Fill(c, layer, Radial(c, 0.5f, 0.5f, 0.5f, 0.5f,
+                (0f, Col(0, 210, 225, 255)), (0.86f, Col(0, 210, 225, 255)), (0.93f, Col(0.1, 210, 225, 255)), (1f, Col(0, 210, 225, 255))),
+                sx - m * 0.95f, sy - m * 0.95f, m * 1.9f, m * 1.9f);
+
+            // riflessi: dischi morbidi lungo la diagonale, nell'ordine dei colori della luce scomposta
+            var ghosts = new (float t, float size, byte r, byte g, byte b)[] { (0.36f, 0.14f, 255, 150, 100), (0.56f, 0.22f, 245, 215, 120), (0.8f, 0.1f, 120, 225, 185), (1.02f, 0.28f, 140, 150, 255) };
             for (int i = 0; i < ghosts.Length; i++)
             {
                 var (t, size, r, g, b) = ghosts[i];

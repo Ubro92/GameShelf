@@ -18,13 +18,12 @@ namespace GameShelf.Widget
         static readonly Dictionary<string, string> En = new Dictionary<string, string>
         {
             // Menu principale
-            { "Aggiungi gioco…", "Add game…" },
             { "Aggiorna libreria", "Refresh library" },
             { "Formato copertine", "Cover format" },
             { "Verticale", "Vertical" },
             { "Orizzontale", "Horizontal" },
             { "Quadrata", "Square" },
-            { "Dimensione…", "Size…" },
+            { "Dimensione", "Size" },
             { "Sorgenti", "Sources" },
             { "Mostra giochi nascosti", "Show hidden games" },
             { "Nascondi i nomi se c'è la copertina", "Hide names when there is a cover" },
@@ -35,13 +34,14 @@ namespace GameShelf.Widget
             { "In basso a destra", "Bottom right" },
             { "Nascosta", "Hidden" },
             { "Lingua", "Language" },
-            { "Copertine online (SteamGridDB)…", "Online covers (SteamGridDB)…" },
+            { "Copertine online (SteamGridDB)", "Online covers (SteamGridDB)" },
             { "Dati e cache", "Data and cache" },
-            { "Esporta giochi aggiunti a mano…", "Export manually added games…" },
-            { "Importa giochi aggiunti a mano…", "Import manually added games…" },
-            { "Svuota cache copertine e icone…", "Clear cover and icon cache…" },
+            { "Esporta lista giochi", "Export game list" },
+            { "Importa lista giochi", "Import game list" },
             { "Apri", "Open" },
-            { "Profili schermo…", "Display profiles…" },
+            { "Riavvia Game Bar", "Restart Game Bar" },
+            { "Vuoi riavviare la Game Bar?", "Do you want to restart Game Bar?" },
+            { "Riavvia", "Restart" },
             { "Profili schermo", "Display profiles" },
             { "nessun profilo salvato", "no profile saved" },
             { "Per ogni schermo e risoluzione GameShelf ricorda la dimensione delle icone e della finestra (formato: risoluzione@scala/diagonale). Con > è indicato lo schermo in uso.", "For each screen and resolution GameShelf remembers the icon and window size (format: resolution@scale/diagonal). The screen in use is marked with >." },
@@ -54,8 +54,8 @@ namespace GameShelf.Widget
 
             // Menu del gioco
             { "Avvia", "Launch" },
-            { "Cambia copertina…", "Change cover…" },
-            { "Animazione GIF…", "Animated GIF…" },
+            { "Cambia copertina", "Change cover" },
+            { "Animazione GIF", "Animated GIF" },
             { "Effetto", "Effect" },
             { "Effetti per tutti i giochi", "Effects for all games" },
             { "Predefinito", "Default" },
@@ -76,7 +76,7 @@ namespace GameShelf.Widget
             { "Usa l'icona del programma come icona del client", "Use the program's icon as the client icon" },
             { "Mostra nella libreria", "Show in library" },
             { "Nascondi", "Hide" },
-            { "Modifica…", "Edit…" },
+            { "Modifica", "Edit" },
             { "Rimuovi", "Remove" },
 
             // Stato
@@ -165,7 +165,17 @@ namespace GameShelf.Widget
             { "  Controller collegati: {0}, finestra attiva: {1}", "  Controllers connected: {0}, window active: {1}" },
             { "  Lettura diretta: {0}  stick {1}/{2}", "  Direct reading: {0}  stick {1}/{2}" },
             { "tasto {0}", "key {0}" },
-            { " (menu aperto)", " (menu open)" }
+            { " (menu aperto)", " (menu open)" },
+            // Menu laterale
+            { "Libreria", "Library" },
+            { "Aspetto", "Appearance" },
+            { "Copertine", "Covers" },
+            { "Strumenti", "Tools" },
+            { "Indietro", "Back" },
+            { "{0} di {1}", "{0} of {1}" },
+            { "Copiato", "Copied" },
+            { "Salvato", "Saved" },
+            { "La diagnostica è disattivata. Premi Attiva per riprendere a registrare.", "Diagnostics are off. Press Enable to start recording again." }
         };
     }
 }
