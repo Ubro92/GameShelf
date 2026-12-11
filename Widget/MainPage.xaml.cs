@@ -717,6 +717,16 @@ namespace GameShelf.Widget
             // Finestre di dialogo aperte: ci pensa XAML
             if (modal > 0) return false;
 
+            // Una freccia o uno stick assegnati a un'azione fanno quella, non muovono la selezione
+            if (id != null)
+            {
+                var cur = FocusManager.GetFocusedElement() as DependencyObject;
+                bool controlHasFocus = cur is Control && !(cur is Page) && !IsInside(cur, Shelf);
+                if (id == "launch" && controlHasFocus) return false; // il pulsante col focus prende Invio / A
+                if (ActionRepeat(id)) return true;
+                return DoShortcut(id);
+            }
+
             var dir = DirectionFor(key);
             if (dir != null)
             {
@@ -735,13 +745,7 @@ namespace GameShelf.Widget
                 return false;
             }
 
-            if (id == null) return false;
-
-            // Se il focus è su un pulsante o altro controllo (non sulla libreria) ci pensa lui
-            var current = FocusManager.GetFocusedElement() as DependencyObject;
-            bool controlHasFocus = current is Control && !(current is Page) && !IsInside(current, Shelf);
-            if (id == "launch" && controlHasFocus) return false;
-            return DoShortcut(id);
+            return false;
         }
 
         void Accel(CoreDispatcher sender, AcceleratorKeyEventArgs e)

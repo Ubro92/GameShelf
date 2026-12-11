@@ -51,6 +51,13 @@ namespace GameShelf.Widget
             { VirtualKey.GamepadLeftShoulder, "LB" }, { VirtualKey.GamepadRightShoulder, "RB" },
             { VirtualKey.GamepadLeftTrigger, "LT" }, { VirtualKey.GamepadRightTrigger, "RT" },
             { VirtualKey.GamepadMenu, "Menu" },
+            { VirtualKey.GamepadView, "Select" },
+            { VirtualKey.GamepadDPadUp, "Croce su" }, { VirtualKey.GamepadDPadDown, "Croce giù" },
+            { VirtualKey.GamepadDPadLeft, "Croce sinistra" }, { VirtualKey.GamepadDPadRight, "Croce destra" },
+            { VirtualKey.GamepadLeftThumbstickUp, "Stick sx su" }, { VirtualKey.GamepadLeftThumbstickDown, "Stick sx giù" },
+            { VirtualKey.GamepadLeftThumbstickLeft, "Stick sx sinistra" }, { VirtualKey.GamepadLeftThumbstickRight, "Stick sx destra" },
+            { VirtualKey.GamepadRightThumbstickUp, "Stick dx su" }, { VirtualKey.GamepadRightThumbstickDown, "Stick dx giù" },
+            { VirtualKey.GamepadRightThumbstickLeft, "Stick dx sinistra" }, { VirtualKey.GamepadRightThumbstickRight, "Stick dx destra" },
             { VirtualKey.GamepadLeftThumbstickButton, "L3" }, { VirtualKey.GamepadRightThumbstickButton, "R3" }
         };
 
@@ -106,7 +113,7 @@ namespace GameShelf.Widget
                 return code;
             }
             if (!Enum.TryParse<VirtualKey>(code, out var k)) return code;
-            if (type == "pad") return PadNames.TryGetValue(k, out var p) ? p : code;
+            if (type == "pad") return PadNames.TryGetValue(k, out var p) ? Loc.T(p) : code;
             switch (k)
             {
                 case VirtualKey.Enter: return Loc.T("Invio");
@@ -119,6 +126,10 @@ namespace GameShelf.Widget
                 case VirtualKey.PageDown: return Loc.T("Pag. giù");
                 case VirtualKey.Insert: return "Ins";
                 case VirtualKey.End: return Loc.T("Fine");
+                case VirtualKey.Up: return Loc.T("Freccia su");
+                case VirtualKey.Down: return Loc.T("Freccia giù");
+                case VirtualKey.Left: return Loc.T("Freccia sinistra");
+                case VirtualKey.Right: return Loc.T("Freccia destra");
             }
             if (code.StartsWith("Number") && code.Length == 7 && char.IsDigit(code[6])) return code.Substring(6);
             if (code.StartsWith("NumberPad") && code.Length == 10) return Loc.F("Tast. num. {0}", code.Substring(9));
@@ -139,6 +150,17 @@ namespace GameShelf.Widget
         }
 
         // ------------------------------------------------------------- esecuzione delle azioni
+        string lastActId; DateTime lastActAt = DateTime.MinValue;
+
+        /// <summary>true se è un ripetersi ravvicinato dello stesso tasto (tasto tenuto premuto, doppio evento): le azioni a scatto non devono ripartire.</summary>
+        bool ActionRepeat(string id)
+        {
+            if (id == "pgup" || id == "pgdn" || id == "zoomin" || id == "zoomout") return false; // queste si possono tenere premute
+            var now = DateTime.UtcNow;
+            bool rep = id == lastActId && (now - lastActAt).TotalMilliseconds < 250;
+            lastActId = id; lastActAt = now;
+            return rep;
+        }
         /// <summary>true se l'azione è stata eseguita.</summary>
         bool DoShortcut(string id)
         {
@@ -336,7 +358,6 @@ namespace GameShelf.Widget
             if (capType == "ms") { if (key == VirtualKey.Escape) CancelCapture(true, null); return true; }
             bool pad = IsPadKey(key);
             if ((capType == "pad") != pad) return true; // altro tipo di tasto (anche l'Esc che accompagna il B del controller)
-            if (DirectionFor(key) != null) { SetScMsg(Loc.T("Frecce e croce direzionale servono a muoversi: non si possono assegnare")); return true; }
             if (pad ? !PadNames.ContainsKey(key) : IsModifierKey(key))
             {
                 if (pad) SetScMsg(Loc.T("Questo tasto non si può assegnare"));
@@ -416,8 +437,8 @@ namespace GameShelf.Widget
             }
             DrawerList.Children.Add(tabs);
 
-            string note = scTab == "kb" ? Loc.T("Tocca una casella e premi il tasto da usare. Frecce e stick restano per muoversi nel menu.")
-                : scTab == "pad" ? Loc.T("Tocca una casella e premi il pulsante del controller. Croce direzionale e stick servono a muoversi; Select/View e il tasto Xbox restano alla Game Bar.")
+            string note = scTab == "kb" ? Loc.T("Tocca una casella e premi il tasto da usare. Le frecce, se le assegni, non muovono più la selezione nella libreria (nel menu funzionano sempre).")
+                : scTab == "pad" ? Loc.T("Tocca una casella e premi il pulsante del controller. Croce e stick, se li assegni, non muovono più la selezione nella libreria (nel menu funzionano sempre). Il tasto Xbox resta alla Game Bar; Select può essere intercettato: provalo.")
                 : Loc.T("Tocca una casella e premi un pulsante del mouse o muovi la rotellina. Clic sinistro e destro sono fissi (avviano il gioco e aprono il suo menu). Con la rotellina assegnata, la libreria non scorre più.");
             DrawerList.Children.Add(new TextBlock { Text = note, TextWrapping = TextWrapping.Wrap, FontSize = 13, Opacity = 0.75, Margin = new Thickness(10, 4, 10, 2) });
             DrawerList.Children.Add(new TextBlock { Text = Loc.T("Con una casella selezionata, X o Canc la svuotano (anche il clic destro)."), TextWrapping = TextWrapping.Wrap, FontSize = 13, Opacity = 0.75, Margin = new Thickness(10, 0, 10, 4) });
