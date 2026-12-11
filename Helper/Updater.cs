@@ -78,6 +78,7 @@ namespace GameShelf.Helper
             return new JObject
             {
                 ["tag"] = (string)r["tag_name"],
+                ["url"] = (string)r["html_url"],
                 ["name"] = (string)r["name"],
                 ["build"] = build,
                 ["body"] = (string)r["body"] ?? "",
@@ -176,7 +177,6 @@ try {
   Import-Certificate -FilePath (Join-Path $w 'app.cer') -CertStoreLocation 'Cert:\LocalMachine\TrustedPeople' | Out-Null
   Add-AppxPackage -Path (Join-Path $w 'app.msix') -ForceApplicationShutdown -ForceUpdateFromAnyVersion
   Remove-Item $w -Recurse -Force -ErrorAction SilentlyContinue
-  Say 'GameShelf e stato aggiornato alla versione @VERSION@. Riapri la Game Bar con Win + G.' ([System.Windows.Forms.MessageBoxIcon]::Information)
 } catch {
   Say ('Aggiornamento non riuscito: ' + $_.Exception.Message) ([System.Windows.Forms.MessageBoxIcon]::Error)
 }
@@ -191,7 +191,7 @@ try {
             string script = Script
                 .Replace("@MSIX@", msixPath).Replace("@CER@", cerPath)
                 .Replace("@MSIXHASH@", msixHash).Replace("@CERHASH@", cerHash)
-                .Replace("@VERSION@", version);
+                ;
             string encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
 
             var psi = new ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -EncodedCommand " + encoded)

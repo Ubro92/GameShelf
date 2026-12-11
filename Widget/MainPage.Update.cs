@@ -14,7 +14,7 @@ namespace GameShelf.Widget
     {
         sealed class UpdInfo
         {
-            public string Tag, Name, Body, Published, Msix, Cer, MsixHash, CerHash;
+            public string Tag, Name, Body, Published, Msix, Cer, MsixHash, CerHash, Url;
             public int Build;
             public bool Beta;
         }
@@ -32,7 +32,7 @@ namespace GameShelf.Widget
             if (t == null || t.Type != JTokenType.Object) return null;
             return new UpdInfo
             {
-                Tag = (string)t["tag"], Name = (string)t["name"], Body = (string)t["body"] ?? "", Published = (string)t["published"],
+                Tag = (string)t["tag"], Url = (string)t["url"], Name = (string)t["name"], Body = (string)t["body"] ?? "", Published = (string)t["published"],
                 Msix = (string)t["msix"], Cer = (string)t["cer"], MsixHash = (string)t["msixHash"], CerHash = (string)t["cerHash"],
                 Build = (int)t["build"], Beta = beta
             };
@@ -137,6 +137,13 @@ namespace GameShelf.Widget
                 TextWrapping = TextWrapping.Wrap, FontSize = 14, Opacity = 0.9, Margin = new Thickness(10, 0, 10, 8)
             });
 
+            if (!string.IsNullOrEmpty(u.Url))
+                DrawerList.Children.Add(new TextBlock
+                {
+                    Text = u.Url, TextWrapping = TextWrapping.Wrap, FontSize = 12, Opacity = 0.7, IsTextSelectionEnabled = true,
+                    Margin = new Thickness(10, 0, 10, 8)
+                });
+
             DrawerList.Children.Add(new TextBlock
             {
                 Text = Loc.T("Certificato e app vengono installati in automatico e i vecchi certificati GameShelf vengono rimossi. Windows chiederà il permesso di amministratore e la Game Bar si chiuderà."),
@@ -150,6 +157,12 @@ namespace GameShelf.Widget
             DrawerList.Children.Add(updMsgBlock);
 
             FooterButton(Loc.T("Annulla"), () => { if (!updBusy) DrawerGoBack(); });
+            if (!string.IsNullOrEmpty(u.Url))
+                FooterButton(Loc.T("Release"), async () =>
+                {
+                    try { await HelperBridge.SendAsync(new { cmd = "launch", kind = "uri", target = u.Url, args = "", workDir = "" }); }
+                    catch (Exception ex) { SetUpdMsg(Loc.F("Impossibile aprire la pagina: {0}", ex.Message)); }
+                });
             FooterButton(Loc.T(u.Build == InstalledBuild ? "Reinstalla" : u.Build > InstalledBuild ? "Aggiorna" : "Installa questa versione"), () => StartInstall(u));
         }
 

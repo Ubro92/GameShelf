@@ -121,7 +121,7 @@ namespace GameShelf.Widget
                     l.Add(DAct(Loc.T("Copertine online (SteamGridDB)"), "", () => RunAction(() => Sgdb_Click(null, null))));
                     l.Add(DSec(Loc.T("Strumenti")));
                     l.Add(DNav(Loc.T("Dati e cache"), "", "data"));
-                    l.Add(DNav(Loc.T("Scorciatoie"), "", "shortcuts"));
+                    l.Add(DNav(Loc.T("Scorciatoie"), "\uE765", "shortcuts"));
                     l.Add(DNav(Loc.T("Profili schermo"), "", "profiles"));
                     l.Add(DNav(Loc.T("Diagnostica"), "", "diag"));
                     l.Add(DNav(Loc.T("Controlla aggiornamenti"), "\uE895", "update"));

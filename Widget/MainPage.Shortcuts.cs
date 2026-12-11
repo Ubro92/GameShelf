@@ -457,7 +457,14 @@ namespace GameShelf.Widget
                     Do = () => StartCapture(type, id)
                 };
                 var row = MakeRow(it, drawerRows.Count);
-                row.RightTapped += (s, e) => { e.Handled = true; ClearSlot(id); };
+                // Clic destro o tocco prolungato svuotano la casella. Il tasto Menu del controller (e il tasto contesto della tastiera)
+                // generano la stessa richiesta al rilascio, ma senza posizione: quelli vanno ignorati, altrimenti il tasto appena assegnato sparisce.
+                row.ContextRequested += (s, e) =>
+                {
+                    e.Handled = true;
+                    if ((DateTime.UtcNow - lastCapture).TotalMilliseconds < 1000) return;
+                    if (e.TryGetPosition((UIElement)s, out _)) ClearSlot(id);
+                };
                 slotRows[row] = id;
                 DrawerList.Children.Add(row);
             }

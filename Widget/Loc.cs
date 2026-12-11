@@ -269,7 +269,9 @@ namespace GameShelf.Widget
             { "Scarico l'aggiornamento… {0}%", "Downloading the update… {0}%" },
             { "Conferma la richiesta di Windows per completare l'installazione…", "Confirm the Windows prompt to finish the installation…" },
             { "Installazione in corso. La Game Bar si chiuderà: riaprila con Win + G tra qualche secondo.", "Installing. The Game Bar will close: reopen it with Win + G in a few seconds." },
-            { "Aggiornamento non riuscito: {0}", "Update failed: {0}" }
+            { "Aggiornamento non riuscito: {0}", "Update failed: {0}" },
+            { "Release", "Release" },
+            { "Impossibile aprire la pagina: {0}", "Couldn't open the page: {0}" }
         };
     }
 }
