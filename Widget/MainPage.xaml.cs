@@ -73,6 +73,9 @@ namespace GameShelf.Widget
                 if (drawerOpen && !IsInside(e.NewFocusedElement, Drawer)) e.TryCancel();
             };
             SizeChanged += (s, e) => { if (drawerOpen) SizeDrawer(); };
+            // Pulsanti extra e rotellina del mouse per le scorciatoie (anche se l'evento è già stato gestito dal controllo sotto)
+            AddHandler(PointerPressedEvent, new PointerEventHandler(Page_MousePressed), true);
+            AddHandler(PointerWheelChangedEvent, new PointerEventHandler(Page_MouseWheel), true);
             resizeTimer.Tick += ResizeTimer_Tick;
 
             var v = Package.Current.Id.Version;
@@ -264,6 +267,7 @@ namespace GameShelf.Widget
             {
                 var st = new TileState();
                 c.Tag = st;
+                c.PointerWheelChanged += Container_Wheel;
                 c.GotFocus += (s, e) => UpdateTile(c);
                 c.LostFocus += (s, e) => UpdateTile(c);
                 c.PointerEntered += (s, e) => { st.Hover = true; UpdateTile(c); };
@@ -544,6 +548,19 @@ namespace GameShelf.Widget
             e.Handled = true;
         }
 
+        // Pizzico con due dita: ingrandisce / riduce le icone (come Ctrl + rotellina)
+        double pinchStart = 1.0;
+
+        void Shelf_ManipulationStarted(object s, ManipulationStartedRoutedEventArgs e) => pinchStart = user.TileScale;
+
+        void Shelf_ManipulationDelta(object s, ManipulationDeltaRoutedEventArgs e)
+        {
+            if (drawerOpen || e.PointerDeviceType != Windows.Devices.Input.PointerDeviceType.Touch) return;
+            double f = e.Cumulative.Scale;
+            if (f <= 0 || Math.Abs(f - 1.0) < 0.02) return;
+            SetScale(pinchStart * f);
+        }
+
         async void Format_Click(object s, RoutedEventArgs e)
         {
             user.Format = (string)((FrameworkElement)s).Tag;
@@ -677,12 +694,21 @@ namespace GameShelf.Widget
 
         bool HandleKeyCore(VirtualKey key)
         {
+            // Una casella delle scorciatoie aspetta il tasto: lo prende lei
+            if (capType != null) return CaptureKey(key);
+            if ((DateTime.UtcNow - lastCapture).TotalMilliseconds < 450) return true; // il tasto appena assegnato (e il suo eco) non deve fare nulla
 
-            // Menu laterale aperto: B/Esc = indietro (dal menu principale lo chiude), Y lo chiude; il resto lo gestisce XAML
+            string id = ActionFor(IsPadKey(key) ? "pad" : "kb", key.ToString());
+
+            // Menu laterale aperto: "indietro" torna indietro (dal menu principale lo chiude), "menu principale" lo chiude; il resto lo gestisce il menu
             if (drawerOpen)
             {
-                bool back = key == VirtualKey.GamepadB || key == VirtualKey.Escape;
-                if (!back && key != VirtualKey.GamepadY) return DrawerNavKey(key);
+                bool back = id == "back";
+                if (!back && id != "mainmenu")
+                {
+                    if ((key == VirtualKey.GamepadX || key == VirtualKey.Delete) && ClearSelectedSlot()) return true;
+                    return DrawerNavKey(key);
+                }
                 if (DrawerKeyRepeat()) return true;
                 if (back) DrawerGoBack(); else CloseDrawer();
                 return true;
@@ -690,18 +716,6 @@ namespace GameShelf.Widget
 
             // Finestre di dialogo aperte: ci pensa XAML
             if (modal > 0) return false;
-
-            // B / Esc: chiudono la Game Bar come negli altri widget (qui la Game Bar non li riceve da sola)
-            if (key == VirtualKey.GamepadB || key == VirtualKey.Escape)
-            {
-                if ((DateTime.UtcNow - lastDrawerKey).TotalMilliseconds < 600) return true; // dopo la chiusura del menu un B doppio non deve chiudere la Game Bar
-                if (DateTime.UtcNow - lastClose > TimeSpan.FromSeconds(1))
-                {
-                    lastClose = DateTime.UtcNow;
-                    _ = HelperBridge.SendAsync(new { cmd = "closebar" });
-                }
-                return true; // B ed Esc arrivano quasi insieme: ne basta uno
-            }
 
             var dir = DirectionFor(key);
             if (dir != null)
@@ -721,26 +735,13 @@ namespace GameShelf.Widget
                 return false;
             }
 
+            if (id == null) return false;
+
             // Se il focus è su un pulsante o altro controllo (non sulla libreria) ci pensa lui
             var current = FocusManager.GetFocusedElement() as DependencyObject;
             bool controlHasFocus = current is Control && !(current is Page) && !IsInside(current, Shelf);
-            switch (key)
-            {
-                case VirtualKey.GamepadA:
-                case VirtualKey.Enter:
-                case VirtualKey.Space:
-                    if (controlHasFocus || sel < 0 || sel >= items.Count) return false;
-                    _ = LaunchAsync(items[sel]);
-                    return true;
-                case VirtualKey.GamepadX:
-                case VirtualKey.GamepadMenu:
-                case VirtualKey.Application:
-                    OpenGameMenu(); return sel >= 0;
-                case VirtualKey.GamepadY:
-                    if (!DrawerKeyRepeat()) OpenDrawer();
-                    return true;
-            }
-            return false;
+            if (id == "launch" && controlHasFocus) return false;
+            return DoShortcut(id);
         }
 
         void Accel(CoreDispatcher sender, AcceleratorKeyEventArgs e)

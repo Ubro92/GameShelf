@@ -46,6 +46,9 @@
                   IsTabStop="True" UseSystemFocusVisuals="False"
                   ItemClick="Shelf_ItemClick"
                   PointerWheelChanged="Shelf_PointerWheelChanged"
+                  ManipulationMode="Scale"
+                  ManipulationStarted="Shelf_ManipulationStarted"
+                  ManipulationDelta="Shelf_ManipulationDelta"
                   ContainerContentChanging="Shelf_ContainerContentChanging">
             <GridView.ItemContainerStyle>
                 <Style TargetType="GridViewItem">

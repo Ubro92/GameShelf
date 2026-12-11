@@ -47,6 +47,7 @@ namespace GameShelf.Widget
         public string BadgeCorner = "tl";        // angolo dell'icona del client: tl | tr | bl | br | none
         public bool DiagOff;                     // diagnostica (registro degli eventi di input) disattivata dall'utente
         public string Lang;                      // it | en (vuoto = lingua di Windows)
+        public Dictionary<string, string> Shortcuts = new Dictionary<string, string>(); // scorciatoie: "kb|pad|ms:azione" -> tasto ("" = tolto; assente = predefinito)
 
         // Aspetto
         public double TileScale = 1.0;           // 0.6 .. 4.0 (valore in uso: quello del profilo dello schermo corrente)
