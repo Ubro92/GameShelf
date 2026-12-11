@@ -210,7 +210,8 @@ namespace GameShelf.Widget
         async void EnsureFocus(bool select = false)
         {
             await Task.Delay(200);
-            if (!drawerOpen) Shelf.Focus(FocusState.Programmatic); // senza un elemento con focus la Game Bar tiene per sé tasti e D-pad
+            if (drawerOpen) FocusNav(); // il focus sul menu aperto
+            else Shelf.Focus(FocusState.Programmatic); // senza un elemento con focus la Game Bar tiene per sé tasti e D-pad
             if (sel < 0 && items.Count > 0 && (select || Gamepad.Gamepads.Count > 0)) Select(0); // entrando nel widget da tastiera o controller parte dal primo gioco
         }
 
@@ -681,7 +682,7 @@ namespace GameShelf.Widget
             if (drawerOpen)
             {
                 bool back = key == VirtualKey.GamepadB || key == VirtualKey.Escape;
-                if (!back && key != VirtualKey.GamepadY) return false;
+                if (!back && key != VirtualKey.GamepadY) return DrawerNavKey(key);
                 if (DrawerKeyRepeat()) return true;
                 if (back) DrawerGoBack(); else CloseDrawer();
                 return true;

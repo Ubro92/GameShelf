@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Windows.System;
 using Windows.UI;
 using Windows.UI.Xaml;
+using Windows.UI.Xaml.Automation.Peers;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Input;
 using Windows.UI.Xaml.Media;
@@ -248,11 +249,15 @@ namespace GameShelf.Widget
         {
             string page = pageStack[pageStack.Count - 1];
             bool auto = focus == -2;
-            if (auto) focus = drawerRows.FindIndex(r => r.FocusState != FocusState.Unfocused);
+            if (auto) focus = navIdx;
             bool noFocus = auto && focus < 0;
             double off = scroll ?? (focus == -1 && !auto ? 0 : DrawerScroll.VerticalOffset);
 
             StopDiagTimer();
+            int prevNav = navIdx;
+            if (prevNav >= 0 && prevNav < navList.Count) PaintNav(navList[prevNav], false); // niente evidenziazioni rimaste sugli elementi riusati (pagina Dimensione)
+            navPaint.Clear();
+            navIdx = -1;
             DrawerList.Children.Clear();
             drawerRows.Clear();
             DrawerButtons.Children.Clear();
@@ -288,12 +293,149 @@ namespace GameShelf.Widget
             DrawerList.UpdateLayout();
             DrawerScroll.ChangeView(null, off, null, true);
 
-            if (noFocus) return;
-            if (onSize) { sizeSlider.Focus(FocusState.Programmatic); return; }
-            if (DrawerButtons.Children.Count > 0) { ((Button)DrawerButtons.Children[0]).Focus(FocusState.Programmatic); return; }
-            if (drawerRows.Count == 0) return;
-            int target = focus >= 0 ? Math.Min(focus, drawerRows.Count - 1) : selected >= 0 ? selected : 0;
-            drawerRows[target].Focus(FocusState.Programmatic);
+            BuildNavList(page);
+            if (navList.Count == 0) return;
+            int want;
+            if (noFocus) want = Math.Max(0, prevNav);
+            else if (onSize || drawerRows.Count == 0) want = 0;
+            else want = focus >= 0 ? Math.Min(focus, drawerRows.Count - 1) : selected >= 0 ? selected : 0;
+            SetNav(want);
+        }
+
+        // ------------------------------------------------------------- selezione gestita da GameShelf
+        // Dentro la Game Bar il focus XAML non è affidabile (si perde quando la Game Bar toglie e ridà l'attivazione al widget):
+        // come per la libreria, la riga selezionata la tiene GameShelf e i tasti li legge direttamente. Il focus XAML è solo un tentativo in più.
+        readonly List<Control> navList = new List<Control>();
+        readonly Dictionary<Control, Action<bool>> navPaint = new Dictionary<Control, Action<bool>>();
+        int navIdx = -1;
+        bool navHorizontal; // pagine con solo pulsanti in basso (Diagnostica, Riavvia): sinistra/destra cambiano pulsante, su/giù scorrono il testo
+        DispatcherTimer commitTimer;
+
+        void BuildNavList(string page)
+        {
+            navList.Clear();
+            if (page == "size")
+            {
+                foreach (var ch in sizeContent.Children)
+                {
+                    if (ch is Slider sl) navList.Add(sl);
+                    else if (ch is StackPanel sp) foreach (var bt in sp.Children.OfType<Button>()) navList.Add(bt);
+                }
+            }
+            else navList.AddRange(drawerRows);
+            foreach (var bt in DrawerButtons.Children.OfType<Button>()) navList.Add(bt);
+            navHorizontal = drawerRows.Count == 0 && page != "size";
+        }
+
+        void PaintNav(Control c, bool on)
+        {
+            if (c == null) return;
+            if (navPaint.TryGetValue(c, out var p)) { p(on); return; }
+            if (c is Slider sl)
+            {
+                int i = sizeContent.Children.IndexOf(sl);
+                if (i > 0 && sizeContent.Children[i - 1] is TextBlock label)
+                {
+                    label.Opacity = on ? 1 : 0.6;
+                    label.FontWeight = on ? Windows.UI.Text.FontWeights.Bold : Windows.UI.Text.FontWeights.Normal;
+                    if (on) label.Foreground = Accent(); else label.ClearValue(TextBlock.ForegroundProperty);
+                }
+            }
+            else if (c is Button b)
+            {
+                if (on) { b.Background = Accent(); b.Foreground = new SolidColorBrush(Colors.White); }
+                else { b.ClearValue(Control.BackgroundProperty); b.ClearValue(Control.ForegroundProperty); }
+            }
+        }
+
+        void ScrollForNav(int idx)
+        {
+            if (idx < 0 || idx >= navList.Count) return;
+            // Gli ultimi elementi portano la lista in fondo, i primi in cima (la barra di scorrimento è nascosta)
+            if (idx < drawerRows.Count && drawerRows.Count > 4)
+            {
+                if (idx >= drawerRows.Count - 3) { DrawerScroll.ChangeView(null, DrawerScroll.ScrollableHeight, null); return; }
+                if (idx <= 1) { DrawerScroll.ChangeView(null, 0, null); return; }
+            }
+            navList[idx].StartBringIntoView();
+        }
+
+        void SetNav(int idx)
+        {
+            if (navList.Count == 0) return;
+            idx = Math.Max(0, Math.Min(navList.Count - 1, idx));
+            if (navIdx >= 0 && navIdx < navList.Count && navIdx != idx) PaintNav(navList[navIdx], false);
+            navIdx = idx;
+            PaintNav(navList[idx], true);
+            ScrollForNav(idx);
+            navList[idx].Focus(FocusState.Programmatic); // se il focus XAML funziona, meglio; altrimenti si va avanti lo stesso
+        }
+
+        /// <summary>Il focus XAML è arrivato su un elemento (mouse, tocco o tastiera): la selezione lo segue.</summary>
+        void NavFocused(Control c)
+        {
+            int i = navList.IndexOf(c);
+            if (i < 0 || i == navIdx) return;
+            if (navIdx >= 0 && navIdx < navList.Count) PaintNav(navList[navIdx], false);
+            navIdx = i;
+            PaintNav(c, true);
+            ScrollForNav(i);
+        }
+
+        /// <summary>Dopo che la Game Bar ridà l'attivazione al widget prova a riportare anche il focus XAML sulla riga selezionata.</summary>
+        void FocusNav()
+        {
+            if (navIdx >= 0 && navIdx < navList.Count) navList[navIdx].Focus(FocusState.Programmatic);
+        }
+
+        static void InvokeButton(Button b)
+        {
+            if (b == null || !b.IsEnabled) return;
+            new ButtonAutomationPeer(b).Invoke();
+        }
+
+        void AdjustSlider(Slider sl, int dir)
+        {
+            sl.Value = Math.Max(sl.Minimum, Math.Min(sl.Maximum, sl.Value + dir * sl.StepFrequency));
+            if (!ReferenceEquals(sl, sizeSlider))
+            {
+                // la finestra si ridimensiona un attimo dopo l'ultima pressione (con il mouse succede al rilascio)
+                if (commitTimer == null)
+                {
+                    commitTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
+                    commitTimer.Tick += (s, e) => { commitTimer.Stop(); CommitWindowSize(); };
+                }
+                commitTimer.Stop(); commitTimer.Start();
+            }
+        }
+
+        /// <summary>Tasti con il menu aperto. true se usati.</summary>
+        bool DrawerNavKey(VirtualKey key)
+        {
+            var cur = navIdx >= 0 && navIdx < navList.Count ? navList[navIdx] : null;
+            var dir = DirectionFor(key);
+            if (dir != null)
+            {
+                bool vert = dir == FocusNavigationDirection.Up || dir == FocusNavigationDirection.Down;
+                if (cur is Slider sl && !vert) { AdjustSlider(sl, dir == FocusNavigationDirection.Right ? 1 : -1); return true; }
+                if (navHorizontal)
+                {
+                    if (vert) DrawerScroll.ChangeView(null, DrawerScroll.VerticalOffset + (dir == FocusNavigationDirection.Down ? 90 : -90), null);
+                    else SetNav(navIdx + (dir == FocusNavigationDirection.Right ? 1 : -1));
+                    return true;
+                }
+                if (vert) SetNav(navIdx + (dir == FocusNavigationDirection.Down ? 1 : -1));
+                return true; // anche sinistra/destra sulle righe: non devono passare alla Game Bar
+            }
+            switch (key)
+            {
+                case VirtualKey.GamepadA:
+                case VirtualKey.Enter:
+                case VirtualKey.Space:
+                    InvokeButton(cur as Button);
+                    return true;
+            }
+            return false;
         }
 
         // ------------------------------------------------------------- pagine con testo e pulsanti in basso
@@ -336,7 +478,6 @@ namespace GameShelf.Widget
                     FontFamily = new FontFamily("Consolas"), Margin = new Thickness(10, 0, 10, 8)
                 };
                 DrawerList.Children.Add(box);
-                DrawerScroll.IsTabStop = true; // il controller può scorrere il testo
                 diagTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
                 diagTimer.Tick += (s, e) => { var t = BuildDiagText(); if (t != box.Text) box.Text = t; };
                 diagTimer.Start();
@@ -432,23 +573,15 @@ namespace GameShelf.Widget
             }
             b.Content = g;
 
-            int count = 0;
-            b.GotFocus += (s, e) =>
+            Action<bool> hl = on =>
             {
-                b.Background = Accent();
-                b.Foreground = new SolidColorBrush(Colors.White);
-                paint?.Invoke(true);
-                count = drawerRows.Count;
-                // Gli ultimi elementi portano la lista in fondo, i primi in cima (la barra di scorrimento è nascosta)
-                if (index >= count - 3) DrawerScroll.ChangeView(null, DrawerScroll.ScrollableHeight, null);
-                else if (index <= 1) DrawerScroll.ChangeView(null, 0, null);
+                if (on) { b.Background = Accent(); b.Foreground = new SolidColorBrush(Colors.White); }
+                else { b.Background = transparent; b.ClearValue(Control.ForegroundProperty); }
+                paint?.Invoke(on);
             };
-            b.LostFocus += (s, e) =>
-            {
-                b.Background = transparent;
-                b.ClearValue(Control.ForegroundProperty);
-                paint?.Invoke(false);
-            };
+            navPaint[b] = hl;
+            b.GotFocus += (s, e) => NavFocused(b);
+            b.LostFocus += (s, e) => { if (navList.IndexOf(b) != navIdx) hl(false); };
             b.Click += (s, e) => OnRow(it, index);
             return b;
         }
