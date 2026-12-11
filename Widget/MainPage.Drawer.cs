@@ -91,6 +91,8 @@ namespace GameShelf.Widget
                 case "restart": return Loc.T("Riavvia Game Bar");
                 case "profiles": return Loc.T("Profili schermo");
                 case "shortcuts": return Loc.T("Scorciatoie");
+                case "update": return Loc.T("Aggiornamenti");
+                case "updatedetail": return updSel == null ? Loc.T("Aggiornamenti") : VersionOf(updSel.Build) + (updSel.Beta ? " (beta)" : "");
                 case "clearcache": return Loc.T("Svuota cache");
                 default: return Loc.T("Menu");
             }
@@ -122,6 +124,7 @@ namespace GameShelf.Widget
                     l.Add(DNav(Loc.T("Scorciatoie"), "", "shortcuts"));
                     l.Add(DNav(Loc.T("Profili schermo"), "", "profiles"));
                     l.Add(DNav(Loc.T("Diagnostica"), "", "diag"));
+                    l.Add(DNav(Loc.T("Controlla aggiornamenti"), "\uE895", "update"));
                     l.Add(DNav(Loc.T("Riavvia Game Bar"), "", "restart"));
                     break;
                 case "sources":
@@ -213,6 +216,7 @@ namespace GameShelf.Widget
             if (!drawerOpen) return;
             drawerOpen = false;
             CancelCapture(false, null);
+            updChecked = false; // alla prossima apertura il controllo riparte
             StopDiagTimer();
             modal = Math.Max(0, modal - 1);
             if (winDirty) CommitWindowSize();
@@ -288,6 +292,8 @@ namespace GameShelf.Widget
             else if (page == "restart") BuildRestartPage();
             else if (page == "profiles") BuildProfilesPage();
             else if (page == "shortcuts") BuildShortcutsPage();
+            else if (page == "update") BuildUpdatePage();
+            else if (page == "updatedetail") BuildUpdateDetailPage();
             else if (page == "clearcache") BuildClearCachePage();
             else
             {

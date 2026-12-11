@@ -36,6 +36,13 @@ namespace GameShelf.Helper
         static int busy;
         static long lastActivityTicks = DateTime.UtcNow.Ticks;
 
+        /// <summary>Tiene vivo l'helper durante un'operazione lunga eseguita in background (es. il download di un aggiornamento).</summary>
+        internal static void Hold(int delta)
+        {
+            Interlocked.Add(ref busy, delta);
+            Interlocked.Exchange(ref lastActivityTicks, DateTime.UtcNow.Ticks);
+        }
+
         static void Main()
         {
             var closed = new ManualResetEvent(false);
@@ -105,6 +112,20 @@ namespace GameShelf.Helper
                         break;
                     case "restartbar":
                         Ui.RestartGameBar();
+                        reply = JsonConvert.SerializeObject(new { ok = true });
+                        break;
+                    case "checkupdate":
+                        reply = Updater.Check();
+                        break;
+                    case "downloadupdate":
+                        Updater.StartDownload((string)req["msix"], (string)req["cer"], (string)req["msixHash"], (string)req["cerHash"]);
+                        reply = JsonConvert.SerializeObject(new { ok = true });
+                        break;
+                    case "updatestatus":
+                        reply = Updater.Status();
+                        break;
+                    case "applyupdate":
+                        Updater.Apply((string)req["version"]);
                         reply = JsonConvert.SerializeObject(new { ok = true });
                         break;
                     case "clients":
