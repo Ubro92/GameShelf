@@ -96,29 +96,14 @@ namespace GameShelf.Widget
             return sb.ToString();
         }
 
-        async void Profiles_Click(object s, RoutedEventArgs e)
+        /// <summary>Tutti i profili memorizzati; con > è segnato quello dello schermo in uso.</summary>
+        string BuildProfilesText()
         {
-            // Tutti i profili memorizzati; con > è segnato quello dello schermo in uso
             var sb = new System.Text.StringBuilder();
             if (user.Profiles.Count == 0) sb.AppendLine(Loc.T("nessun profilo salvato"));
             foreach (var kv in user.Profiles)
                 sb.AppendLine((kv.Key == profileKey ? "> " : "  ") + kv.Key + ": " + Math.Round(kv.Value.Scale * 100) + "%, " + kv.Value.W + "x" + kv.Value.H);
-            var (panel, _) = ReadOnlyPanel(Loc.T("Per ogni schermo e risoluzione GameShelf ricorda la dimensione delle icone e della finestra (formato: risoluzione@scala/diagonale). Con > è indicato lo schermo in uso."), sb.ToString(), 240);
-            await ShowModal(new ContentDialog { Title = Loc.T("Profili schermo"), Content = panel, CloseButtonText = Loc.T("Chiudi") });
-        }
-
-        /// <summary>Finestra di sola lettura con una frase di spiegazione sopra e il testo in carattere a spaziatura fissa.</summary>
-        static (StackPanel panel, TextBox box) ReadOnlyPanel(string intro, string text, double height)
-        {
-            // AcceptsReturn va impostato PRIMA del testo: una casella a riga singola taglia il testo alla prima riga
-            var box = new TextBox { IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.NoWrap, Height = height, Width = 460, FontFamily = new FontFamily("Consolas"), FontSize = 12 };
-            box.Text = text;
-            ScrollViewer.SetHorizontalScrollBarVisibility(box, ScrollBarVisibility.Auto);
-            ScrollViewer.SetVerticalScrollBarVisibility(box, ScrollBarVisibility.Auto);
-            var panel = new StackPanel { Spacing = 8 };
-            panel.Children.Add(new TextBlock { Text = intro, TextWrapping = TextWrapping.Wrap, FontSize = 12, Opacity = 0.75, Width = 460 });
-            panel.Children.Add(box);
-            return (panel, box);
+            return sb.ToString();
         }
 
         async void DiagToggle_Click(object s, RoutedEventArgs e)

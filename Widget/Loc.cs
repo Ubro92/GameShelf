@@ -38,7 +38,6 @@ namespace GameShelf.Widget
             { "Dati e cache", "Data and cache" },
             { "Esporta lista giochi", "Export game list" },
             { "Importa lista giochi", "Import game list" },
-            { "Svuota cache icone e copertine", "Clear icon and cover cache" },
             { "Apri", "Open" },
             { "Riavvia Game Bar", "Restart Game Bar" },
             { "Vuoi riavviare la Game Bar?", "Do you want to restart Game Bar?" },

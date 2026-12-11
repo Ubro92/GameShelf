@@ -89,6 +89,8 @@ namespace GameShelf.Widget
                 case "data": return Loc.T("Dati e cache");
                 case "diag": return Loc.T("Diagnostica");
                 case "restart": return Loc.T("Riavvia Game Bar");
+                case "profiles": return Loc.T("Profili schermo");
+                case "clearcache": return Loc.T("Svuota cache");
                 default: return Loc.T("Menu");
             }
         }
@@ -116,7 +118,7 @@ namespace GameShelf.Widget
                     l.Add(DAct(Loc.T("Copertine online (SteamGridDB)"), "", () => RunAction(() => Sgdb_Click(null, null))));
                     l.Add(DSec(Loc.T("Strumenti")));
                     l.Add(DNav(Loc.T("Dati e cache"), "", "data"));
-                    l.Add(DAct(Loc.T("Profili schermo"), "", () => RunAction(() => Profiles_Click(null, null))));
+                    l.Add(DNav(Loc.T("Profili schermo"), "", "profiles"));
                     l.Add(DNav(Loc.T("Diagnostica"), "", "diag"));
                     l.Add(DNav(Loc.T("Riavvia Game Bar"), "", "restart"));
                     break;
@@ -146,7 +148,7 @@ namespace GameShelf.Widget
                 case "data":
                     l.Add(DAct(Loc.T("Esporta lista giochi"), null, () => RunAction(() => ExportManual_Click(null, null))));
                     l.Add(DAct(Loc.T("Importa lista giochi"), null, () => RunAction(() => ImportManual_Click(null, null))));
-                    l.Add(DAct(Loc.T("Svuota cache icone e copertine"), null, () => RunAction(() => ClearCache_Click(null, null))));
+                    l.Add(DNav(Loc.T("Svuota cache"), null, "clearcache"));
                     break;
             }
             return l;
@@ -280,6 +282,8 @@ namespace GameShelf.Widget
             }
             else if (page == "diag") BuildDiagPage();
             else if (page == "restart") BuildRestartPage();
+            else if (page == "profiles") BuildProfilesPage();
+            else if (page == "clearcache") BuildClearCachePage();
             else
             {
                 foreach (var it in DrawerItems(page))
@@ -498,6 +502,32 @@ namespace GameShelf.Widget
             });
             FooterButton(Loc.T("Annulla"), () => DrawerGoBack());
             FooterButton(Loc.T("Riavvia"), () => { CloseDrawer(); DoRestartBar(); });
+        }
+
+        void BuildProfilesPage()
+        {
+            DrawerList.Children.Add(new TextBlock
+            {
+                Text = Loc.T("Per ogni schermo e risoluzione GameShelf ricorda la dimensione delle icone e della finestra (formato: risoluzione@scala/diagonale). Con > è indicato lo schermo in uso."),
+                TextWrapping = TextWrapping.Wrap, FontSize = 14, Opacity = 0.8, Margin = new Thickness(10, 8, 10, 8)
+            });
+            DrawerList.Children.Add(new TextBlock
+            {
+                Text = BuildProfilesText(), TextWrapping = TextWrapping.Wrap, FontSize = 12, IsTextSelectionEnabled = true,
+                FontFamily = new FontFamily("Consolas"), Margin = new Thickness(10, 0, 10, 8)
+            });
+            FooterButton(Loc.T("Chiudi"), () => DrawerGoBack());
+        }
+
+        void BuildClearCachePage()
+        {
+            DrawerList.Children.Add(new TextBlock
+            {
+                Text = Loc.T("Elimina tutte le copertine e le icone salvate. Si riscaricano quando servono. Le copertine scelte da file andranno scelte di nuovo."),
+                TextWrapping = TextWrapping.Wrap, FontSize = 15, Margin = new Thickness(10, 12, 10, 8)
+            });
+            FooterButton(Loc.T("Annulla"), () => DrawerGoBack());
+            FooterButton(Loc.T("Svuota"), () => { CloseDrawer(); DoClearCache(); });
         }
 
         static TextBlock MakeSection(string text) => new TextBlock

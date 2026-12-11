@@ -109,19 +109,11 @@ namespace GameShelf.Widget
             else if (!lastScanFailed) scanRetries = 0;
         }
 
-        async void ClearCache_Click(object s, RoutedEventArgs e)
+        async void DoClearCache()
         {
-            var dialog = new ContentDialog
-            {
-                Title = Loc.T("Svuota cache"),
-                Content = new TextBlock { TextWrapping = TextWrapping.Wrap, MaxWidth = 360, Text = Loc.T("Elimina tutte le copertine e le icone salvate. Si riscaricano quando servono. Le copertine scelte da file andranno scelte di nuovo.") },
-                PrimaryButtonText = Loc.T("Svuota"),
-                CloseButtonText = Loc.T("Annulla"),
-                DefaultButton = ContentDialogButton.Close
-            };
-            if (await ShowModal(dialog) != ContentDialogResult.Primary) return;
             await Covers.ClearAllAsync();
             vms.Clear();
+            Rebuild();
             Rebuild();
             Status.Text = Loc.T("Cache svuotata");
         }
