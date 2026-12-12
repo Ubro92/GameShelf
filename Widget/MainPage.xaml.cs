@@ -328,7 +328,7 @@ namespace GameShelf.Widget
                 }
             }
             if (root.FindName("TitleBar") is UIElement bar)
-                bar.Visibility = (!vm.HasArt || (!user.HideNames && (focused || hover))) ? Visibility.Visible : Visibility.Collapsed;
+                bar.Visibility = (!vm.HasArt || user.NameShown.Contains(vm.G.Id) || (!user.HideNames && (focused || hover))) ? Visibility.Visible : Visibility.Collapsed;
         }
 
         async Task MeasureThenUpdate(GameVM vm, GridViewItem c)

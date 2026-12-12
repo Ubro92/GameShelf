@@ -313,6 +313,13 @@ namespace GameShelf.Widget
             { "Usa l'icona del programma del gioco.", "Uses the icon of the game's program." },
             { "Animazione attiva", "Animation on" },
             { "Animazione disattivata", "Animation off" },
+            { "Nessuna", "None" },
+            { "Nessuna icona del client su questo gioco.", "No client icon on this game." },
+            { "Rimuovere il gioco?", "Remove the game?" },
+            { "«{0}» viene tolto dalla libreria (il gioco non viene disinstallato).", "“{0}” is removed from the library (the game is not uninstalled)." },
+            { "Tessera", "Tile" },
+            { "Mostra sempre il nome del gioco", "Always show the game's name" },
+            { "Nome sempre visibile", "Name always visible" },
 };
     }
 }

@@ -18,7 +18,7 @@ namespace GameShelf.Widget
             public int Version = 1;
             public List<Game> Manual;
             public Dictionary<string, string> CoverPaths, GifPaths, Effects, IconMode, IconFile, Shortcuts;
-            public List<string> GifOff, Hidden;
+            public List<string> GifOff, Hidden, NameShown;
         }
 
         // Le voci tra cui si sceglie. Il formato delle copertine è l'ultima parte della chiave "id|formato".
@@ -27,7 +27,7 @@ namespace GameShelf.Widget
             ("manual", "Lista giochi manuali"),
             ("cv", "Copertine verticali"), ("ch", "Copertine orizzontali"), ("cs", "Copertine quadrate"),
             ("gif", "Animazioni GIF"), ("eff", "Effetto per gioco"), ("hid", "Giochi nascosti"),
-            ("icon", "Icona del client scelta"), ("short", "Scorciatoie")
+            ("icon", "Icona del client scelta"), ("name", "Nome sempre visibile"), ("short", "Scorciatoie")
         };
 
         static string FormatOfPart(string tag) => tag == "cv" ? "vertical" : tag == "ch" ? "horizontal" : "square";
@@ -47,6 +47,7 @@ namespace GameShelf.Widget
                 case "eff": return d.Effects?.Count ?? 0;
                 case "hid": return d.Hidden?.Count ?? 0;
                 case "icon": return d.IconMode?.Count ?? 0;
+                case "name": return d.NameShown?.Count ?? 0;
                 case "short": return d.Shortcuts?.Count ?? 0;
                 default: return 0;
             }
@@ -55,7 +56,7 @@ namespace GameShelf.Widget
         BackupDoc CurrentBackup() => new BackupDoc
         {
             Manual = user.Manual, CoverPaths = user.CoverPaths, GifPaths = user.GifPaths, GifOff = user.GifOff.ToList(),
-            Effects = user.Effects, Hidden = user.Hidden.ToList(), IconMode = user.IconMode, IconFile = user.IconFile, Shortcuts = user.Shortcuts
+            Effects = user.Effects, Hidden = user.Hidden.ToList(), NameShown = user.NameShown.ToList(), IconMode = user.IconMode, IconFile = user.IconFile, Shortcuts = user.Shortcuts
         };
 
         // ---------------------------------------------------- pagine del menu
@@ -133,6 +134,7 @@ namespace GameShelf.Widget
                 if (sel.Contains("eff")) doc.Effects = full.Effects;
                 if (sel.Contains("hid")) doc.Hidden = full.Hidden;
                 if (sel.Contains("icon")) { doc.IconMode = full.IconMode; doc.IconFile = full.IconFile; }
+                if (sel.Contains("name")) doc.NameShown = full.NameShown;
                 if (sel.Contains("short")) doc.Shortcuts = full.Shortcuts;
 
                 var json = JsonConvert.SerializeObject(doc, Formatting.Indented, new JsonSerializerSettings { NullValueHandling = NullValueHandling.Ignore });
@@ -260,6 +262,8 @@ namespace GameShelf.Widget
                         await Store.DeleteBadgeIconAsync(id);
                         vms.Remove(id);
                     }
+                if (sel.Contains("name"))
+                    foreach (var id in d.NameShown ?? new List<string>()) { user.NameShown.Add(Map(id)); vms.Remove(Map(id)); }
                 if (sel.Contains("short") && d.Shortcuts != null)
                 {
                     user.Shortcuts.Clear();

@@ -35,6 +35,7 @@ namespace GameShelf.Widget
         public HashSet<string> Gifs = new HashSet<string>();   // GIF scelte: "id" (valida per tutti i formati) oppure "id|formato"
         public Dictionary<string, string> CoverPaths = new Dictionary<string, string>(); // "id|formato" -> percorso dell'immagine scelta
         public Dictionary<string, string> GifPaths = new Dictionary<string, string>();   // "id" o "id|formato" -> percorso della GIF scelta
+        public HashSet<string> NameShown = new HashSet<string>();                       // giochi con il nome sempre visibile sulla tessera
         public HashSet<string> GifOff = new HashSet<string>();                           // giochi con le GIF disattivate (i file restano salvati)
         public Dictionary<string, string> IconMode = new Dictionary<string, string>();   // icona del client per gioco: exe | file | client:<nome> (assente = quella predefinita)
         public Dictionary<string, string> IconFile = new Dictionary<string, string>();   // programma o immagine da cui prendere l'icona (modi exe e file)
@@ -140,7 +141,7 @@ namespace GameShelf.Widget
             }
         }
 
-        // Icona del client: file | client:<nome> se scelto in Avanzate; altrimenti, per un gioco manuale con un programma, quella del programma ("exe"); null = il client del gioco
+        // Icona del client: none (nascosta) | file | client:<nome> se scelto in Avanzate; altrimenti, per un gioco manuale con un programma, quella del programma ("exe"); null = il client del gioco
         string IconMode
         {
             get
@@ -204,7 +205,7 @@ namespace GameShelf.Widget
         public Visibility LetterVisibility => ShowIcon ? Visibility.Collapsed : Visibility.Visible;
         public Brush BadgeBrush => ShowIcon ? new SolidColorBrush(Colors.Transparent)
             : (BadgeColors.TryGetValue(BadgeSrc, out var c) ? new SolidColorBrush(c) : null);
-        public Visibility BadgeVisibility => (!ShowIcon && BadgeText.Length == 0) || Corner == "none" ? Visibility.Collapsed : Visibility.Visible;
+        public Visibility BadgeVisibility => (!ShowIcon && BadgeText.Length == 0) || Corner == "none" || IconMode == "none" ? Visibility.Collapsed : Visibility.Visible;
 
         string Corner => ViewState.User?.BadgeCorner ?? "tl";
         public HorizontalAlignment BadgeH => Corner.EndsWith("r") ? HorizontalAlignment.Right : HorizontalAlignment.Left;

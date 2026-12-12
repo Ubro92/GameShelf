@@ -157,6 +157,30 @@ namespace GameShelf.Helper
             return list;
         }
 
+        /// <summary>Elenca (nomi e dimensioni) il contenuto di una cartella fino alla profondità indicata, per la diagnostica.</summary>
+        static void DumpTree(string root, int depth, int max, List<string> diag, string prefix)
+        {
+            try
+            {
+                if (!Directory.Exists(root)) { diag.Add(prefix + "assente: " + root); return; }
+                diag.Add(prefix + root);
+                int n = 0;
+                void Walk(string dir, int level)
+                {
+                    foreach (var entry in Directory.EnumerateFileSystemEntries(dir))
+                    {
+                        if (n++ >= max) return;
+                        bool isDir = Directory.Exists(entry);
+                        diag.Add(prefix + "  " + new string(' ', level * 2) + Path.GetFileName(entry) + (isDir ? "\\" : " (" + new FileInfo(entry).Length + " B)"));
+                        if (isDir && level < depth - 1) Walk(entry, level + 1);
+                    }
+                }
+                Walk(root, 0);
+                if (n > max) diag.Add(prefix + "  … (elenco troncato)");
+            }
+            catch (Exception ex) { diag.Add(prefix + "non leggibile - " + ex.Message); }
+        }
+
         /// <summary>Nome app (AppNameString) dal manifest binario di Epic: intestazione, dati (spesso compressi con zlib), poi FString.</summary>
         static string ManifestAppName(string path)
         {
@@ -201,6 +225,11 @@ namespace GameShelf.Helper
 
             var epicExe = ProtocolExe("com.epicgames.launcher");
             diag.Add("epic: launcher " + (epicExe ?? "non registrato nel sistema"));
+
+            // La nuova versione del launcher (anteprima, cartella "com.epicgames.eglv2") non ha una struttura documentata:
+            // finché non la conosciamo, la diagnostica ne elenca il contenuto (solo nomi e dimensioni) per capire dove tiene i giochi installati.
+            DumpTree(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "com.epicgames.eglv2"), 3, 80, diag, "epic: eglv2 ");
+            DumpTree(Path.Combine(programData, "Epic"), 2, 40, diag, "epic: ProgramData ");
 
             // cartella di installazione predefinita scelta nel launcher
             try

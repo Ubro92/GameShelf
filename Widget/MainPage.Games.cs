@@ -105,6 +105,14 @@ namespace GameShelf.Widget
             {
                 Add(Loc.T("Rimuovi"), async () =>
                 {
+                    // Nascondere si annulla con "Mostra nascosti"; rimuovere un gioco manuale no: si chiede conferma
+                    var confirm = new ContentDialog
+                    {
+                        Title = Loc.T("Rimuovere il gioco?"),
+                        Content = new TextBlock { Text = Loc.F("«{0}» viene tolto dalla libreria (il gioco non viene disinstallato).", g.Name), TextWrapping = TextWrapping.Wrap },
+                        PrimaryButtonText = Loc.T("Rimuovi"), CloseButtonText = Loc.T("Annulla"), DefaultButton = ContentDialogButton.Close
+                    };
+                    if (await ShowModal(confirm) != ContentDialogResult.Primary) return;
                     user.Manual.RemoveAll(x => x.Id == g.Id);
                     user.Effects.Remove(g.Id);
                     await ForgetCustomAsync(g.Id);
@@ -132,6 +140,7 @@ namespace GameShelf.Widget
             await RemoveGifsAsync(id);
             foreach (var k in user.CoverPaths.Keys.Where(x => KeyOf(x, id)).ToList()) user.CoverPaths.Remove(k);
             user.IconMode.Remove(id); user.IconFile.Remove(id);
+            user.NameShown.Remove(id);
             await Store.DeleteBadgeIconAsync(id);
         }
 
@@ -212,13 +221,14 @@ namespace GameShelf.Widget
             user.IconMode.TryGetValue(gid, out var curMode);
             user.IconFile.TryGetValue(gid, out var curIconFile);
             if (curMode == "exe") curMode = "file"; // scelte vecchie: stesso campo
-            string modeKind = string.IsNullOrEmpty(curMode) ? "" : curMode.StartsWith("client:") ? "client" : "file";
+            string modeKind = string.IsNullOrEmpty(curMode) ? "" : curMode == "none" ? "none" : curMode.StartsWith("client:") ? "client" : "file";
 
             Label(Loc.T("Icona del client"), null);
             var modeBox = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
             var modes = new List<(string Tag, string Name)> { ("", Loc.T("Automatica")) };
             if (isManual) modes.Add(("client", Loc.T("Un client")));
             modes.Add(("file", Loc.T("Da un file (exe, ico, png)")));
+            modes.Add(("none", Loc.T("Nessuna")));
             foreach (var m in modes) modeBox.Items.Add(new ComboBoxItem { Content = m.Name, Tag = m.Tag });
             modeBox.SelectedIndex = Math.Max(0, modes.FindIndex(m => m.Tag == modeKind));
             var modeNote = new TextBlock { FontSize = 12, Opacity = 0.7, TextWrapping = TextWrapping.Wrap };
@@ -234,7 +244,8 @@ namespace GameShelf.Widget
                 var m = SelMode();
                 clientBox.Visibility = m == "client" ? Visibility.Visible : Visibility.Collapsed;
                 fileRow.Row.Visibility = m == "file" ? Visibility.Visible : Visibility.Collapsed;
-                modeNote.Text = m == "client" ? Loc.T("Mostra l'icona del client scelto.")
+                modeNote.Text = m == "none" ? Loc.T("Nessuna icona del client su questo gioco.")
+                    : m == "client" ? Loc.T("Mostra l'icona del client scelto.")
                     : m == "file" ? Loc.T("Usa l'icona di un programma (.exe) o un'immagine (.ico, .png, .jpg).")
                     : !isManual ? Loc.T("Usa l'icona del client che ha trovato il gioco.")
                     : IsUrl(path.Text) ? Loc.T("Usa l'icona del client dell'indirizzo (steam://, com.epicgames.launcher://…).")
@@ -276,6 +287,11 @@ namespace GameShelf.Widget
             }
             gifSwitch.Toggled += (s2, e2) => GifFieldsState();
             GifFieldsState();
+
+            // --- nome sulla tessera: di norma si vede solo senza copertina (o con selezione, se non nascosto)
+            Label(Loc.T("Tessera"), null);
+            var nameShown = new CheckBox { Content = Loc.T("Mostra sempre il nome del gioco"), IsChecked = user.NameShown.Contains(gid) };
+            panel.Children.Add(nameShown);
 
             var dialog = new ContentDialog
             {
@@ -360,6 +376,7 @@ namespace GameShelf.Widget
                 catch (Exception ex) { errors.Add(ex.Message); }
             }
             if (gifSwitch.IsOn) user.GifOff.Remove(gid); else user.GifOff.Add(gid);
+            if (nameShown.IsChecked == true) user.NameShown.Add(gid); else user.NameShown.Remove(gid);
 
             await SaveUser();
             vms.Remove(gid); // ricrea la tessera con i nuovi dati
