@@ -31,12 +31,19 @@ namespace GameShelf.Widget
         }
 
         // Gli appunti dentro la Game Bar possono rifiutare l'accesso e far chiudere il widget: provo prima con l'helper
-        async Task CopyTextAsync(string text)
+        /// <summary>Copia negli appunti. Restituisce null se riuscita, altrimenti il motivo.</summary>
+        async Task<string> CopyTextAsync(string text)
         {
-            try { await HelperBridge.SendAsync(new { cmd = "setclip", text }); Status.Text = Loc.T("Copiato negli appunti"); return; }
-            catch { }
-            try { var pkg = new DataPackage(); pkg.SetText(text); Clipboard.SetContent(pkg); Status.Text = Loc.T("Copiato negli appunti"); }
-            catch (Exception ex) { Status.Text = Loc.F("Copia non riuscita: {0}", ex.Message); }
+            string why;
+            try
+            {
+                var r = await HelperBridge.SendAsync(new { cmd = "setclip", text });
+                if (r["error"] == null) { Status.Text = Loc.T("Copiato negli appunti"); return null; }
+                why = (string)r["error"];
+            }
+            catch (Exception ex) { why = ex.Message; }
+            try { var pkg = new DataPackage(); pkg.SetText(text); Clipboard.SetContent(pkg); Status.Text = Loc.T("Copiato negli appunti"); return null; }
+            catch (Exception ex) { Status.Text = Loc.F("Copia non riuscita: {0}", why); return why ?? ex.Message; }
         }
 
         string BuildDiagText()
@@ -47,6 +54,7 @@ namespace GameShelf.Widget
             foreach (var (key, label) in names)
                 sb.AppendLine("  " + label + ": " + cache.Count(x => x.Source == key) + (On(key) || key == "manual" ? "" : Loc.T("  (sorgente disattivata)")));
             sb.AppendLine();
+            sb.AppendLine(Loc.F("HELPER: {0}", HelperBridge.LastError ?? Loc.T("ok")));
             sb.AppendLine(Loc.T("ICONE CLIENT TROVATE: ") + (ViewState.ClientIcons.Count == 0 ? Loc.T("nessuna") : string.Join(", ", ViewState.ClientIcons)));
             sb.AppendLine();
             sb.AppendLine(Loc.T("DETTAGLI DELLA SCANSIONE"));
@@ -83,10 +91,13 @@ namespace GameShelf.Widget
                 var name = "GameShelf-diagnostica-" + DateTime.Now.ToString("yyyy-MM-dd-HHmm") + ".txt";
                 var r = await HelperBridge.SendAsync(new { cmd = "savelog", name, text = BuildDiagText() });
                 var path = (string)r["path"];
-                Status.Text = string.IsNullOrEmpty(path) ? Loc.T("Salvataggio non riuscito") : Loc.F("Salvato: {0}", path);
+                lastSaveError = string.IsNullOrEmpty(path) ? ((string)r["error"] ?? Loc.T("Salvataggio non riuscito")) : null;
+                Status.Text = lastSaveError != null ? lastSaveError : Loc.F("Salvato: {0}", path);
             }
-            catch (Exception ex) { Status.Text = Loc.F("Salvataggio non riuscito: {0}", ex.Message); }
+            catch (Exception ex) { lastSaveError = ex.Message; Status.Text = Loc.F("Salvataggio non riuscito: {0}", ex.Message); }
         }
+
+        string lastSaveError;
 
         /// <summary>Elenco dei profili schermo salvati: lo usano sia la Diagnostica sia la finestra "Profili schermo".</summary>
         string ProfileLines(string prefix = "  ")

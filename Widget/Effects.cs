@@ -18,7 +18,7 @@ namespace GameShelf.Widget
         static readonly Random Rng = new Random();
 
         /// <summary>Avvia l'effetto. Restituisce false se la tessera non ha ancora una dimensione.</summary>
-        public static bool Start(FrameworkElement root, FrameworkElement art, FrameworkElement host, string kind, double cornerLum = -1)
+        public static bool Start(FrameworkElement root, FrameworkElement art, FrameworkElement host, string kind, double cornerLum = -1, bool flip = false)
         {
             Stop(art, host);
             float w = (float)host.ActualWidth, h = (float)host.ActualHeight;
@@ -40,10 +40,15 @@ namespace GameShelf.Widget
                 case "particles": Particles(c, layer, w, h); break;
                 case "rain": Rain(c, layer, w, h); break;
                 case "lightning": Lightning(c, layer, w, h); break;
-                case "wind": Drift(c, root, art, w, h, 1.05f, w * 0.014f, 0, 3.6); Wind(c, layer, w, h); break;
+                case "wind": Drift(c, root, art, w, h, 1.05f, w * 0.014f * (flip ? -1 : 1), 0, 3.6); Wind(c, layer, w, h); break;
                 default: return false;
             }
 
+            if (flip) // "Inverti": l'effetto è specchiato in orizzontale (il Flare arriva così dall'angolo in alto a destra)
+            {
+                layer.CenterPoint = new Vector3(w / 2, h / 2, 0);
+                layer.Scale = new Vector3(-1, 1, 1);
+            }
             ElementCompositionPreview.SetElementChildVisual(host, layer);
             return true;
         }

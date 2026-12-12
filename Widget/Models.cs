@@ -23,7 +23,6 @@ namespace GameShelf.Widget
         public string Cover;     // (non più usato: le copertine le gestisce Covers)
         public string IconPath;  // file da cui estrarre l'icona (opzionale)
         public bool GuessedName; // il nome viene dalla cartella: da correggere col titolo ufficiale
-        public bool UseExeIcon;  // gioco manuale: come icona del client usa quella dell'eseguibile
     }
 
     /// <summary>Dati dell'utente: giochi manuali, nascosti, recenti, aspetto, chiave SteamGridDB.</summary>
@@ -33,7 +32,14 @@ namespace GameShelf.Widget
         public Dictionary<string, string> Titles = new Dictionary<string, string>(); // titoli ufficiali già risolti (id gioco -> titolo)
         public List<Game> Manual = new List<Game>();
         public HashSet<string> Hidden = new HashSet<string>();
-        public HashSet<string> Gifs = new HashSet<string>();   // giochi con una GIF animata scelta dall'utente
+        public HashSet<string> Gifs = new HashSet<string>();   // GIF scelte: "id" (valida per tutti i formati) oppure "id|formato"
+        public Dictionary<string, string> CoverPaths = new Dictionary<string, string>(); // "id|formato" -> percorso dell'immagine scelta
+        public Dictionary<string, string> GifPaths = new Dictionary<string, string>();   // "id" o "id|formato" -> percorso della GIF scelta
+        public HashSet<string> FxFlip = new HashSet<string>();                           // giochi con l'effetto invertito (specchiato in orizzontale)
+        public HashSet<string> NameShown = new HashSet<string>();                       // giochi con il nome sempre visibile sulla tessera
+        public HashSet<string> GifOff = new HashSet<string>();                           // giochi con le GIF disattivate (i file restano salvati)
+        public Dictionary<string, string> IconMode = new Dictionary<string, string>();   // icona del client per gioco: exe | file | client:<nome> (assente = quella predefinita)
+        public Dictionary<string, string> IconFile = new Dictionary<string, string>();   // programma o immagine da cui prendere l'icona (modi exe e file)
         public string EffectAll = "";                          // effetto per tutti i giochi senza una scelta propria ("" = nessuno)
         public Dictionary<string, string> Effects = new Dictionary<string, string>(); // scelta per gioco: shine | zoom | breath | fog | particles | none
         public Dictionary<string, long> Recent = new Dictionary<string, long>();
@@ -47,6 +53,7 @@ namespace GameShelf.Widget
         public string BadgeCorner = "tl";        // angolo dell'icona del client: tl | tr | bl | br | none
         public bool DiagOff;                     // diagnostica (registro degli eventi di input) disattivata dall'utente
         public string Lang;                      // it | en (vuoto = lingua di Windows)
+        public Dictionary<string, string> Shortcuts = new Dictionary<string, string>(); // scorciatoie: "kb|pad|ms:azione" -> tasto ("" = tolto; assente = predefinito)
 
         // Aspetto
         public double TileScale = 1.0;           // 0.6 .. 4.0 (valore in uso: quello del profilo dello schermo corrente)
@@ -124,7 +131,35 @@ namespace GameShelf.Widget
         };
 
         // Client mostrato nel badge: per i giochi manuali con un indirizzo lo si ricava dallo schema (steam://, uplay://…)
-        string BadgeSrc => G.Source == "manual" ? ClientFromUrl(G.Kind == "uri" ? G.Target : null) : G.Source ?? "";
+        // (con una scelta "client:<nome>" in Avanzate vale quella)
+        string BadgeSrc
+        {
+            get
+            {
+                var m = IconMode;
+                if (m != null && m.StartsWith("client:")) return m.Substring(7);
+                return G.Source == "manual" ? ClientFromUrl(G.Kind == "uri" ? G.Target : null) : G.Source ?? "";
+            }
+        }
+
+        // Icona del client: none (nascosta) | file | client:<nome> se scelto in Avanzate; altrimenti, per un gioco manuale con un programma, quella del programma ("exe"); null = il client del gioco
+        string IconMode
+        {
+            get
+            {
+                if (ViewState.User != null && ViewState.User.IconMode.TryGetValue(G.Id, out var m) && !string.IsNullOrEmpty(m)) return m;
+                return G.Source == "manual" && G.Kind == "exe" && !string.IsNullOrEmpty(G.IconPath) ? "exe" : null;
+            }
+        }
+        string IconSourcePath
+        {
+            get
+            {
+                string p = null;
+                ViewState.User?.IconFile.TryGetValue(G.Id, out p);
+                return !string.IsNullOrEmpty(p) ? p : IconMode == "exe" ? G.IconPath : null;
+            }
+        }
 
         static string ClientFromUrl(string url)
         {
@@ -160,18 +195,18 @@ namespace GameShelf.Widget
 
         // Se il client è installato mostro la sua icona reale; altrimenti ripiego sulla lettera.
         // Pennelli e immagini si creano qui, nella finestra che li usa (widget e finestra desktop hanno thread diversi).
-        // (con l'opzione "icona dell'eseguibile" si mostra quella, appena è stata estratta)
-        ImageSource exeIcon;
+        // (con un'icona scelta in Avanzate, da programma o da file, si mostra quella appena è stata estratta)
+        ImageSource customIcon;
         bool HasClientIcon => ViewState.ClientIcons.Contains(BadgeSrc);
-        bool ShowIcon => (G.UseExeIcon && exeIcon != null) || HasClientIcon;
-        public ImageSource BadgeIcon => G.UseExeIcon && exeIcon != null ? exeIcon
+        bool ShowIcon => customIcon != null || HasClientIcon;
+        public ImageSource BadgeIcon => customIcon != null ? customIcon
             : HasClientIcon ? new BitmapImage(new Uri("ms-appdata:///local/clients/" + BadgeSrc + ".png")) { DecodePixelWidth = 48 }
             : null;
         public Visibility IconVisibility => ShowIcon ? Visibility.Visible : Visibility.Collapsed;
         public Visibility LetterVisibility => ShowIcon ? Visibility.Collapsed : Visibility.Visible;
         public Brush BadgeBrush => ShowIcon ? new SolidColorBrush(Colors.Transparent)
             : (BadgeColors.TryGetValue(BadgeSrc, out var c) ? new SolidColorBrush(c) : null);
-        public Visibility BadgeVisibility => (!ShowIcon && BadgeText.Length == 0) || Corner == "none" ? Visibility.Collapsed : Visibility.Visible;
+        public Visibility BadgeVisibility => (!ShowIcon && BadgeText.Length == 0) || Corner == "none" || IconMode == "none" ? Visibility.Collapsed : Visibility.Visible;
 
         string Corner => ViewState.User?.BadgeCorner ?? "tl";
         public HorizontalAlignment BadgeH => Corner.EndsWith("r") ? HorizontalAlignment.Right : HorizontalAlignment.Left;
@@ -182,8 +217,11 @@ namespace GameShelf.Widget
         public double IconSize => Math.Max(24, Math.Round(40 * ViewState.Scale));
 
         // GIF scelta per questo gioco (si anima solo mentre il gioco è selezionato)
-        public bool HasGif => ViewState.User?.Gifs.Contains(G.Id) == true;
-        public Uri GifUri => new Uri("ms-appdata:///local/gifs/" + Store.Safe(G.Id) + ".gif");
+        string GifKey => ViewState.User == null || ViewState.User.GifOff.Contains(G.Id) ? null
+            : ViewState.User.Gifs.Contains(G.Id + "|" + ViewState.Format) ? G.Id + "|" + ViewState.Format
+            : ViewState.User.Gifs.Contains(G.Id) ? G.Id : null;
+        public bool HasGif => GifKey != null;
+        public Uri GifUri => new Uri("ms-appdata:///local/gifs/" + Store.Safe(GifKey ?? G.Id) + ".gif");
 
         public void RaiseSize()
         {
@@ -210,14 +248,14 @@ namespace GameShelf.Widget
 
         int DecodeWidth() => (int)Math.Ceiling(TileWidth * 1.5); // niente decodifica a piena risoluzione: meno RAM
 
-        /// <summary>Luminosità (0-1) dell'angolo in alto a sinistra della copertina; -1 finché non è misurata. Serve all'effetto Flare.</summary>
-        public double CornerLum = -1;
+        /// <summary>Luminosità (0-1) dell'angolo in alto a sinistra della copertina (a destra per l'effetto invertito); -1 finché non è misurata. Serve all'effetto Flare.</summary>
+        public double CornerLum = -1, CornerLumRight = -1;
         Task lumTask;
         public Task EnsureLumAsync() => CornerLum >= 0 ? Task.CompletedTask : (lumTask ?? (lumTask = MeasureLumAsync()));
 
         async Task MeasureLumAsync()
         {
-            double lum = 0.4; // senza misura (GIF, errori) un valore medio
+            double lum = 0.4, lumR = 0.4; // senza misura (GIF, errori) un valore medio
             try
             {
                 if (!HasGif)
@@ -232,19 +270,24 @@ namespace GameShelf.Widget
                                 new Windows.Graphics.Imaging.BitmapTransform { ScaledWidth = 20, ScaledHeight = 20 },
                                 Windows.Graphics.Imaging.ExifOrientationMode.IgnoreExifOrientation, Windows.Graphics.Imaging.ColorManagementMode.DoNotColorManage);
                             var px = data.DetachPixelData();
-                            double sum = 0; int n = 0;
-                            for (int y = 0; y < 9; y++)
-                                for (int x = 0; x < 9; x++)
-                                {
-                                    int i = (y * 20 + x) * 4;
-                                    sum += (0.2126 * px[i + 2] + 0.7152 * px[i + 1] + 0.0722 * px[i]) / 255.0;
-                                    n++;
-                                }
-                            lum = sum / n;
+                            double CornerAt(int x0)
+                            {
+                                double sum = 0; int n = 0;
+                                for (int y = 0; y < 9; y++)
+                                    for (int x = x0; x < x0 + 9; x++)
+                                    {
+                                        int i = (y * 20 + x) * 4;
+                                        sum += (0.2126 * px[i + 2] + 0.7152 * px[i + 1] + 0.0722 * px[i]) / 255.0;
+                                        n++;
+                                    }
+                                return sum / n;
+                            }
+                            lum = CornerAt(0); lumR = CornerAt(11);
                         }
                 }
             }
             catch { }
+            CornerLumRight = lumR;
             CornerLum = lum;
         }
 
@@ -254,9 +297,10 @@ namespace GameShelf.Widget
             loaded = true;
             try
             {
-                if (G.UseExeIcon && !string.IsNullOrEmpty(G.IconPath))
+                var iconPath = IconMode == "exe" || IconMode == "file" ? IconSourcePath : null;
+                if (!string.IsNullOrEmpty(iconPath))
                 {
-                    exeIcon = await Store.IconAsync(G);
+                    customIcon = await Store.BadgeIconAsync(G.Id, iconPath);
                     foreach (var n in new[] { nameof(BadgeIcon), nameof(IconVisibility), nameof(LetterVisibility), nameof(BadgeBrush), nameof(BadgeVisibility) }) Raise(n);
                 }
 

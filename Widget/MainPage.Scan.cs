@@ -87,8 +87,9 @@ namespace GameShelf.Widget
                 var keep = found.Select(g => g.Id).Concat(user.Manual.Select(g => g.Id)).ToList();
                 await Covers.PruneAsync(keep, src => src == "manual" || On(src));
                 bool Gone(string id) => !keep.Contains(id) && (id.StartsWith("manual:") || On(id.Split(':')[0]));
-                var stale = user.Gifs.Where(Gone).ToList();
-                foreach (var id in stale) { user.Gifs.Remove(id); await Store.DeleteGifAsync(id); }
+                var stale = user.Gifs.Concat(user.GifPaths.Keys).Concat(user.CoverPaths.Keys).Concat(user.GifOff).Concat(user.IconMode.Keys).Concat(user.NameShown).Concat(user.FxFlip)
+                    .Select(k => k.Split('|')[0]).Distinct().Where(Gone).ToList();
+                foreach (var id in stale) await ForgetCustomAsync(id);
                 var staleFx = user.Effects.Keys.Where(Gone).ToList();
                 foreach (var id in staleFx) user.Effects.Remove(id);
                 if (stale.Count > 0 || staleFx.Count > 0) await SaveUser();
@@ -109,6 +110,17 @@ namespace GameShelf.Widget
             else if (!lastScanFailed) scanRetries = 0;
         }
 
+        /// <summary>
+        /// Prima di una finestra di sistema (scelta file, salvataggio) nascondo la Game Bar, così la finestra non resta dietro o sopra
+        /// la Game Bar ancora aperta e il widget non resta in attesa di una finestra che l'utente non vede.
+        /// </summary>
+        async Task HideBarForDialogAsync()
+        {
+            if (!windowActive) return;
+            try { await HelperBridge.SendAsync(new { cmd = "closebar" }); } catch { }
+            await Task.Delay(350);
+        }
+
         async void DoClearCache()
         {
             await Covers.ClearAllAsync();
@@ -116,59 +128,6 @@ namespace GameShelf.Widget
             Rebuild();
             Rebuild();
             Status.Text = Loc.T("Cache svuotata");
-        }
-
-        async void ExportManual_Click(object s, RoutedEventArgs e)
-        {
-            try
-            {
-                var sb = new System.Text.StringBuilder(Loc.T(ManualHeader));
-                string clean(string t) => (t ?? "").Replace("|", "/").Replace("\r", " ").Replace("\n", " ").Trim();
-                foreach (var g in user.Manual)
-                    sb.Append(clean(g.Name)).Append(" | ").Append(clean(g.Target)).Append(" | ").Append(clean(g.Args)).Append("\r\n");
-                var r = await HelperBridge.SendAsync(new { cmd = "savetext", name = "GameShelf-giochi.txt", text = sb.ToString() });
-                var path = (string)r["path"];
-                Status.Text = string.IsNullOrEmpty(path) ? "" : Loc.F("{0} giochi esportati", user.Manual.Count);
-            }
-            catch (Exception ex) { Status.Text = Loc.F("Esportazione non riuscita: {0}", ex.Message); }
-        }
-
-        async void ImportManual_Click(object s, RoutedEventArgs e)
-        {
-            try
-            {
-                var r = await HelperBridge.SendAsync(new { cmd = "opentext" });
-                var text = (string)r["text"];
-                if (string.IsNullOrEmpty(text)) return;
-
-                int added = 0, updated = 0;
-                foreach (var raw in text.Split('\n'))
-                {
-                    var line = raw.Trim();
-                    if (line.Length == 0 || line.StartsWith("#")) continue;
-                    var p = line.Split('|').Select(x => x.Trim().Trim('"')).ToArray();
-                    if (p.Length < 2 || p[1].Length == 0) continue;
-                    string target = p[1], args = p.Length > 2 ? p[2] : "";
-                    string name = p[0].Length > 0 ? p[0] : System.IO.Path.GetFileNameWithoutExtension(target);
-                    bool isUri = Regex.IsMatch(target, @"^[a-zA-Z][a-zA-Z0-9+.\-]+://");
-
-                    var existing = user.Manual.FirstOrDefault(x => string.Equals(x.Target, target, StringComparison.OrdinalIgnoreCase) && string.Equals(x.Args ?? "", args, StringComparison.OrdinalIgnoreCase));
-                    var game = new Game
-                    {
-                        Id = existing?.Id ?? "manual:" + Guid.NewGuid().ToString("N"),
-                        Name = name, Source = "manual", Kind = isUri ? "uri" : "exe",
-                        Target = target, Args = args, IconPath = isUri ? null : target
-                    };
-                    user.Manual.RemoveAll(x => x.Id == game.Id);
-                    user.Manual.Add(game);
-                    vms.Remove(game.Id);
-                    if (existing == null) added++; else updated++;
-                }
-                await SaveUser();
-                Rebuild();
-                Status.Text = Loc.F("{0} giochi aggiunti, {1} aggiornati", added, updated);
-            }
-            catch (Exception ex) { Status.Text = Loc.F("Importazione non riuscita: {0}", ex.Message); }
         }
 
         async void Refresh_Click(object s, RoutedEventArgs e)

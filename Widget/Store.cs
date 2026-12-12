@@ -55,7 +55,6 @@ namespace GameShelf.Widget
         public static string Safe(string id) =>
             string.Concat((id ?? "").Select(c => char.IsLetterOrDigit(c) ? c : '_'));
 
-        /// <summary>Icona estratta dall'exe tramite helper, con cache su disco.</summary>
         /// <summary>Icone dei client (Steam, Epic, GOG, Ubisoft, EA) lette dagli eseguibili installati sul PC; salvate in cache.</summary>
         public static async Task LoadClientIconsAsync(bool askHelper)
         {
@@ -81,15 +80,30 @@ namespace GameShelf.Widget
                 if (await dir.TryGetItemAsync(src + ".png") is StorageFile) ViewState.ClientIcons.Add(src);
         }
 
-        public static async Task<ImageSource> IconAsync(Game g)
+        /// <summary>Icona del gioco (estratta dal suo file), con cache su disco.</summary>
+        public static Task<ImageSource> IconAsync(Game g) => CachedIconAsync(Safe(g.Id) + ".png", g.IconPath);
+
+        /// <summary>Icona scelta in Avanzate per il badge del client (da un programma o da un'immagine), con cache su disco.</summary>
+        public static Task<ImageSource> BadgeIconAsync(string id, string path) => CachedIconAsync("badge_" + Safe(id) + ".png", path);
+
+        public static async Task DeleteBadgeIconAsync(string id)
+        {
+            try
+            {
+                var dir = await Folder.CreateFolderAsync("icons", CreationCollisionOption.OpenIfExists);
+                if (await dir.TryGetItemAsync("badge_" + Safe(id) + ".png") is StorageFile f) await f.DeleteAsync();
+            }
+            catch { }
+        }
+
+        static async Task<ImageSource> CachedIconAsync(string safe, string path)
         {
             var dir = await Folder.CreateFolderAsync("icons", CreationCollisionOption.OpenIfExists);
-            var safe = Safe(g.Id) + ".png";
 
             var file = await dir.TryGetItemAsync(safe) as StorageFile;
             if (file == null)
             {
-                var r = await HelperBridge.SendAsync(new { cmd = "icon", path = g.IconPath });
+                var r = await HelperBridge.SendAsync(new { cmd = "icon", path });
                 var b64 = (string)r["png"];
                 if (string.IsNullOrEmpty(b64)) return null;
                 file = await dir.CreateFileAsync(safe, CreationCollisionOption.ReplaceExisting);

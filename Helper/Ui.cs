@@ -91,9 +91,10 @@ namespace GameShelf.Helper
             {
                 using (var dlg = new SaveFileDialog
                 {
-                    Title = "Esporta giochi aggiunti a mano",
+                    Title = "Esporta",
                     FileName = fileName,
-                    Filter = "File di testo (*.txt)|*.txt",
+                    Filter = fileName != null && fileName.EndsWith(".json", StringComparison.OrdinalIgnoreCase)
+                        ? "File GameShelf (*.json)|*.json" : "File di testo (*.txt)|*.txt",
                     OverwritePrompt = true
                 })
                 {
@@ -124,8 +125,8 @@ namespace GameShelf.Helper
             {
                 using (var dlg = new OpenFileDialog
                 {
-                    Title = "Importa giochi aggiunti a mano",
-                    Filter = "File di testo (*.txt)|*.txt|Tutti i file|*.*",
+                    Title = "Importa",
+                    Filter = "File GameShelf (*.json;*.txt)|*.json;*.txt|Tutti i file|*.*",
                     CheckFileExists = true
                 })
                     return dlg.ShowDialog(owner) == DialogResult.OK ? File.ReadAllText(dlg.FileName, System.Text.Encoding.UTF8) : null;
@@ -154,45 +155,50 @@ namespace GameShelf.Helper
             });
         }
 
-        /// <summary>Sceglie un'immagine, la ridimensiona (max 900 px sul lato lungo) e restituisce un JPEG in base64.</summary>
-        public static string PickImageBase64()
+        const string ImageFilter = "Immagini (PNG, JPG, BMP, GIF)|*.png;*.jpg;*.jpeg;*.bmp;*.gif|Tutti i file|*.*";
+        const string IconFilter = "Programmi e immagini (EXE, ICO, PNG, JPG)|*.exe;*.ico;*.png;*.jpg;*.jpeg|Tutti i file|*.*";
+        const string ExeFilter = "Programmi (*.exe)|*.exe|Tutti i file|*.*";
+
+        // Le finestre di scelta restituiscono solo il percorso: il contenuto si legge dopo con ImageBase64 / GifBase64.
+        public static string PickImagePath() => PickFile("Scegli la copertina", ImageFilter, file => file);
+        public static string PickIconPath() => PickFile("Scegli il file da cui prendere l'icona", IconFilter, file => file);
+        public static string PickExePath() => PickFile("Scegli il programma", ExeFilter, file => file);
+
+        public static string ImageBase64(string file)
         {
-            return PickFile("Scegli la copertina", "Immagini (PNG, JPG, BMP, GIF)|*.png;*.jpg;*.jpeg;*.bmp;*.gif|Tutti i file|*.*", file =>
+            using (var src = Image.FromFile(file))
             {
-                using (var src = Image.FromFile(file))
+                double k = Math.Min(1.0, 900.0 / Math.Max(src.Width, src.Height));
+                int w = Math.Max(1, (int)(src.Width * k)), h = Math.Max(1, (int)(src.Height * k));
+                using (var bmp = new Bitmap(w, h))
                 {
-                    double k = Math.Min(1.0, 900.0 / Math.Max(src.Width, src.Height));
-                    int w = Math.Max(1, (int)(src.Width * k)), h = Math.Max(1, (int)(src.Height * k));
-                    using (var bmp = new Bitmap(w, h))
+                    using (var g = Graphics.FromImage(bmp))
                     {
-                        using (var g = Graphics.FromImage(bmp))
-                        {
-                            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-                            g.DrawImage(src, 0, 0, w, h);
-                        }
-                        var jpeg = ImageCodecInfo.GetImageEncoders().First(c => c.MimeType == "image/jpeg");
-                        using (var ps = new EncoderParameters(1))
-                        using (var ms = new MemoryStream())
-                        {
-                            ps.Param[0] = new EncoderParameter(Encoder.Quality, 90L);
-                            bmp.Save(ms, jpeg, ps);
-                            return Convert.ToBase64String(ms.ToArray());
-                        }
+                        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                        g.DrawImage(src, 0, 0, w, h);
+                    }
+                    var jpeg = ImageCodecInfo.GetImageEncoders().First(c => c.MimeType == "image/jpeg");
+                    using (var ps = new EncoderParameters(1))
+                    using (var ms = new MemoryStream())
+                    {
+                        ps.Param[0] = new EncoderParameter(Encoder.Quality, 90L);
+                        bmp.Save(ms, jpeg, ps);
+                        return Convert.ToBase64String(ms.ToArray());
                     }
                 }
-            });
+            }
         }
 
         const long MaxGifBytes = 8L * 1024 * 1024;
 
         /// <summary>Sceglie una GIF animata e la restituisce così com'è (senza ricomprimerla) in base64.</summary>
-        public static string PickGifBase64()
+
+        public static string PickGifPath() => PickFile("Scegli la GIF animata", "GIF animata (*.gif)|*.gif", file => file);
+
+        public static string GifBase64(string file)
         {
-            return PickFile("Scegli la GIF animata", "GIF animata (*.gif)|*.gif", file =>
-            {
-                if (new FileInfo(file).Length > MaxGifBytes) throw new InvalidOperationException("La GIF supera gli 8 MB: scegline una più leggera.");
-                return Convert.ToBase64String(File.ReadAllBytes(file));
-            });
+            if (new FileInfo(file).Length > MaxGifBytes) throw new InvalidOperationException("La GIF supera gli 8 MB: scegline una più leggera.");
+            return Convert.ToBase64String(File.ReadAllBytes(file));
         }
     }
 }

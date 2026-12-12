@@ -157,6 +157,30 @@ namespace GameShelf.Helper
             return list;
         }
 
+        /// <summary>Elenca (nomi e dimensioni) il contenuto di una cartella fino alla profondità indicata, per la diagnostica.</summary>
+        static void DumpTree(string root, int depth, int max, List<string> diag, string prefix)
+        {
+            try
+            {
+                if (!Directory.Exists(root)) { diag.Add(prefix + "assente: " + root); return; }
+                diag.Add(prefix + root);
+                int n = 0;
+                void Walk(string dir, int level)
+                {
+                    foreach (var entry in Directory.EnumerateFileSystemEntries(dir))
+                    {
+                        if (n++ >= max) return;
+                        bool isDir = Directory.Exists(entry);
+                        diag.Add(prefix + "  " + new string(' ', level * 2) + Path.GetFileName(entry) + (isDir ? "\\" : " (" + new FileInfo(entry).Length + " B)"));
+                        if (isDir && level < depth - 1) Walk(entry, level + 1);
+                    }
+                }
+                Walk(root, 0);
+                if (n > max) diag.Add(prefix + "  … (elenco troncato)");
+            }
+            catch (Exception ex) { diag.Add(prefix + "non leggibile - " + ex.Message); }
+        }
+
         /// <summary>Nome app (AppNameString) dal manifest binario di Epic: intestazione, dati (spesso compressi con zlib), poi FString.</summary>
         static string ManifestAppName(string path)
         {
@@ -201,6 +225,11 @@ namespace GameShelf.Helper
 
             var epicExe = ProtocolExe("com.epicgames.launcher");
             diag.Add("epic: launcher " + (epicExe ?? "non registrato nel sistema"));
+
+            // La nuova versione del launcher (anteprima, cartella "com.epicgames.eglv2") non ha una struttura documentata:
+            // finché non la conosciamo, la diagnostica ne elenca il contenuto (solo nomi e dimensioni) per capire dove tiene i giochi installati.
+            DumpTree(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "com.epicgames.eglv2"), 3, 80, diag, "epic: eglv2 ");
+            DumpTree(Path.Combine(programData, "Epic"), 2, 40, diag, "epic: ProgramData ");
 
             // cartella di installazione predefinita scelta nel launcher
             try
@@ -258,6 +287,12 @@ namespace GameShelf.Helper
                         // DLC: puntano a un altro gioco principale e non sono categorizzati come giochi
                         if (!string.IsNullOrEmpty(main) && !string.Equals(main, app, StringComparison.OrdinalIgnoreCase) && (cats == null || !cats.Contains("games"))) continue;
                         var loc = (string)j["InstallLocation"];
+                        // manifest residuo di un gioco disinstallato (restano nelle cartelle di scansione di Epic): la cartella non c'è più
+                        if (!string.IsNullOrEmpty(loc) && !Directory.Exists(loc))
+                        {
+                            diag.Add("epic: ignorato (cartella non più presente): " + ((string)j["DisplayName"] ?? app) + " - " + loc);
+                            continue;
+                        }
                         if (!string.IsNullOrEmpty(loc))
                         {
                             var parent = Path.GetDirectoryName(loc.TrimEnd('\\'));
@@ -321,14 +356,19 @@ namespace GameShelf.Helper
             foreach (var dir in Markers(diag).Epic)
             {
                 int before = found.Count;
+                int returned = 0; // giochi descritti dal .egstore, anche se già trovati dai manifest
                 try
                 {
                     foreach (var g in EgStoreGames(dir))
+                    {
+                        returned++;
                         if (!found.ContainsKey(g.Id)) { g.GuessedName = true; found[g.Id] = g; nStore++; }
+                    }
                 }
                 catch (Exception ex) { diag.Add("epic: " + dir + " - " + ex.Message); }
 
-                bool already = found.Values.Any(x => x.IconPath != null && x.IconPath.StartsWith(dir, StringComparison.OrdinalIgnoreCase));
+                string ndir = NormPath(dir) + "\\";
+                bool already = returned > 0 || found.Values.Any(x => x.IconPath != null && (NormPath(x.IconPath) + "\\").StartsWith(ndir, StringComparison.OrdinalIgnoreCase));
                 if (Regex.IsMatch(Path.GetFileName(dir) ?? "", @"Online Services|Launcher|Epic Games$", RegexOptions.IgnoreCase)) continue; // componenti di Epic, non giochi
                 if (found.Count == before && !already)
                 {
@@ -362,9 +402,26 @@ namespace GameShelf.Helper
             }
 
             diag.Add("epic: da manifest " + nItem + ", da LauncherInstalled.dat +" + nDat + ", da .egstore +" + nStore);
-            foreach (var g in found.Values) diag.Add("epic: " + g.Name + " -> " + g.Kind + " " + g.Target);
-            return found.Values.ToList();
+
+            // Lo stesso gioco può arrivare da fonti diverse con nomi interni diversi: stesso eseguibile = stesso gioco (resta il primo, più affidabile)
+            var result = new List<Game>();
+            var byExe = new Dictionary<string, Game>(StringComparer.OrdinalIgnoreCase);
+            foreach (var g in found.Values)
+            {
+                string key = g.IconPath != null ? NormPath(g.IconPath) : null;
+                if (key != null && byExe.TryGetValue(key, out var first))
+                {
+                    diag.Add("epic: doppione ignorato: " + g.Name + " (" + g.Id + ") = " + first.Name + " (" + first.Id + ")");
+                    continue;
+                }
+                if (key != null) byExe[key] = g;
+                result.Add(g);
+            }
+            foreach (var g in result) diag.Add("epic: " + g.Name + " -> " + g.Kind + " " + g.Target);
+            return result;
         }
+
+        static string NormPath(string p) => (p ?? "").Replace('/', '\\').TrimEnd('\\').ToLowerInvariant();
 
         // ------------------------------------------------------------------ GOG
         static IEnumerable<Game> Gog()
@@ -857,6 +914,31 @@ namespace GameShelf.Helper
         {
             path = Env(path);
             if (string.IsNullOrEmpty(path) || !File.Exists(path)) return null;
+            string ext = Path.GetExtension(path).ToLowerInvariant();
+            if (ext == ".png" || ext == ".jpg" || ext == ".jpeg")
+            {
+                // immagine scelta come icona: la porto a 64 px, così resta leggera
+                using (var img = Image.FromFile(path))
+                using (var bmp = new Bitmap(64, 64))
+                using (var gr = Graphics.FromImage(bmp))
+                using (var ms = new MemoryStream())
+                {
+                    gr.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                    double k = Math.Min(64.0 / img.Width, 64.0 / img.Height);
+                    int w = Math.Max(1, (int)(img.Width * k)), h = Math.Max(1, (int)(img.Height * k));
+                    gr.DrawImage(img, (64 - w) / 2, (64 - h) / 2, w, h);
+                    bmp.Save(ms, ImageFormat.Png);
+                    return Convert.ToBase64String(ms.ToArray());
+                }
+            }
+            if (ext == ".ico")
+                using (var ico = new Icon(path, 64, 64))
+                using (var bmp = ico.ToBitmap())
+                using (var ms = new MemoryStream())
+                {
+                    bmp.Save(ms, ImageFormat.Png);
+                    return Convert.ToBase64String(ms.ToArray());
+                }
             using (var icon = Icon.ExtractAssociatedIcon(path))
             {
                 if (icon == null) return null;

@@ -62,6 +62,9 @@
     <Compile Include="MainPage.Scan.cs" />
     <Compile Include="MainPage.Profiles.cs" />
     <Compile Include="MainPage.Drawer.cs" />
+    <Compile Include="MainPage.Shortcuts.cs" />
+    <Compile Include="MainPage.Update.cs" />
+    <Compile Include="MainPage.Backup.cs" />
     <Compile Include="Models.cs" />
     <Compile Include="Effects.cs" />
     <Compile Include="Loc.cs" />

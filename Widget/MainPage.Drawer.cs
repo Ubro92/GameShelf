@@ -17,12 +17,12 @@ namespace GameShelf.Widget
     /// <summary>Menu laterale (☰): un pannello dentro la finestra del widget, con sottopagine a scorrimento.</summary>
     public sealed partial class MainPage
     {
-        enum DK { Section, Action, Toggle, Nav, Option }
+        enum DK { Section, Action, Toggle, Nav, Option, Slot }
 
         class DItem
         {
             public DK Kind;
-            public string Text, Glyph, Page;
+            public string Text, Glyph, Page, Sub;
             public Func<string> Value;
             public Func<bool> On, Enabled;
             public Action Do;
@@ -90,7 +90,12 @@ namespace GameShelf.Widget
                 case "diag": return Loc.T("Diagnostica");
                 case "restart": return Loc.T("Riavvia Game Bar");
                 case "profiles": return Loc.T("Profili schermo");
+                case "shortcuts": return Loc.T("Scorciatoie");
+                case "update": return Loc.T("Aggiornamenti");
+                case "updatedetail": return updSel == null ? Loc.T("Aggiornamenti") : VersionOf(updSel.Build) + (updSel.Beta ? " (beta)" : "");
                 case "clearcache": return Loc.T("Svuota cache");
+                case "export": return Loc.T("Esporta lista giochi");
+                case "import": return Loc.T("Importa lista giochi");
                 default: return Loc.T("Menu");
             }
         }
@@ -118,8 +123,10 @@ namespace GameShelf.Widget
                     l.Add(DAct(Loc.T("Copertine online (SteamGridDB)"), "", () => RunAction(() => Sgdb_Click(null, null))));
                     l.Add(DSec(Loc.T("Strumenti")));
                     l.Add(DNav(Loc.T("Dati e cache"), "", "data"));
+                    l.Add(DNav(Loc.T("Scorciatoie"), "\uE765", "shortcuts"));
                     l.Add(DNav(Loc.T("Profili schermo"), "", "profiles"));
                     l.Add(DNav(Loc.T("Diagnostica"), "", "diag"));
+                    l.Add(DNav(Loc.T("Controlla aggiornamenti"), "\uE895", "update"));
                     l.Add(DNav(Loc.T("Riavvia Game Bar"), "", "restart"));
                     break;
                 case "sources":
@@ -146,8 +153,8 @@ namespace GameShelf.Widget
                     foreach (var f in LangList) { var t = f.Tag; l.Add(DOpt(f.Name, () => Loc.Lang == t, () => Lang_Click(TagItem(t), null))); }
                     break;
                 case "data":
-                    l.Add(DAct(Loc.T("Esporta lista giochi"), null, () => RunAction(() => ExportManual_Click(null, null))));
-                    l.Add(DAct(Loc.T("Importa lista giochi"), null, () => RunAction(() => ImportManual_Click(null, null))));
+                    l.Add(DNav(Loc.T("Esporta lista giochi"), null, "export"));
+                    l.Add(DNav(Loc.T("Importa lista giochi"), null, "import"));
                     l.Add(DNav(Loc.T("Svuota cache"), null, "clearcache"));
                     break;
             }
@@ -210,6 +217,8 @@ namespace GameShelf.Widget
         {
             if (!drawerOpen) return;
             drawerOpen = false;
+            CancelCapture(false, null);
+            updChecked = false; // alla prossima apertura il controllo riparte
             StopDiagTimer();
             modal = Math.Max(0, modal - 1);
             if (winDirty) CommitWindowSize();
@@ -222,6 +231,8 @@ namespace GameShelf.Widget
             navIndex.Add(fromIndex);
             navScroll.Add(DrawerScroll.VerticalOffset);
             pageStack.Add(page);
+            if (page == "export") backupInit = false;
+            if (page == "import") importDoc = null;
             PageAnim(1);
             RenderDrawerPage(-1);
         }
@@ -255,6 +266,7 @@ namespace GameShelf.Widget
             bool noFocus = auto && focus < 0;
             double off = scroll ?? (focus == -1 && !auto ? 0 : DrawerScroll.VerticalOffset);
 
+            if (page != "shortcuts") CancelCapture(false, null);
             StopDiagTimer();
             int prevNav = navIdx;
             if (prevNav >= 0 && prevNav < navList.Count) PaintNav(navList[prevNav], false); // niente evidenziazioni rimaste sugli elementi riusati (pagina Dimensione)
@@ -283,7 +295,12 @@ namespace GameShelf.Widget
             else if (page == "diag") BuildDiagPage();
             else if (page == "restart") BuildRestartPage();
             else if (page == "profiles") BuildProfilesPage();
+            else if (page == "shortcuts") BuildShortcutsPage();
+            else if (page == "update") BuildUpdatePage();
+            else if (page == "updatedetail") BuildUpdateDetailPage();
             else if (page == "clearcache") BuildClearCachePage();
+            else if (page == "export") BuildExportPage();
+            else if (page == "import") BuildImportPage();
             else
             {
                 foreach (var it in DrawerItems(page))
@@ -302,7 +319,7 @@ namespace GameShelf.Widget
             int want;
             if (noFocus) want = Math.Max(0, prevNav);
             else if (onSize || drawerRows.Count == 0) want = 0;
-            else want = focus >= 0 ? Math.Min(focus, drawerRows.Count - 1) : selected >= 0 ? selected : 0;
+            else want = focus >= 0 ? Math.Min(focus, navList.Count - 1) : selected >= 0 ? selected : 0;
             SetNav(want);
         }
 
@@ -413,6 +430,8 @@ namespace GameShelf.Widget
             }
         }
 
+        static Panel RowOf(Control c) => c?.Parent is StackPanel sp && sp.Orientation == Orientation.Horizontal ? sp : null;
+
         /// <summary>Tasti con il menu aperto. true se usati.</summary>
         bool DrawerNavKey(VirtualKey key)
         {
@@ -428,8 +447,25 @@ namespace GameShelf.Widget
                     else SetNav(navIdx + (dir == FocusNavigationDirection.Right ? 1 : -1));
                     return true;
                 }
-                if (vert) SetNav(navIdx + (dir == FocusNavigationDirection.Down ? 1 : -1));
-                return true; // anche sinistra/destra sulle righe: non devono passare alla Game Bar
+                // pulsanti affiancati (Dimensione: «Icone predefinite» e «Fatto»): sinistra/destra passano da uno all'altro, su/giù saltano oltre la riga
+                var row = RowOf(cur);
+                if (!vert)
+                {
+                    if (row != null)
+                    {
+                        int n = navIdx + (dir == FocusNavigationDirection.Right ? 1 : -1);
+                        if (n >= 0 && n < navList.Count && RowOf(navList[n]) == row) SetNav(n);
+                    }
+                    return true; // anche sinistra/destra sulle righe: non devono passare alla Game Bar
+                }
+                int d = dir == FocusNavigationDirection.Down ? 1 : -1;
+                int j = navIdx + d;
+                while (row != null && j >= 0 && j < navList.Count && RowOf(navList[j]) == row) j += d;
+                if (j < 0 || j >= navList.Count) return true;
+                var rj = RowOf(navList[j]);
+                if (rj != null && d < 0) while (j > 0 && RowOf(navList[j - 1]) == rj) j--; // salendo su una riga di pulsanti si arriva al primo
+                SetNav(j);
+                return true;
             }
             switch (key)
             {
@@ -486,9 +522,9 @@ namespace GameShelf.Widget
                 diagTimer.Tick += (s, e) => { var t = BuildDiagText(); if (t != box.Text) box.Text = t; };
                 diagTimer.Start();
             }
-            var copy = FooterButton(Loc.T("Copia"), () => { _ = CopyTextAsync(BuildDiagText()); Flash(copyBtn, Loc.T("Copiato")); }, !off);
+            var copy = FooterButton(Loc.T("Copia"), async () => { var err = await CopyTextAsync(BuildDiagText()); Flash(copyBtn, err == null ? Loc.T("Copiato") : Loc.T("Non riuscito")); }, !off);
             copyBtn = copy;
-            var save = FooterButton(Loc.T("Salva"), async () => { await SaveDiagAsync(); Flash(saveBtn, Loc.T("Salvato")); }, !off);
+            var save = FooterButton(Loc.T("Salva"), async () => { await SaveDiagAsync(); Flash(saveBtn, lastSaveError == null ? Loc.T("Salvato") : Loc.T("Non riuscito")); }, !off);
             saveBtn = save;
             FooterButton(Loc.T(off ? "Attiva" : "Disattiva"), () => { DiagToggle_Click(null, null); RenderDrawerPage(0); });
         }
@@ -577,18 +613,32 @@ namespace GameShelf.Widget
                 TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis,
                 FontWeight = optOn ? Windows.UI.Text.FontWeights.SemiBold : Windows.UI.Text.FontWeights.Normal
             };
+            if (!string.IsNullOrEmpty(it.Sub))
+            {
+                tx.Inlines.Add(new Windows.UI.Xaml.Documents.LineBreak());
+                tx.Inlines.Add(new Windows.UI.Xaml.Documents.Run { Text = it.Sub, FontSize = 12, FontWeight = Windows.UI.Text.FontWeights.Normal });
+            }
             Grid.SetColumn(tx, 1);
             g.Children.Add(tx);
 
-            if (it.Kind == DK.Nav)
+            if (it.Kind == DK.Nav || it.Kind == DK.Slot)
             {
                 string v = it.Value?.Invoke();
                 if (!string.IsNullOrEmpty(v))
                 {
-                    var val = new TextBlock { Text = v, FontSize = 13, Opacity = 0.6, MaxWidth = 130, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+                    bool slot = it.Kind == DK.Slot, set = slot && it.On != null && it.On();
+                    var val = new TextBlock
+                    {
+                        Text = v, FontSize = slot ? 14 : 13, Opacity = slot ? (set ? 1 : 0.5) : 0.6, MaxWidth = slot ? 150 : 130,
+                        TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center,
+                        FontWeight = set ? Windows.UI.Text.FontWeights.SemiBold : Windows.UI.Text.FontWeights.Normal
+                    };
                     Grid.SetColumn(val, 2);
                     g.Children.Add(val);
                 }
+            }
+            if (it.Kind == DK.Nav)
+            {
                 var chev = new FontIcon { Glyph = "", FontSize = 12, Opacity = 0.6, VerticalAlignment = VerticalAlignment.Center };
                 Grid.SetColumn(chev, 3);
                 g.Children.Add(chev);

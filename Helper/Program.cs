@@ -36,6 +36,13 @@ namespace GameShelf.Helper
         static int busy;
         static long lastActivityTicks = DateTime.UtcNow.Ticks;
 
+        /// <summary>Tiene vivo l'helper durante un'operazione lunga eseguita in background (es. il download di un aggiornamento).</summary>
+        internal static void Hold(int delta)
+        {
+            Interlocked.Add(ref busy, delta);
+            Interlocked.Exchange(ref lastActivityTicks, DateTime.UtcNow.Ticks);
+        }
+
         static void Main()
         {
             var closed = new ManualResetEvent(false);
@@ -93,18 +100,53 @@ namespace GameShelf.Helper
                     case "opentext":
                         reply = JsonConvert.SerializeObject(new { text = Ui.OpenText() });
                         break;
-                    case "pickimage":
-                        reply = JsonConvert.SerializeObject(new { data = Ui.PickImageBase64() });
+                    case "pickimagepath":
+                        reply = JsonConvert.SerializeObject(new { data = Ui.PickImagePath() });
                         break;
-                    case "pickgif":
-                        reply = JsonConvert.SerializeObject(new { data = Ui.PickGifBase64() });
+                    case "pickiconpath":
+                        reply = JsonConvert.SerializeObject(new { data = Ui.PickIconPath() });
                         break;
+                    case "pickexepath":
+                        reply = JsonConvert.SerializeObject(new { data = Ui.PickExePath() });
+                        break;
+                    case "pickgifpath":
+                        reply = JsonConvert.SerializeObject(new { data = Ui.PickGifPath() });
+                        break;
+                    case "readimage":
+                    {
+                        string p = ((string)req["path"] ?? "").Trim().Trim('"');
+                        if (!System.IO.File.Exists(p)) reply = JsonConvert.SerializeObject(new { error = "File non trovato: " + p });
+                        else reply = JsonConvert.SerializeObject(new { data = Ui.ImageBase64(p) });
+                        break;
+                    }
+                    case "readgif":
+                    {
+                        string p = ((string)req["path"] ?? "").Trim().Trim('"');
+                        if (!System.IO.File.Exists(p)) reply = JsonConvert.SerializeObject(new { error = "File non trovato: " + p });
+                        else if (!p.EndsWith(".gif", StringComparison.OrdinalIgnoreCase)) reply = JsonConvert.SerializeObject(new { error = "Non è una GIF: " + p });
+                        else reply = JsonConvert.SerializeObject(new { data = Ui.GifBase64(p) });
+                        break;
+                    }
                     case "closebar":
                         Ui.ToggleGameBar();
                         reply = JsonConvert.SerializeObject(new { ok = true });
                         break;
                     case "restartbar":
                         Ui.RestartGameBar();
+                        reply = JsonConvert.SerializeObject(new { ok = true });
+                        break;
+                    case "checkupdate":
+                        reply = Updater.Check();
+                        break;
+                    case "downloadupdate":
+                        Updater.StartDownload((string)req["msix"], (string)req["cer"], (string)req["msixHash"], (string)req["cerHash"]);
+                        reply = JsonConvert.SerializeObject(new { ok = true });
+                        break;
+                    case "updatestatus":
+                        reply = Updater.Status();
+                        break;
+                    case "applyupdate":
+                        Updater.Apply((string)req["version"]);
                         reply = JsonConvert.SerializeObject(new { ok = true });
                         break;
                     case "clients":
