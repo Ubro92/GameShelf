@@ -33,7 +33,9 @@ namespace GameShelf.Widget
         public Dictionary<string, string> Titles = new Dictionary<string, string>(); // titoli ufficiali già risolti (id gioco -> titolo)
         public List<Game> Manual = new List<Game>();
         public HashSet<string> Hidden = new HashSet<string>();
-        public HashSet<string> Gifs = new HashSet<string>();   // giochi con una GIF animata scelta dall'utente
+        public HashSet<string> Gifs = new HashSet<string>();   // GIF scelte: "id" (valida per tutti i formati) oppure "id|formato"
+        public Dictionary<string, string> CoverPaths = new Dictionary<string, string>(); // "id|formato" -> percorso dell'immagine scelta
+        public Dictionary<string, string> GifPaths = new Dictionary<string, string>();   // "id" o "id|formato" -> percorso della GIF scelta
         public string EffectAll = "";                          // effetto per tutti i giochi senza una scelta propria ("" = nessuno)
         public Dictionary<string, string> Effects = new Dictionary<string, string>(); // scelta per gioco: shine | zoom | breath | fog | particles | none
         public Dictionary<string, long> Recent = new Dictionary<string, long>();
@@ -183,8 +185,11 @@ namespace GameShelf.Widget
         public double IconSize => Math.Max(24, Math.Round(40 * ViewState.Scale));
 
         // GIF scelta per questo gioco (si anima solo mentre il gioco è selezionato)
-        public bool HasGif => ViewState.User?.Gifs.Contains(G.Id) == true;
-        public Uri GifUri => new Uri("ms-appdata:///local/gifs/" + Store.Safe(G.Id) + ".gif");
+        string GifKey => ViewState.User == null ? null
+            : ViewState.User.Gifs.Contains(G.Id + "|" + ViewState.Format) ? G.Id + "|" + ViewState.Format
+            : ViewState.User.Gifs.Contains(G.Id) ? G.Id : null;
+        public bool HasGif => GifKey != null;
+        public Uri GifUri => new Uri("ms-appdata:///local/gifs/" + Store.Safe(GifKey ?? G.Id) + ".gif");
 
         public void RaiseSize()
         {

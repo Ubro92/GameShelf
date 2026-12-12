@@ -258,6 +258,12 @@ namespace GameShelf.Helper
                         // DLC: puntano a un altro gioco principale e non sono categorizzati come giochi
                         if (!string.IsNullOrEmpty(main) && !string.Equals(main, app, StringComparison.OrdinalIgnoreCase) && (cats == null || !cats.Contains("games"))) continue;
                         var loc = (string)j["InstallLocation"];
+                        // manifest residuo di un gioco disinstallato (restano nelle cartelle di scansione di Epic): la cartella non c'è più
+                        if (!string.IsNullOrEmpty(loc) && !Directory.Exists(loc))
+                        {
+                            diag.Add("epic: ignorato (cartella non più presente): " + ((string)j["DisplayName"] ?? app) + " - " + loc);
+                            continue;
+                        }
                         if (!string.IsNullOrEmpty(loc))
                         {
                             var parent = Path.GetDirectoryName(loc.TrimEnd('\\'));

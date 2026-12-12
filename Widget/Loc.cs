@@ -124,7 +124,7 @@ namespace GameShelf.Widget
             { "Apri la pagina della chiave", "Open the key page" },
             { "Copertine online", "Online covers" },
             { "Cerca per nome o App ID Steam", "Search by name or Steam App ID" },
-            { "Da file…", "From file…" },
+            { "Sfoglia", "Browse" },
             { "Copertina di {0}", "Cover for {0}" },
             { "Usa questa", "Use this" },
             { "Automatica", "Automatic" },
@@ -275,6 +275,13 @@ namespace GameShelf.Widget
             { "Non riuscito", "Failed" },
             { "ok", "ok" },
             { "HELPER: {0}", "HELPER: {0}" }
-        };
+                    { "Copertine personalizzate", "Custom covers" },
+            { "Lascia vuoto per la copertina automatica.", "Leave empty for the automatic cover." },
+            { "Copertina", "Cover" },
+            { "Animazioni GIF", "GIF animations" },
+            { "La GIF di un formato ha la precedenza su quella per tutti i formati.", "A format's own GIF takes priority over the all-formats one." },
+            { "GIF per tutti i formati", "GIF for all formats" },
+            { "GIF", "GIF" },
+};
     }
 }

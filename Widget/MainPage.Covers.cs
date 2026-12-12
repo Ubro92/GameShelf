@@ -143,7 +143,7 @@ namespace GameShelf.Widget
             var box = new TextBox { Header = Loc.T("Cerca per nome o App ID Steam"), Text = g.Name ?? "" };
             var steamBtn = new Button { Content = "Steam" };
             var gridBtn = new Button { Content = "SteamGridDB", IsEnabled = !string.IsNullOrWhiteSpace(user.SgdbKey) };
-            var fileBtn = new Button { Content = Loc.T("Da file…") };
+            var fileBtn = new Button { Content = Loc.T("Sfoglia") };
             var info = new TextBlock { FontSize = 12, Opacity = 0.7, TextWrapping = TextWrapping.Wrap };
             var gv = new GridView
             {

@@ -154,45 +154,50 @@ namespace GameShelf.Helper
             });
         }
 
+        const string ImageFilter = "Immagini (PNG, JPG, BMP, GIF)|*.png;*.jpg;*.jpeg;*.bmp;*.gif|Tutti i file|*.*";
+
         /// <summary>Sceglie un'immagine, la ridimensiona (max 900 px sul lato lungo) e restituisce un JPEG in base64.</summary>
-        public static string PickImageBase64()
+        public static string PickImageBase64() => PickFile("Scegli la copertina", ImageFilter, ImageBase64);
+
+        /// <summary>Come sopra, ma restituisce solo il percorso scelto (l'immagine si legge dopo con <see cref="ImageBase64"/>).</summary>
+        public static string PickImagePath() => PickFile("Scegli la copertina", ImageFilter, file => file);
+
+        public static string ImageBase64(string file)
         {
-            return PickFile("Scegli la copertina", "Immagini (PNG, JPG, BMP, GIF)|*.png;*.jpg;*.jpeg;*.bmp;*.gif|Tutti i file|*.*", file =>
+            using (var src = Image.FromFile(file))
             {
-                using (var src = Image.FromFile(file))
+                double k = Math.Min(1.0, 900.0 / Math.Max(src.Width, src.Height));
+                int w = Math.Max(1, (int)(src.Width * k)), h = Math.Max(1, (int)(src.Height * k));
+                using (var bmp = new Bitmap(w, h))
                 {
-                    double k = Math.Min(1.0, 900.0 / Math.Max(src.Width, src.Height));
-                    int w = Math.Max(1, (int)(src.Width * k)), h = Math.Max(1, (int)(src.Height * k));
-                    using (var bmp = new Bitmap(w, h))
+                    using (var g = Graphics.FromImage(bmp))
                     {
-                        using (var g = Graphics.FromImage(bmp))
-                        {
-                            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-                            g.DrawImage(src, 0, 0, w, h);
-                        }
-                        var jpeg = ImageCodecInfo.GetImageEncoders().First(c => c.MimeType == "image/jpeg");
-                        using (var ps = new EncoderParameters(1))
-                        using (var ms = new MemoryStream())
-                        {
-                            ps.Param[0] = new EncoderParameter(Encoder.Quality, 90L);
-                            bmp.Save(ms, jpeg, ps);
-                            return Convert.ToBase64String(ms.ToArray());
-                        }
+                        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                        g.DrawImage(src, 0, 0, w, h);
+                    }
+                    var jpeg = ImageCodecInfo.GetImageEncoders().First(c => c.MimeType == "image/jpeg");
+                    using (var ps = new EncoderParameters(1))
+                    using (var ms = new MemoryStream())
+                    {
+                        ps.Param[0] = new EncoderParameter(Encoder.Quality, 90L);
+                        bmp.Save(ms, jpeg, ps);
+                        return Convert.ToBase64String(ms.ToArray());
                     }
                 }
-            });
+            }
         }
 
         const long MaxGifBytes = 8L * 1024 * 1024;
 
         /// <summary>Sceglie una GIF animata e la restituisce così com'è (senza ricomprimerla) in base64.</summary>
-        public static string PickGifBase64()
+        public static string PickGifBase64() => PickFile("Scegli la GIF animata", "GIF animata (*.gif)|*.gif", GifBase64);
+
+        public static string PickGifPath() => PickFile("Scegli la GIF animata", "GIF animata (*.gif)|*.gif", file => file);
+
+        public static string GifBase64(string file)
         {
-            return PickFile("Scegli la GIF animata", "GIF animata (*.gif)|*.gif", file =>
-            {
-                if (new FileInfo(file).Length > MaxGifBytes) throw new InvalidOperationException("La GIF supera gli 8 MB: scegline una più leggera.");
-                return Convert.ToBase64String(File.ReadAllBytes(file));
-            });
+            if (new FileInfo(file).Length > MaxGifBytes) throw new InvalidOperationException("La GIF supera gli 8 MB: scegline una più leggera.");
+            return Convert.ToBase64String(File.ReadAllBytes(file));
         }
     }
 }

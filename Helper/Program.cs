@@ -103,6 +103,27 @@ namespace GameShelf.Helper
                     case "pickimage":
                         reply = JsonConvert.SerializeObject(new { data = Ui.PickImageBase64() });
                         break;
+                    case "pickimagepath":
+                        reply = JsonConvert.SerializeObject(new { data = Ui.PickImagePath() });
+                        break;
+                    case "pickgifpath":
+                        reply = JsonConvert.SerializeObject(new { data = Ui.PickGifPath() });
+                        break;
+                    case "readimage":
+                    {
+                        string p = ((string)req["path"] ?? "").Trim().Trim('"');
+                        if (!System.IO.File.Exists(p)) reply = JsonConvert.SerializeObject(new { error = "File non trovato: " + p });
+                        else reply = JsonConvert.SerializeObject(new { data = Ui.ImageBase64(p) });
+                        break;
+                    }
+                    case "readgif":
+                    {
+                        string p = ((string)req["path"] ?? "").Trim().Trim('"');
+                        if (!System.IO.File.Exists(p)) reply = JsonConvert.SerializeObject(new { error = "File non trovato: " + p });
+                        else if (!p.EndsWith(".gif", StringComparison.OrdinalIgnoreCase)) reply = JsonConvert.SerializeObject(new { error = "Non è una GIF: " + p });
+                        else reply = JsonConvert.SerializeObject(new { data = Ui.GifBase64(p) });
+                        break;
+                    }
                     case "pickgif":
                         reply = JsonConvert.SerializeObject(new { data = Ui.PickGifBase64() });
                         break;
