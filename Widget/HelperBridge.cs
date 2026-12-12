@@ -21,6 +21,9 @@ namespace GameShelf.Widget
         static TaskCompletionSource<bool> ready;
         static readonly SemaphoreSlim gate = new SemaphoreSlim(1, 1);
 
+        /// <summary>Ultimo errore di comunicazione con l'helper (null se l'ultima richiesta è andata bene): lo mostra la Diagnostica.</summary>
+        public static string LastError;
+
         /// <summary>Chiamato da App.OnBackgroundActivated quando il helper si collega.</summary>
         public static void Accept(IBackgroundTaskInstance task, AppServiceTriggerDetails details)
         {
@@ -65,10 +68,13 @@ namespace GameShelf.Widget
                     var resp = await c.SendMessageAsync(new ValueSet { { "json", JsonConvert.SerializeObject(request) } });
                     if (resp.Status != AppServiceResponseStatus.Success)
                         throw new InvalidOperationException(resp.Status.ToString());
-                    return JObject.Parse((string)resp.Message["json"]);
+                    var json = JObject.Parse((string)resp.Message["json"]);
+                    LastError = null;
+                    return json;
                 }
-                catch when (attempt < 3)
+                catch (Exception ex) when (attempt < 3)
                 {
+                    LastError = ex.GetType().Name + ": " + ex.Message;
                     Drop();
                 }
             }

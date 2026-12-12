@@ -48,17 +48,21 @@ namespace GameShelf.Helper
                 json = rd.ReadToEnd();
 
             JObject stable = null, beta = null;
+            var all = new JArray();
             foreach (JObject r in JArray.Parse(json))
             {
                 if ((bool?)r["draft"] == true) continue;
                 var info = Info(r);
                 if (info == null) continue;
                 bool pre = (bool?)r["prerelease"] == true;
+                info["pre"] = pre;
+                all.Add(info);
                 int build = (int)info["build"];
                 if (pre) { if (beta == null || build > (int)beta["build"]) beta = info; }
                 else { if (stable == null || build > (int)stable["build"]) stable = info; }
             }
-            return JsonConvert.SerializeObject(new { stable, beta });
+            // "all" serve al widget per elencare le note di tutte le versioni intermedie dello stesso canale
+            return JsonConvert.SerializeObject(new { stable, beta, all });
         }
 
         static JObject Info(JObject r)

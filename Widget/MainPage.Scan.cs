@@ -109,6 +109,17 @@ namespace GameShelf.Widget
             else if (!lastScanFailed) scanRetries = 0;
         }
 
+        /// <summary>
+        /// Prima di una finestra di sistema (scelta file, salvataggio) nascondo la Game Bar, così la finestra non resta dietro o sopra
+        /// la Game Bar ancora aperta e il widget non resta in attesa di una finestra che l'utente non vede.
+        /// </summary>
+        async Task HideBarForDialogAsync()
+        {
+            if (!windowActive) return;
+            try { await HelperBridge.SendAsync(new { cmd = "closebar" }); } catch { }
+            await Task.Delay(350);
+        }
+
         async void DoClearCache()
         {
             await Covers.ClearAllAsync();
@@ -126,6 +137,7 @@ namespace GameShelf.Widget
                 string clean(string t) => (t ?? "").Replace("|", "/").Replace("\r", " ").Replace("\n", " ").Trim();
                 foreach (var g in user.Manual)
                     sb.Append(clean(g.Name)).Append(" | ").Append(clean(g.Target)).Append(" | ").Append(clean(g.Args)).Append("\r\n");
+                await HideBarForDialogAsync();
                 var r = await HelperBridge.SendAsync(new { cmd = "savetext", name = "GameShelf-giochi.txt", text = sb.ToString() });
                 var path = (string)r["path"];
                 Status.Text = string.IsNullOrEmpty(path) ? "" : Loc.F("{0} giochi esportati", user.Manual.Count);
@@ -137,6 +149,7 @@ namespace GameShelf.Widget
         {
             try
             {
+                await HideBarForDialogAsync();
                 var r = await HelperBridge.SendAsync(new { cmd = "opentext" });
                 var text = (string)r["text"];
                 if (string.IsNullOrEmpty(text)) return;

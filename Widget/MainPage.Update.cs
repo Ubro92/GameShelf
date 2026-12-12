@@ -20,6 +20,7 @@ namespace GameShelf.Widget
         }
 
         UpdInfo updStable, updBeta, updSel;
+        readonly System.Collections.Generic.List<UpdInfo> updAll = new System.Collections.Generic.List<UpdInfo>();
         bool updChecking, updChecked, updBusy;
         string updError, updMsg;
         TextBlock updMsgBlock;
@@ -49,6 +50,9 @@ namespace GameShelf.Widget
                 if (r["error"] != null) throw new Exception((string)r["error"]);
                 updStable = ParseUpd(r["stable"], false);
                 updBeta = ParseUpd(r["beta"], true);
+                updAll.Clear();
+                if (r["all"] is JArray arr)
+                    foreach (var t in arr) { var u = ParseUpd(t, (bool?)t["pre"] == true); if (u != null) updAll.Add(u); }
                 updChecked = true;
             }
             catch (Exception ex)
@@ -119,6 +123,32 @@ namespace GameShelf.Widget
             return t.Length > 3000 ? t.Substring(0, 3000) + "…" : t;
         }
 
+        /// <summary>
+        /// Note della versione scelta, più quelle delle versioni intermedie dello stesso canale (stabile o beta) uscite dopo la nostra,
+        /// dalla più recente alla più vecchia. Se la versione scelta non è più nuova di quella installata, solo le sue.
+        /// </summary>
+        string NotesFor(UpdInfo u)
+        {
+            var list = new System.Collections.Generic.List<UpdInfo>();
+            if (u.Build > InstalledBuild)
+                foreach (var x in updAll)
+                    if (x.Beta == u.Beta && x.Build > InstalledBuild && x.Build <= u.Build) list.Add(x);
+            if (!list.Exists(x => x.Build == u.Build)) list.Add(u);
+            list.Sort((a, b) => b.Build.CompareTo(a.Build));
+            if (list.Count == 1) return CleanNotes(list[0].Body);
+
+            var sb = new System.Text.StringBuilder();
+            foreach (var x in list)
+            {
+                if (sb.Length > 0) sb.Append("\n\n");
+                string n = CleanNotes(x.Body);
+                sb.Append("— ").Append(VersionOf(x.Build)).Append(" · ").Append(UpdDate(x)).Append(" —\n");
+                sb.Append(n.Length == 0 ? Loc.T("Nessuna nota di rilascio per questa versione.") : n);
+            }
+            string all = sb.ToString();
+            return all.Length > 8000 ? all.Substring(0, 8000) + "…" : all;
+        }
+
         void BuildUpdateDetailPage()
         {
             var u = updSel;
@@ -130,7 +160,7 @@ namespace GameShelf.Widget
             DrawerList.Children.Add(new TextBlock { Text = state, TextWrapping = TextWrapping.Wrap, FontSize = 15, Margin = new Thickness(10, 8, 10, 6) });
 
             DrawerList.Children.Add(MakeSection(Loc.T("Novità")));
-            string notes = CleanNotes(u.Body);
+            string notes = NotesFor(u);
             DrawerList.Children.Add(new TextBlock
             {
                 Text = notes.Length == 0 ? Loc.T("Nessuna nota di rilascio per questa versione.") : notes,

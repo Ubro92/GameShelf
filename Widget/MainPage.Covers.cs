@@ -120,6 +120,7 @@ namespace GameShelf.Widget
             try
             {
                 Status.Text = Loc.T("Scegli la GIF nella finestra che si apre…");
+                await HideBarForDialogAsync();
                 var r = await HelperBridge.SendAsync(new { cmd = "pickgif" });
                 var b64 = (string)r["data"];
                 if (string.IsNullOrEmpty(b64)) { Status.Text = (string)r["error"] ?? ""; return; }
@@ -206,6 +207,7 @@ namespace GameShelf.Widget
                 try
                 {
                     info.Text = Loc.T("Scegli un'immagine nella finestra che si apre…");
+                    await HideBarForDialogAsync();
                     var r = await HelperBridge.SendAsync(new { cmd = "pickimage" });
                     var b64 = (string)r["data"];
                     if (!string.IsNullOrEmpty(b64)) { local = Convert.FromBase64String(b64); dialog.Hide(); }

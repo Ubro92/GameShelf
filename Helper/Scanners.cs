@@ -321,14 +321,19 @@ namespace GameShelf.Helper
             foreach (var dir in Markers(diag).Epic)
             {
                 int before = found.Count;
+                int returned = 0; // giochi descritti dal .egstore, anche se già trovati dai manifest
                 try
                 {
                     foreach (var g in EgStoreGames(dir))
+                    {
+                        returned++;
                         if (!found.ContainsKey(g.Id)) { g.GuessedName = true; found[g.Id] = g; nStore++; }
+                    }
                 }
                 catch (Exception ex) { diag.Add("epic: " + dir + " - " + ex.Message); }
 
-                bool already = found.Values.Any(x => x.IconPath != null && x.IconPath.StartsWith(dir, StringComparison.OrdinalIgnoreCase));
+                string ndir = NormPath(dir) + "\\";
+                bool already = returned > 0 || found.Values.Any(x => x.IconPath != null && (NormPath(x.IconPath) + "\\").StartsWith(ndir, StringComparison.OrdinalIgnoreCase));
                 if (Regex.IsMatch(Path.GetFileName(dir) ?? "", @"Online Services|Launcher|Epic Games$", RegexOptions.IgnoreCase)) continue; // componenti di Epic, non giochi
                 if (found.Count == before && !already)
                 {
@@ -362,9 +367,26 @@ namespace GameShelf.Helper
             }
 
             diag.Add("epic: da manifest " + nItem + ", da LauncherInstalled.dat +" + nDat + ", da .egstore +" + nStore);
-            foreach (var g in found.Values) diag.Add("epic: " + g.Name + " -> " + g.Kind + " " + g.Target);
-            return found.Values.ToList();
+
+            // Lo stesso gioco può arrivare da fonti diverse con nomi interni diversi: stesso eseguibile = stesso gioco (resta il primo, più affidabile)
+            var result = new List<Game>();
+            var byExe = new Dictionary<string, Game>(StringComparer.OrdinalIgnoreCase);
+            foreach (var g in found.Values)
+            {
+                string key = g.IconPath != null ? NormPath(g.IconPath) : null;
+                if (key != null && byExe.TryGetValue(key, out var first))
+                {
+                    diag.Add("epic: doppione ignorato: " + g.Name + " (" + g.Id + ") = " + first.Name + " (" + first.Id + ")");
+                    continue;
+                }
+                if (key != null) byExe[key] = g;
+                result.Add(g);
+            }
+            foreach (var g in result) diag.Add("epic: " + g.Name + " -> " + g.Kind + " " + g.Target);
+            return result;
         }
+
+        static string NormPath(string p) => (p ?? "").Replace('/', '\\').TrimEnd('\\').ToLowerInvariant();
 
         // ------------------------------------------------------------------ GOG
         static IEnumerable<Game> Gog()

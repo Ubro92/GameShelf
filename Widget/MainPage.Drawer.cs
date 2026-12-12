@@ -516,9 +516,9 @@ namespace GameShelf.Widget
                 diagTimer.Tick += (s, e) => { var t = BuildDiagText(); if (t != box.Text) box.Text = t; };
                 diagTimer.Start();
             }
-            var copy = FooterButton(Loc.T("Copia"), () => { _ = CopyTextAsync(BuildDiagText()); Flash(copyBtn, Loc.T("Copiato")); }, !off);
+            var copy = FooterButton(Loc.T("Copia"), async () => { var err = await CopyTextAsync(BuildDiagText()); Flash(copyBtn, err == null ? Loc.T("Copiato") : Loc.T("Non riuscito")); }, !off);
             copyBtn = copy;
-            var save = FooterButton(Loc.T("Salva"), async () => { await SaveDiagAsync(); Flash(saveBtn, Loc.T("Salvato")); }, !off);
+            var save = FooterButton(Loc.T("Salva"), async () => { await SaveDiagAsync(); Flash(saveBtn, lastSaveError == null ? Loc.T("Salvato") : Loc.T("Non riuscito")); }, !off);
             saveBtn = save;
             FooterButton(Loc.T(off ? "Attiva" : "Disattiva"), () => { DiagToggle_Click(null, null); RenderDrawerPage(0); });
         }

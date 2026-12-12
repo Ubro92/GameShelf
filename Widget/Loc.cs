@@ -271,7 +271,10 @@ namespace GameShelf.Widget
             { "Installazione in corso. La Game Bar si chiuderà: riaprila con Win + G tra qualche secondo.", "Installing. The Game Bar will close: reopen it with Win + G in a few seconds." },
             { "Aggiornamento non riuscito: {0}", "Update failed: {0}" },
             { "Release", "Release" },
-            { "Impossibile aprire la pagina: {0}", "Couldn't open the page: {0}" }
+            { "Impossibile aprire la pagina: {0}", "Couldn't open the page: {0}" },
+            { "Non riuscito", "Failed" },
+            { "ok", "ok" },
+            { "HELPER: {0}", "HELPER: {0}" }
         };
     }
 }
