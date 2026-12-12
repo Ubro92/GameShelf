@@ -274,8 +274,8 @@ namespace GameShelf.Widget
             { "Impossibile aprire la pagina: {0}", "Couldn't open the page: {0}" },
             { "Non riuscito", "Failed" },
             { "ok", "ok" },
-            { "HELPER: {0}", "HELPER: {0}" }
-                    { "Copertine personalizzate", "Custom covers" },
+            { "HELPER: {0}", "HELPER: {0}" },
+            { "Copertine personalizzate", "Custom covers" },
             { "Lascia vuoto per la copertina automatica.", "Leave empty for the automatic cover." },
             { "Copertina", "Cover" },
             { "Animazioni GIF", "GIF animations" },
