@@ -170,11 +170,10 @@ namespace GameShelf.Widget
             string gid = existing?.Id ?? "manual:" + Guid.NewGuid().ToString("N");
 
             var name = new TextBox { Header = Loc.T("Nome"), Text = existing?.Name ?? "" };
-            var path = new TextBox { Header = Loc.T("Percorso o URL"), PlaceholderText = @"C:\Giochi\gioco.exe", Text = existing?.Target ?? "" };
+            TextBox path = null; // creato più sotto, insieme al pulsante Sfoglia
             var args = new TextBox { Header = Loc.T("Argomenti (opzionale)"), Text = existing?.Args ?? "" };
 
-            var panel = new StackPanel { Spacing = 10, MinWidth = 320 };
-            if (isManual) { panel.Children.Add(name); panel.Children.Add(path); panel.Children.Add(args); }
+            var panel = new StackPanel { Spacing = 10, MinWidth = 420, Margin = new Thickness(0, 0, 16, 0) }; // il margine a destra lascia posto alla barra di scorrimento
 
             // Riga "campo percorso + Sfoglia"; kind = tipo di file da scegliere (image | gif | icon | exe)
             var browseButtons = new List<Button>();
@@ -196,6 +195,13 @@ namespace GameShelf.Widget
                 browseButtons.Add(br);
                 return (tb, holder);
             }
+            if (isManual)
+            {
+                var pathRow = PathRow(Loc.T("Percorso o URL"), existing?.Target, "exe", @"C:\Giochi\gioco.exe");
+                path = pathRow.Box;
+                panel.Children.Add(name); panel.Children.Add(pathRow.Row); panel.Children.Add(args);
+            }
+
             void Label(string text, string note)
             {
                 panel.Children.Add(new TextBlock { Text = text, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 8, 0, 0) });
@@ -204,34 +210,38 @@ namespace GameShelf.Widget
 
             // --- Icona del client (il piccolo badge sulla tessera)
             user.IconMode.TryGetValue(gid, out var curMode);
-            if (string.IsNullOrEmpty(curMode) && existing?.UseExeIcon == true) curMode = "exe";
             user.IconFile.TryGetValue(gid, out var curIconFile);
-            string modeKind = string.IsNullOrEmpty(curMode) ? "" : curMode.StartsWith("client:") ? "client" : curMode;
+            if (curMode == "exe") curMode = "file"; // scelte vecchie: stesso campo
+            string modeKind = string.IsNullOrEmpty(curMode) ? "" : curMode.StartsWith("client:") ? "client" : "file";
 
             Label(Loc.T("Icona del client"), null);
             var modeBox = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
-            var modes = new List<(string Tag, string Name)> { ("", Loc.T(isManual ? "Automatica" : "Quella del client")) };
+            var modes = new List<(string Tag, string Name)> { ("", Loc.T("Automatica")) };
             if (isManual) modes.Add(("client", Loc.T("Un client")));
-            modes.Add(("exe", Loc.T("Icona di un programma")));
-            modes.Add(("file", Loc.T("File .ico o .png")));
+            modes.Add(("file", Loc.T("Da un file (exe, ico, png)")));
             foreach (var m in modes) modeBox.Items.Add(new ComboBoxItem { Content = m.Name, Tag = m.Tag });
             modeBox.SelectedIndex = Math.Max(0, modes.FindIndex(m => m.Tag == modeKind));
+            var modeNote = new TextBlock { FontSize = 12, Opacity = 0.7, TextWrapping = TextWrapping.Wrap };
             var clientBox = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
             foreach (var c in IconClients) clientBox.Items.Add(new ComboBoxItem { Content = c.Name, Tag = c.Tag });
             string curClient = curMode != null && curMode.StartsWith("client:") ? curMode.Substring(7) : IconClients[0].Tag;
             clientBox.SelectedIndex = Math.Max(0, Array.FindIndex(IconClients, c => c.Tag == curClient));
-            var exeRow = PathRow(Loc.T("Programma"), curMode == "exe" ? (curIconFile ?? existing?.IconPath) : null, "exe", @"C:\Giochi\gioco.exe");
-            var fileRow = PathRow(Loc.T("Immagine"), curMode == "file" ? curIconFile : null, "icon", @"C:\Immagini\icona.png");
-            panel.Children.Add(modeBox); panel.Children.Add(clientBox); panel.Children.Add(exeRow.Row); panel.Children.Add(fileRow.Row);
+            var fileRow = PathRow(Loc.T("File"), modeKind == "file" ? (curIconFile ?? existing?.IconPath) : null, "icon", @"C:\Giochi\gioco.exe");
+            panel.Children.Add(modeBox); panel.Children.Add(modeNote); panel.Children.Add(clientBox); panel.Children.Add(fileRow.Row);
             string SelMode() => (modeBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "";
             void ShowModeFields()
             {
                 var m = SelMode();
                 clientBox.Visibility = m == "client" ? Visibility.Visible : Visibility.Collapsed;
-                exeRow.Row.Visibility = m == "exe" ? Visibility.Visible : Visibility.Collapsed;
                 fileRow.Row.Visibility = m == "file" ? Visibility.Visible : Visibility.Collapsed;
+                modeNote.Text = m == "client" ? Loc.T("Mostra l'icona del client scelto.")
+                    : m == "file" ? Loc.T("Usa l'icona di un programma (.exe) o un'immagine (.ico, .png, .jpg).")
+                    : !isManual ? Loc.T("Usa l'icona del client che ha trovato il gioco.")
+                    : IsUrl(path.Text) ? Loc.T("Usa l'icona del client dell'indirizzo (steam://, com.epicgames.launcher://…).")
+                    : Loc.T("Usa l'icona del programma del gioco.");
             }
             modeBox.SelectionChanged += (s2, e2) => ShowModeFields();
+            if (isManual) path.TextChanged += (s2, e2) => ShowModeFields();
             ShowModeFields();
 
             // --- Copertine e GIF: un percorso per formato, così il cambio di formato non perde nulla
@@ -246,7 +256,7 @@ namespace GameShelf.Widget
             }
 
             Label(Loc.T("Animazioni GIF"), Loc.T("La GIF di un formato ha la precedenza su quella per tutti i formati."));
-            var gifSwitch = new ToggleSwitch { Header = Loc.T("Animazione GIF"), IsOn = !user.GifOff.Contains(gid), OnContent = Loc.T("Attiva"), OffContent = Loc.T("Disattivata") };
+            var gifSwitch = new ToggleSwitch { IsOn = !user.GifOff.Contains(gid), OnContent = Loc.T("Animazione attiva"), OffContent = Loc.T("Animazione disattivata") };
             panel.Children.Add(gifSwitch);
             var gifFirst = browseButtons.Count;
             user.GifPaths.TryGetValue(gid, out var gall);
@@ -270,7 +280,7 @@ namespace GameShelf.Widget
             var dialog = new ContentDialog
             {
                 Title = existing == null ? Loc.T("Aggiungi gioco") : isManual ? Loc.T("Modifica gioco") : Loc.F("Avanzate · {0}", existing.Name),
-                Content = new ScrollViewer { Content = panel, MaxHeight = 520, VerticalScrollBarVisibility = ScrollBarVisibility.Auto },
+                Content = new ScrollViewer { Content = panel, MaxHeight = Math.Max(180, ActualHeight - 210), VerticalScrollBarVisibility = ScrollBarVisibility.Auto },
                 PrimaryButtonText = Loc.T("Salva"),
                 CloseButtonText = Loc.T("Annulla"),
                 DefaultButton = ContentDialogButton.Primary
@@ -301,8 +311,8 @@ namespace GameShelf.Widget
             var errors = new List<string>();
             string mode = SelMode();
             string newMode = mode == "client" ? "client:" + ((clientBox.SelectedItem as ComboBoxItem)?.Tag as string ?? IconClients[0].Tag) : mode;
-            string newFile = mode == "exe" ? exeRow.Box.Text.Trim().Trim('"') : mode == "file" ? fileRow.Box.Text.Trim().Trim('"') : "";
-            if ((mode == "exe" || mode == "file") && newFile.Length == 0) { newMode = ""; errors.Add(Loc.T("Icona: nessun file indicato")); }
+            string newFile = mode == "file" ? fileRow.Box.Text.Trim().Trim('"') : "";
+            if (mode == "file" && newFile.Length == 0) { newMode = ""; errors.Add(Loc.T("Icona: nessun file indicato")); }
             if (newMode.Length == 0) { user.IconMode.Remove(gid); user.IconFile.Remove(gid); }
             else { user.IconMode[gid] = newMode; if (newFile.Length > 0) user.IconFile[gid] = newFile; else user.IconFile.Remove(gid); }
             await Store.DeleteBadgeIconAsync(gid);

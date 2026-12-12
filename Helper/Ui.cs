@@ -156,12 +156,12 @@ namespace GameShelf.Helper
         }
 
         const string ImageFilter = "Immagini (PNG, JPG, BMP, GIF)|*.png;*.jpg;*.jpeg;*.bmp;*.gif|Tutti i file|*.*";
-        const string IconFilter = "Icone e immagini (ICO, PNG, JPG)|*.ico;*.png;*.jpg;*.jpeg|Tutti i file|*.*";
+        const string IconFilter = "Programmi e immagini (EXE, ICO, PNG, JPG)|*.exe;*.ico;*.png;*.jpg;*.jpeg|Tutti i file|*.*";
         const string ExeFilter = "Programmi (*.exe)|*.exe|Tutti i file|*.*";
 
         // Le finestre di scelta restituiscono solo il percorso: il contenuto si legge dopo con ImageBase64 / GifBase64.
         public static string PickImagePath() => PickFile("Scegli la copertina", ImageFilter, file => file);
-        public static string PickIconPath() => PickFile("Scegli l'icona", IconFilter, file => file);
+        public static string PickIconPath() => PickFile("Scegli il file da cui prendere l'icona", IconFilter, file => file);
         public static string PickExePath() => PickFile("Scegli il programma", ExeFilter, file => file);
 
         public static string ImageBase64(string file)

@@ -23,7 +23,6 @@ namespace GameShelf.Widget
         public string Cover;     // (non più usato: le copertine le gestisce Covers)
         public string IconPath;  // file da cui estrarre l'icona (opzionale)
         public bool GuessedName; // il nome viene dalla cartella: da correggere col titolo ufficiale
-        public bool UseExeIcon;  // (vecchio) icona del client presa dall'eseguibile: ora si usa UserData.IconMode, questo vale solo per i dati già salvati
     }
 
     /// <summary>Dati dell'utente: giochi manuali, nascosti, recenti, aspetto, chiave SteamGridDB.</summary>
@@ -141,13 +140,13 @@ namespace GameShelf.Widget
             }
         }
 
-        // Scelta fatta in Avanzate per l'icona del client: exe | file | client:<nome>; null = predefinita
+        // Icona del client: file | client:<nome> se scelto in Avanzate; altrimenti, per un gioco manuale con un programma, quella del programma ("exe"); null = il client del gioco
         string IconMode
         {
             get
             {
                 if (ViewState.User != null && ViewState.User.IconMode.TryGetValue(G.Id, out var m) && !string.IsNullOrEmpty(m)) return m;
-                return G.UseExeIcon ? "exe" : null;
+                return G.Source == "manual" && G.Kind == "exe" && !string.IsNullOrEmpty(G.IconPath) ? "exe" : null;
             }
         }
         string IconSourcePath
