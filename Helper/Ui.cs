@@ -91,9 +91,10 @@ namespace GameShelf.Helper
             {
                 using (var dlg = new SaveFileDialog
                 {
-                    Title = "Esporta giochi aggiunti a mano",
+                    Title = "Esporta",
                     FileName = fileName,
-                    Filter = "File di testo (*.txt)|*.txt",
+                    Filter = fileName != null && fileName.EndsWith(".json", StringComparison.OrdinalIgnoreCase)
+                        ? "File GameShelf (*.json)|*.json" : "File di testo (*.txt)|*.txt",
                     OverwritePrompt = true
                 })
                 {
@@ -124,8 +125,8 @@ namespace GameShelf.Helper
             {
                 using (var dlg = new OpenFileDialog
                 {
-                    Title = "Importa giochi aggiunti a mano",
-                    Filter = "File di testo (*.txt)|*.txt|Tutti i file|*.*",
+                    Title = "Importa",
+                    Filter = "File GameShelf (*.json;*.txt)|*.json;*.txt|Tutti i file|*.*",
                     CheckFileExists = true
                 })
                     return dlg.ShowDialog(owner) == DialogResult.OK ? File.ReadAllText(dlg.FileName, System.Text.Encoding.UTF8) : null;
@@ -155,12 +156,13 @@ namespace GameShelf.Helper
         }
 
         const string ImageFilter = "Immagini (PNG, JPG, BMP, GIF)|*.png;*.jpg;*.jpeg;*.bmp;*.gif|Tutti i file|*.*";
+        const string IconFilter = "Icone e immagini (ICO, PNG, JPG)|*.ico;*.png;*.jpg;*.jpeg|Tutti i file|*.*";
+        const string ExeFilter = "Programmi (*.exe)|*.exe|Tutti i file|*.*";
 
-        /// <summary>Sceglie un'immagine, la ridimensiona (max 900 px sul lato lungo) e restituisce un JPEG in base64.</summary>
-        public static string PickImageBase64() => PickFile("Scegli la copertina", ImageFilter, ImageBase64);
-
-        /// <summary>Come sopra, ma restituisce solo il percorso scelto (l'immagine si legge dopo con <see cref="ImageBase64"/>).</summary>
+        // Le finestre di scelta restituiscono solo il percorso: il contenuto si legge dopo con ImageBase64 / GifBase64.
         public static string PickImagePath() => PickFile("Scegli la copertina", ImageFilter, file => file);
+        public static string PickIconPath() => PickFile("Scegli l'icona", IconFilter, file => file);
+        public static string PickExePath() => PickFile("Scegli il programma", ExeFilter, file => file);
 
         public static string ImageBase64(string file)
         {
@@ -190,7 +192,6 @@ namespace GameShelf.Helper
         const long MaxGifBytes = 8L * 1024 * 1024;
 
         /// <summary>Sceglie una GIF animata e la restituisce così com'è (senza ricomprimerla) in base64.</summary>
-        public static string PickGifBase64() => PickFile("Scegli la GIF animata", "GIF animata (*.gif)|*.gif", GifBase64);
 
         public static string PickGifPath() => PickFile("Scegli la GIF animata", "GIF animata (*.gif)|*.gif", file => file);
 

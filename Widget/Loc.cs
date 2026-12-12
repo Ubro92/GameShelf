@@ -54,7 +54,6 @@ namespace GameShelf.Widget
 
             // Menu del gioco
             { "Avvia", "Launch" },
-            { "Cambia copertina", "Change cover" },
             { "Animazione GIF", "Animated GIF" },
             { "Effetto", "Effect" },
             { "Effetti per tutti i giochi", "Effects for all games" },
@@ -70,13 +69,10 @@ namespace GameShelf.Widget
             { "Pioggia", "Rain" },
             { "Fulmini", "Lightning" },
             { "Vento", "Wind" },
-            { "Rimuovi animazione", "Remove animation" },
             { "Scegli la GIF nella finestra che si apre…", "Pick a GIF in the window that opens…" },
             { "Animazione impostata: parte quando il gioco è selezionato", "Animation set: it plays when the game is selected" },
-            { "Usa l'icona del programma come icona del client", "Use the program's icon as the client icon" },
             { "Mostra nella libreria", "Show in library" },
             { "Nascondi", "Hide" },
-            { "Modifica", "Edit" },
             { "Rimuovi", "Remove" },
 
             // Stato
@@ -88,7 +84,6 @@ namespace GameShelf.Widget
             { "Copiato negli appunti", "Copied to clipboard" },
             { "Copia non riuscita: {0}", "Copy failed: {0}" },
             { "Cache svuotata", "Cache cleared" },
-            { "{0} giochi esportati", "{0} games exported" },
             { "Esportazione non riuscita: {0}", "Export failed: {0}" },
             { "{0} giochi aggiunti, {1} aggiornati", "{0} games added, {1} updated" },
             { "Importazione non riuscita: {0}", "Import failed: {0}" },
@@ -136,7 +131,6 @@ namespace GameShelf.Widget
             { "Impossibile aprire il file: {0}", "Could not open the file: {0}" },
 
             // Esporta / importa
-            { "# GameShelf - giochi aggiunti a mano\r\n# Una riga per gioco: Nome | Percorso o URL | Argomenti\r\n# Gli argomenti sono facoltativi. Le righe che iniziano con # sono ignorate.\r\n", "# GameShelf - manually added games\r\n# One line per game: Name | Path or URL | Arguments\r\n# Arguments are optional. Lines starting with # are ignored.\r\n" },
 
             // Diagnostica
             { "Diagnostica", "Diagnostics" },
@@ -282,6 +276,38 @@ namespace GameShelf.Widget
             { "La GIF di un formato ha la precedenza su quella per tutti i formati.", "A format's own GIF takes priority over the all-formats one." },
             { "GIF per tutti i formati", "GIF for all formats" },
             { "GIF", "GIF" },
+            { "Avanzate", "Advanced" },
+            { "Avanzate · {0}", "Advanced · {0}" },
+            { "Cerca copertina", "Find cover" },
+            { "Contenuto", "Contents" },
+            { "Copertine orizzontali", "Horizontal covers" },
+            { "Copertine quadrate", "Square covers" },
+            { "Copertine verticali", "Vertical covers" },
+            { "Disattivata", "Off" },
+            { "Effetto per gioco", "Effect per game" },
+            { "File .ico o .png", ".ico or .png file" },
+            { "Giochi nascosti", "Hidden games" },
+            { "Icona del client scelta", "Chosen client icon" },
+            { "Icona di un programma", "A program's icon" },
+            { "Icona: nessun file indicato", "Icon: no file given" },
+            { "Immagine", "Image" },
+            { "Lista giochi manuali", "Manual games list" },
+            { "Non presente", "Not present" },
+            { "Programma", "Program" },
+            { "Quella del client", "The client's own" },
+            { "Un client", "A client" },
+            { "Seleziona tutto", "Select all" },
+            { "Esporta ({0})", "Export ({0})" },
+            { "Importa ({0})", "Import ({0})" },
+            { "Importato: {0} voci", "Imported: {0} items" },
+            { "{0} ({1})", "{0} ({1})" },
+            { "{0} voci esportate", "{0} items exported" },
+            { "{0} file non letti: {1}", "{0} files not read: {1}" },
+            { "{0} giochi non presenti su questo PC", "{0} games not present on this PC" },
+            { "file non riconosciuto", "file not recognized" },
+            { "Per i giochi già presenti, le voci scelte sostituiscono quelle attuali.", "For games already present, the chosen items replace the current ones." },
+            { "Scegli il file da importare (esportato da GameShelf, oppure un elenco di giochi in formato testo). Poi decidi cosa importare.", "Choose the file to import (exported by GameShelf, or a text list of games). Then pick what to import." },
+            { "Si salvano i percorsi dei file, non le immagini: su un altro PC funzionano solo se i file si trovano negli stessi percorsi.", "File paths are saved, not the images: on another PC they only work if the files are at the same paths." },
 };
     }
 }

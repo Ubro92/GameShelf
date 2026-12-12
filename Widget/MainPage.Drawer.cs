@@ -94,6 +94,8 @@ namespace GameShelf.Widget
                 case "update": return Loc.T("Aggiornamenti");
                 case "updatedetail": return updSel == null ? Loc.T("Aggiornamenti") : VersionOf(updSel.Build) + (updSel.Beta ? " (beta)" : "");
                 case "clearcache": return Loc.T("Svuota cache");
+                case "export": return Loc.T("Esporta lista giochi");
+                case "import": return Loc.T("Importa lista giochi");
                 default: return Loc.T("Menu");
             }
         }
@@ -151,8 +153,8 @@ namespace GameShelf.Widget
                     foreach (var f in LangList) { var t = f.Tag; l.Add(DOpt(f.Name, () => Loc.Lang == t, () => Lang_Click(TagItem(t), null))); }
                     break;
                 case "data":
-                    l.Add(DAct(Loc.T("Esporta lista giochi"), null, () => RunAction(() => ExportManual_Click(null, null))));
-                    l.Add(DAct(Loc.T("Importa lista giochi"), null, () => RunAction(() => ImportManual_Click(null, null))));
+                    l.Add(DNav(Loc.T("Esporta lista giochi"), null, "export"));
+                    l.Add(DNav(Loc.T("Importa lista giochi"), null, "import"));
                     l.Add(DNav(Loc.T("Svuota cache"), null, "clearcache"));
                     break;
             }
@@ -229,6 +231,8 @@ namespace GameShelf.Widget
             navIndex.Add(fromIndex);
             navScroll.Add(DrawerScroll.VerticalOffset);
             pageStack.Add(page);
+            if (page == "export") backupInit = false;
+            if (page == "import") importDoc = null;
             PageAnim(1);
             RenderDrawerPage(-1);
         }
@@ -295,6 +299,8 @@ namespace GameShelf.Widget
             else if (page == "update") BuildUpdatePage();
             else if (page == "updatedetail") BuildUpdateDetailPage();
             else if (page == "clearcache") BuildClearCachePage();
+            else if (page == "export") BuildExportPage();
+            else if (page == "import") BuildImportPage();
             else
             {
                 foreach (var it in DrawerItems(page))

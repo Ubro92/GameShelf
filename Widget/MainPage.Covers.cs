@@ -120,12 +120,12 @@ namespace GameShelf.Widget
             try
             {
                 Status.Text = Loc.T("Scegli la GIF nella finestra che si apre…");
-                await HideBarForDialogAsync();
-                var r = await HelperBridge.SendAsync(new { cmd = "pickgif" });
-                var b64 = (string)r["data"];
-                if (string.IsNullOrEmpty(b64)) { Status.Text = (string)r["error"] ?? ""; return; }
-                await Store.SaveGifAsync(g.Id, Convert.FromBase64String(b64));
-                user.Gifs.Add(g.Id);
+                var file = await BrowsePathAsync("gif");
+                if (string.IsNullOrEmpty(file)) { Status.Text = ""; return; }
+                var errors = new List<string>();
+                if (!await ApplyGifAsync(g.Id, file, errors)) { Status.Text = string.Join(" · ", errors); return; }
+                user.GifPaths[g.Id] = file;
+                user.GifOff.Remove(g.Id);
                 await SaveUser();
                 vms.Remove(g.Id);
                 Rebuild();
@@ -201,17 +201,15 @@ namespace GameShelf.Widget
                 if (found.Count == 0 && SteamGridDb.LastError != null) info.Text = Loc.F("SteamGridDB: {0}", SteamGridDb.LastError);
             };
 
-            byte[] local = null;
+            string localFile = null;
             fileBtn.Click += async (s2, e2) =>
             {
                 try
                 {
                     info.Text = Loc.T("Scegli un'immagine nella finestra che si apre…");
-                    await HideBarForDialogAsync();
-                    var r = await HelperBridge.SendAsync(new { cmd = "pickimage" });
-                    var b64 = (string)r["data"];
-                    if (!string.IsNullOrEmpty(b64)) { local = Convert.FromBase64String(b64); dialog.Hide(); }
-                    else info.Text = (string)r["error"] ?? Loc.T("Nessun file scelto.");
+                    var file = await BrowsePathAsync("image");
+                    if (!string.IsNullOrEmpty(file)) { localFile = file; dialog.Hide(); }
+                    else info.Text = Loc.T("Nessun file scelto.");
                 }
                 catch (Exception ex) { info.Text = Loc.F("Impossibile aprire il file: {0}", ex.Message); }
             };
@@ -226,11 +224,24 @@ namespace GameShelf.Widget
 
             var result = await ShowModal(dialog);
 
-            if (local != null) await Covers.SetLocalAsync(g, format, user, local);
+            // La scelta finisce anche nel campo del formato in uso di Avanzate (percorso del file o indirizzo)
+            var key = g.Id + "|" + format;
+            if (localFile != null)
+            {
+                var errors = new List<string>();
+                if (!await ApplyLocalCoverAsync(g, format, localFile, errors)) { Status.Text = string.Join(" · ", errors); return; }
+                user.CoverPaths[key] = localFile;
+            }
             else if (result == ContentDialogResult.Primary && (gv.SelectedItem as FrameworkElement)?.Tag is CoverChoice chosen)
+            {
                 await Covers.SetOverrideAsync(g, format, user, chosen.Url);
+                user.CoverPaths[key] = chosen.Url;
+            }
             else if (result == ContentDialogResult.Secondary)
+            {
                 await Covers.SetOverrideAsync(g, format, user, null);
+                user.CoverPaths.Remove(key);
+            }
             else { Status.Text = ""; return; }
 
             await SaveUser();

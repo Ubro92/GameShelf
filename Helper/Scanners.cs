@@ -885,6 +885,31 @@ namespace GameShelf.Helper
         {
             path = Env(path);
             if (string.IsNullOrEmpty(path) || !File.Exists(path)) return null;
+            string ext = Path.GetExtension(path).ToLowerInvariant();
+            if (ext == ".png" || ext == ".jpg" || ext == ".jpeg")
+            {
+                // immagine scelta come icona: la porto a 64 px, così resta leggera
+                using (var img = Image.FromFile(path))
+                using (var bmp = new Bitmap(64, 64))
+                using (var gr = Graphics.FromImage(bmp))
+                using (var ms = new MemoryStream())
+                {
+                    gr.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                    double k = Math.Min(64.0 / img.Width, 64.0 / img.Height);
+                    int w = Math.Max(1, (int)(img.Width * k)), h = Math.Max(1, (int)(img.Height * k));
+                    gr.DrawImage(img, (64 - w) / 2, (64 - h) / 2, w, h);
+                    bmp.Save(ms, ImageFormat.Png);
+                    return Convert.ToBase64String(ms.ToArray());
+                }
+            }
+            if (ext == ".ico")
+                using (var ico = new Icon(path, 64, 64))
+                using (var bmp = ico.ToBitmap())
+                using (var ms = new MemoryStream())
+                {
+                    bmp.Save(ms, ImageFormat.Png);
+                    return Convert.ToBase64String(ms.ToArray());
+                }
             using (var icon = Icon.ExtractAssociatedIcon(path))
             {
                 if (icon == null) return null;

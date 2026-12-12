@@ -100,11 +100,14 @@ namespace GameShelf.Helper
                     case "opentext":
                         reply = JsonConvert.SerializeObject(new { text = Ui.OpenText() });
                         break;
-                    case "pickimage":
-                        reply = JsonConvert.SerializeObject(new { data = Ui.PickImageBase64() });
-                        break;
                     case "pickimagepath":
                         reply = JsonConvert.SerializeObject(new { data = Ui.PickImagePath() });
+                        break;
+                    case "pickiconpath":
+                        reply = JsonConvert.SerializeObject(new { data = Ui.PickIconPath() });
+                        break;
+                    case "pickexepath":
+                        reply = JsonConvert.SerializeObject(new { data = Ui.PickExePath() });
                         break;
                     case "pickgifpath":
                         reply = JsonConvert.SerializeObject(new { data = Ui.PickGifPath() });
@@ -124,9 +127,6 @@ namespace GameShelf.Helper
                         else reply = JsonConvert.SerializeObject(new { data = Ui.GifBase64(p) });
                         break;
                     }
-                    case "pickgif":
-                        reply = JsonConvert.SerializeObject(new { data = Ui.PickGifBase64() });
-                        break;
                     case "closebar":
                         Ui.ToggleGameBar();
                         reply = JsonConvert.SerializeObject(new { ok = true });

@@ -338,7 +338,6 @@ namespace GameShelf.Widget
         }
 
         // Giochi aggiunti a mano <-> file di testo: una riga per gioco, campi separati da " | "
-        const string ManualHeader = "# GameShelf - giochi aggiunti a mano\r\n# Una riga per gioco: Nome | Percorso o URL | Argomenti\r\n# Gli argomenti sono facoltativi. Le righe che iniziano con # sono ignorate.\r\n";
 
         // ---------------------------------------------------- dimensione e formato
         Slider winWSlider, winHSlider;
