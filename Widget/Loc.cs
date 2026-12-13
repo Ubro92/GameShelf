@@ -287,7 +287,6 @@ namespace GameShelf.Widget
             { "Giochi nascosti", "Hidden games" },
             { "Icona del client scelta", "Chosen client icon" },
             { "Icona: nessun file indicato", "Icon: no file given" },
-            { "Immagine", "Image" },
             { "Lista giochi manuali", "Manual games list" },
             { "Non presente", "Not present" },
             { "Programma", "Program" },

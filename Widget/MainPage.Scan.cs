@@ -25,7 +25,8 @@ namespace GameShelf.Widget
     {
 
         // ---------------------------------------------------- scansione
-        async Task RescanAsync()
+        // force: ricerca approfondita sui dischi anche se è stata fatta da poco (Aggiorna, cambio delle sorgenti)
+        async Task RescanAsync(bool force = false)
         {
             if (scanning) return;
             scanning = true;
@@ -38,7 +39,12 @@ namespace GameShelf.Widget
             var diagExtra = new List<string>();
 
             var helperSources = new[] { "steam", "epic", "gog", "ubisoft", "ea", "rockstar" }.Where(On).ToArray();
-            bool needsDeep = helperSources.Any(x => x == "gog" || x == "ea");
+            var deepSources = helperSources.Where(x => x == "gog" || x == "ea").ToArray(); // gli unici che usano la ricerca sui dischi
+            // la ricerca sui dischi è la parte lenta e di rado trova novità: una volta al giorno, o quando lo chiede l'utente
+            bool needsDeep = deepSources.Length > 0 && (force || DateTime.UtcNow.Ticks - user.LastDeepScan > TimeSpan.FromHours(24).Ticks);
+
+            // Xbox/Store parte subito, in parallelo con il helper
+            var xboxTask = On("xbox") ? XboxScanner.ScanAsync() : null;
 
             // ---- fase 1: scansione veloce (registro e manifest, senza ricerca sui dischi) → la mostro subito
             if (helperSources.Length > 0)
@@ -51,7 +57,7 @@ namespace GameShelf.Widget
                     lastDiag = r["diag"]?.ToObject<List<string>>() ?? new List<string>();
                     lastScanFailed = false;
                     // i giochi trovati in passato solo con la ricerca sui dischi restano finché la fase 2 non li conferma o li scarta
-                    if (needsDeep)
+                    if (deepSources.Length > 0)
                         found.AddRange(cache.Where(g => (g.Source == "gog" || g.Source == "ea") && On(g.Source) && found.All(f => f.Id != g.Id)));
                 }
                 catch (Exception ex)
@@ -63,16 +69,14 @@ namespace GameShelf.Widget
                 }
             }
 
-            if (On("xbox"))
+            if (xboxTask != null)
             {
-                var swX = System.Diagnostics.Stopwatch.StartNew();
-                try { found.AddRange(await XboxScanner.ScanAsync()); }
+                try { found.AddRange(await xboxTask); }
                 catch (Exception ex)
                 {
                     errors.Add("xbox: " + ex.Message);
                     found.AddRange(cache.Where(g => g.Source == "xbox"));
                 }
-                diagExtra.Add("xbox: " + swX.ElapsedMilliseconds + " ms");
             }
 
             ApplyKnownTitles(found);
@@ -81,7 +85,6 @@ namespace GameShelf.Widget
             diagExtra.Add("fase 1 (veloce): " + swTot.ElapsedMilliseconds + " ms");
             if (!released && (firstChanged || items.Count == 0 || Shelf.ItemsSource == null)) Rebuild();
             lastDiag = lastDiag.Concat(diagExtra).ToList();
-            var fastDiag = lastDiag.Where(l => l.Contains(" ms") || l.StartsWith("scansione")).Select(l => "[veloce] " + l).ToList(); // i tempi della fase 1 restano nel diagnostico anche dopo la fase 2
 
             // ---- fase 2: ricerca approfondita sui dischi, titoli Epic, pulizia: tutto a tessere già visibili
             if (!lastScanFailed && needsDeep)
@@ -90,15 +93,19 @@ namespace GameShelf.Widget
                 try
                 {
                     var swD = System.Diagnostics.Stopwatch.StartNew();
-                    var r = await HelperBridge.SendAsync(new { cmd = "scan", sources = helperSources, deep = true });
+                    var r = await HelperBridge.SendAsync(new { cmd = "scan", sources = deepSources, deep = true });
                     if (r["error"] != null) throw new Exception((string)r["error"]);
                     var deepGames = r["games"].ToObject<List<Game>>();
-                    lastDiag = (r["diag"]?.ToObject<List<string>>() ?? new List<string>()).Concat(diagExtra).Concat(fastDiag).ToList();
+                    lastDiag.AddRange(r["diag"]?.ToObject<List<string>>() ?? new List<string>());
                     lastDiag.Add("fase 2 (approfondita): " + swD.ElapsedMilliseconds + " ms");
-                    found = found.Where(g => !helperSources.Contains(g.Source)).Concat(deepGames).ToList();
+                    found = found.Where(g => !deepSources.Contains(g.Source)).Concat(deepGames).ToList();
+                    user.LastDeepScan = DateTime.UtcNow.Ticks;
+                    await SaveUser();
                 }
                 catch (Exception ex) { lastDiag.Add("fase 2: errore " + ex.Message); }
             }
+
+            else if (deepSources.Length > 0 && !lastScanFailed) lastDiag.Add("fase 2 (ricerca sui dischi) saltata: ultima ricerca " + (user.LastDeepScan == 0 ? "mai" : new DateTime(user.LastDeepScan, DateTimeKind.Utc).ToLocalTime().ToString("g")));
 
             // Epic: dove il nome viene solo dalla cartella chiedo il titolo ufficiale al catalogo (una volta, poi resta salvato)
             bool titlesChanged = false;
@@ -145,7 +152,7 @@ namespace GameShelf.Widget
             {
                 Status.Text = Loc.T("Avvio del servizio di scansione…");
                 await Task.Delay(1500);
-                await RescanAsync();
+                await RescanAsync(force);
             }
             else if (!lastScanFailed) scanRetries = 0;
         }
@@ -195,7 +202,7 @@ namespace GameShelf.Widget
         {
             await Covers.ClearMissesAsync();
             vms.Clear(); // riprova anche le copertine mancanti
-            await RescanAsync();
+            await RescanAsync(true);
         }
     }
 }

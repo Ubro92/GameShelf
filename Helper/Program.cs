@@ -32,7 +32,7 @@ namespace GameShelf.Helper
         }
 
         // Il helper si chiude da solo quando non serve (risparmia RAM): il widget lo rilancia alla richiesta successiva.
-        const int IdleSeconds = 20;
+        const int IdleSeconds = 60; // il helper resta attivo un minuto: aprire di nuovo il widget non lo fa ripartire ogni volta
         static int busy;
         static long lastActivityTicks = DateTime.UtcNow.Ticks;
 

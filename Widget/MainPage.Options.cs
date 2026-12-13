@@ -30,7 +30,7 @@ namespace GameShelf.Widget
             var item = (ToggleMenuFlyoutItem)s;
             user.Sources[(string)item.Tag] = item.IsChecked;
             await SaveUser();
-            await RescanAsync();
+            await RescanAsync(true);
         }
 
         async void HideNames_Click(object s, RoutedEventArgs e)

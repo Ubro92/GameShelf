@@ -20,7 +20,6 @@ namespace GameShelf.Widget
         public string Target;    // URI, percorso exe oppure Package Family Name (xbox)
         public string Args;
         public string WorkDir;
-        public string Cover;     // (non più usato: le copertine le gestisce Covers)
         public string IconPath;  // file da cui estrarre l'icona (opzionale)
         public bool GuessedName; // il nome viene dalla cartella: da correggere col titolo ufficiale
         public string CoverTall; // copertina verticale già presente sul PC (launcher Epic anteprima): percorso del file
@@ -30,6 +29,7 @@ namespace GameShelf.Widget
     /// <summary>Dati dell'utente: giochi manuali, nascosti, recenti, aspetto, chiave SteamGridDB.</summary>
     public class UserData
     {
+        public long LastDeepScan;               // quando è stata fatta l'ultima ricerca sui dischi (UTC ticks)
         public int CoverFix;                    // 2 = scartate le copertine ritagliate dal vecchio ripiego orizzontale
         public Dictionary<string, string> Titles = new Dictionary<string, string>(); // titoli ufficiali già risolti (id gioco -> titolo)
         public List<Game> Manual = new List<Game>();
