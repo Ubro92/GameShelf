@@ -45,26 +45,35 @@ namespace GameShelf.Widget
         {
             try
             {
-                var m = System.Text.RegularExpressions.Regex.Match(g.Target ?? "", @"apps/([^%]+)%3A([^%]+)%3A");
+                var m = System.Text.RegularExpressions.Regex.Match(g.Target ?? "", @"apps/([^:%]+)(?:%3A|:)([^:%]+)(?:%3A|:)");
                 if (!m.Success) return null;
                 string ns = m.Groups[1].Value, item = m.Groups[2].Value;
 
-                var body = Newtonsoft.Json.JsonConvert.SerializeObject(new
+                // il catalogo restituisce le offerte a pagine: la prima è quella che già funzionava, le successive (solo se il gioco non è nella prima) usano "start"
+                Newtonsoft.Json.Linq.JObject first = null;
+                for (int page = 0; page < 6; page++)
                 {
-                    query = "query($ns:String!){Catalog{catalogOffers(namespace:$ns,params:{count:40}){elements{title id keyImages{type url} items{id}}}}}",
-                    variables = new { ns }
-                });
-                using (var resp = await http.PostAsync("https://graphql.epicgames.com/graphql",
-                           new StringContent(body, System.Text.Encoding.UTF8, "application/json")))
-                {
-                    if (!resp.IsSuccessStatusCode) return null;
-                    var json = Newtonsoft.Json.Linq.JObject.Parse(await resp.Content.ReadAsStringAsync());
-                    var elements = json["data"]?["Catalog"]?["catalogOffers"]?["elements"] as Newtonsoft.Json.Linq.JArray;
-                    if (elements == null || elements.Count == 0) return null;
-                    var exact = elements.FirstOrDefault(e => (e["items"] as Newtonsoft.Json.Linq.JArray)?.Any(i => (string)i["id"] == item) == true);
-                    if (exact != null) return (Newtonsoft.Json.Linq.JObject)exact;
-                    return requireItemMatch ? null : (Newtonsoft.Json.Linq.JObject)elements[0];
+                    var body = Newtonsoft.Json.JsonConvert.SerializeObject(new
+                    {
+                        query = page == 0
+                            ? "query($ns:String!){Catalog{catalogOffers(namespace:$ns,params:{count:40}){elements{title id keyImages{type url} items{id}}}}}"
+                            : "query($ns:String!,$st:Int!){Catalog{catalogOffers(namespace:$ns,params:{count:40,start:$st}){elements{title id keyImages{type url} items{id}}}}}",
+                        variables = page == 0 ? (object)new { ns } : new { ns, st = page * 40 }
+                    });
+                    using (var resp = await http.PostAsync("https://graphql.epicgames.com/graphql",
+                               new StringContent(body, System.Text.Encoding.UTF8, "application/json")))
+                    {
+                        if (!resp.IsSuccessStatusCode) break;
+                        var json = Newtonsoft.Json.Linq.JObject.Parse(await resp.Content.ReadAsStringAsync());
+                        var elements = json["data"]?["Catalog"]?["catalogOffers"]?["elements"] as Newtonsoft.Json.Linq.JArray;
+                        if (elements == null || elements.Count == 0) break;
+                        var exact = elements.FirstOrDefault(e => (e["items"] as Newtonsoft.Json.Linq.JArray)?.Any(i => (string)i["id"] == item) == true);
+                        if (exact != null) return (Newtonsoft.Json.Linq.JObject)exact;
+                        if (page == 0) first = (Newtonsoft.Json.Linq.JObject)elements[0];
+                        if (elements.Count < 40) break;
+                    }
                 }
+                return requireItemMatch ? null : first;
             }
             catch { return null; }
         }
@@ -121,6 +130,19 @@ namespace GameShelf.Widget
             var name = FileName(g, format);
 
             if (await folder.TryGetItemAsync(name) is StorageFile cached) return cached;
+
+            // copertina già presente sul PC (launcher Epic anteprima): la leggo tramite l'helper, senza rete (salvo scelte online dell'utente)
+            var localPath = format == "horizontal" ? g.CoverWide : g.CoverTall;
+            if (!string.IsNullOrEmpty(localPath) && !user.CoverOverride.ContainsKey(g.Id + "|" + format))
+            {
+                try
+                {
+                    var r = await HelperBridge.SendAsync(new { cmd = "readimage", path = localPath });
+                    var b64 = (string)r["data"];
+                    if (!string.IsNullOrEmpty(b64)) return await SaveAsync(folder, name, Convert.FromBase64String(b64));
+                }
+                catch { /* si prosegue con la ricerca online */ }
+            }
 
             var miss = await folder.TryGetItemAsync(name + ".m4") as StorageFile;
             if (miss != null && DateTimeOffset.Now - (await miss.GetBasicPropertiesAsync()).DateModified < MissTtl)
@@ -190,6 +212,13 @@ namespace GameShelf.Widget
         }
 
         /// <summary>Usa un'immagine presa dal PC (già ridimensionata dal helper) come copertina.</summary>
+        /// <summary>True se la copertina di questo gioco e formato è già salvata in cache.</summary>
+        public static async Task<bool> HasCachedAsync(Game g, string format)
+        {
+            try { return await (await FolderAsync()).TryGetItemAsync(FileName(g, format)) is StorageFile; }
+            catch { return false; }
+        }
+
         public static async Task SetLocalAsync(Game g, string format, UserData user, byte[] bytes)
         {
             await SetOverrideAsync(g, format, user, null); // toglie scelte online e cache precedenti

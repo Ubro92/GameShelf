@@ -204,7 +204,8 @@ namespace GameShelf.Widget
             return false;
         }
 
-        static readonly string[] FxCycle = { "", "none", "shine", "zoom", "breath", "fog", "embers", "flare", "particles", "rain", "lightning", "wind" };
+        // Predefinito, Nessuno e poi tutti gli effetti dell'elenco (calcolato al momento: i campi statici di file diversi non hanno un ordine garantito)
+        static string[] FxCycle => new[] { "", "none" }.Concat(EffectList.Skip(1).Select(f => f.Tag)).ToArray();
 
         bool NextEffect()
         {

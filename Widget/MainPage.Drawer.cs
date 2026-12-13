@@ -43,7 +43,7 @@ namespace GameShelf.Widget
         static readonly (string Tag, string Name)[] SourceList =
         {
             ("steam", "Steam"), ("epic", "Epic Games"), ("gog", "GOG"),
-            ("ubisoft", "Ubisoft Connect"), ("ea", "EA app"), ("xbox", "Xbox / Microsoft Store")
+            ("ubisoft", "Ubisoft Connect"), ("ea", "EA app"), ("rockstar", "Rockstar Games"), ("xbox", "Xbox / Microsoft Store")
         };
         static readonly (string Tag, string Name)[] FormatList =
             { ("vertical", "Verticale"), ("horizontal", "Orizzontale"), ("square", "Quadrata") };
@@ -56,7 +56,7 @@ namespace GameShelf.Widget
         {
             ("", "Nessuno"), ("shine", "Riflesso"), ("zoom", "Zoom lento"), ("breath", "Respiro"), ("fog", "Nebbia"),
             ("embers", "Brace"), ("flare", "Flare"), ("particles", "Particelle"), ("rain", "Pioggia"),
-            ("lightning", "Fulmini"), ("wind", "Vento")
+            ("lightning", "Fulmini"), ("wind", "Vento"), ("snow", "Neve"), ("cherry", "Ciliegio")
         };
         static readonly (string Tag, string Name)[] LangList = { ("it", "Italiano"), ("en", "English") };
 

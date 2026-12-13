@@ -20,14 +20,16 @@ namespace GameShelf.Widget
         public string Target;    // URI, percorso exe oppure Package Family Name (xbox)
         public string Args;
         public string WorkDir;
-        public string Cover;     // (non più usato: le copertine le gestisce Covers)
         public string IconPath;  // file da cui estrarre l'icona (opzionale)
         public bool GuessedName; // il nome viene dalla cartella: da correggere col titolo ufficiale
+        public string CoverTall; // copertina verticale già presente sul PC (launcher Epic anteprima): percorso del file
+        public string CoverWide; // copertina orizzontale già presente sul PC
     }
 
     /// <summary>Dati dell'utente: giochi manuali, nascosti, recenti, aspetto, chiave SteamGridDB.</summary>
     public class UserData
     {
+        public long LastDeepScan;               // quando è stata fatta l'ultima ricerca sui dischi (UTC ticks)
         public int CoverFix;                    // 2 = scartate le copertine ritagliate dal vecchio ripiego orizzontale
         public Dictionary<string, string> Titles = new Dictionary<string, string>(); // titoli ufficiali già risolti (id gioco -> titolo)
         public List<Game> Manual = new List<Game>();
@@ -45,7 +47,7 @@ namespace GameShelf.Widget
         public Dictionary<string, long> Recent = new Dictionary<string, long>();
         public Dictionary<string, bool> Sources = new Dictionary<string, bool>
         {
-            { "steam", true }, { "epic", true }, { "gog", true }, { "ubisoft", true }, { "ea", true }, { "xbox", true }
+            { "steam", true }, { "epic", true }, { "gog", true }, { "ubisoft", true }, { "ea", true }, { "rockstar", true }, { "xbox", true }
         };
         public bool ShowHidden;
         public bool HideNames;                   // con la copertina il nome non compare mai (resta dove manca la copertina)
@@ -127,7 +129,8 @@ namespace GameShelf.Widget
             { "gog",     Color.FromArgb(235, 134, 50, 138) },
             { "xbox",    Color.FromArgb(235, 16, 124, 16) },
             { "ubisoft", Color.FromArgb(235, 0, 112, 255) },
-            { "ea",      Color.FromArgb(235, 214, 51, 51) }
+            { "ea",      Color.FromArgb(235, 214, 51, 51) },
+            { "rockstar", Color.FromArgb(235, 232, 160, 0) }
         };
 
         // Client mostrato nel badge: per i giochi manuali con un indirizzo lo si ricava dallo schema (steam://, uplay://…)
@@ -188,6 +191,7 @@ namespace GameShelf.Widget
                     case "xbox": return "X";
                     case "ubisoft": return "U";
                     case "ea": return "EA";
+                    case "rockstar": return "R";
                     default: return "";
                 }
             }

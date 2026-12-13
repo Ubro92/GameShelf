@@ -85,7 +85,7 @@ namespace GameShelf.Widget
 
             var fx = new MenuFlyoutSubItem { Text = Loc.T("Effetto") };
             string current = user.Effects.TryGetValue(g.Id, out var cur) ? cur : "";
-            foreach (var (key, label) in new[] { ("", "Predefinito"), ("none", "Nessuno"), ("shine", "Riflesso"), ("zoom", "Zoom lento"), ("breath", "Respiro"), ("fog", "Nebbia"), ("embers", "Brace"), ("flare", "Flare"), ("particles", "Particelle"), ("rain", "Pioggia"), ("lightning", "Fulmini"), ("wind", "Vento") })
+            foreach (var (key, label) in new[] { ("", "Predefinito"), ("none", "Nessuno") }.Concat(EffectList.Skip(1).Select(f => (f.Tag, f.Name))))
             {
                 var choice = new ToggleMenuFlyoutItem { Text = Loc.T(label), IsChecked = current == key };
                 choice.Click += (s, e) => SetEffect(g, key);
@@ -171,7 +171,7 @@ namespace GameShelf.Widget
         static bool IsUrl(string t) => Regex.IsMatch((t ?? "").Trim(), @"^[a-zA-Z][a-zA-Z0-9+.\-]+://");
 
         static readonly (string Tag, string Name)[] IconClients =
-            { ("steam", "Steam"), ("epic", "Epic Games"), ("gog", "GOG"), ("ubisoft", "Ubisoft Connect"), ("ea", "EA app") };
+            { ("steam", "Steam"), ("epic", "Epic Games"), ("gog", "GOG"), ("ubisoft", "Ubisoft Connect"), ("ea", "EA app"), ("rockstar", "Rockstar Games") };
 
         // ---------------------------------------------------- aggiungere e modificare
         async void Add_Click(object s, RoutedEventArgs e) => await EditAsync(null);
@@ -343,7 +343,8 @@ namespace GameShelf.Widget
                 var key = gid + "|" + tag;
                 var p = coverBoxes[tag].Text.Trim().Trim('"');
                 user.CoverPaths.TryGetValue(key, out var old);
-                if (p == (old ?? "")) continue;
+                // percorso invariato: niente da fare, salvo che il file in cache sia sparito (cache svuotata) e vada riletto
+                if (p == (old ?? "") && !(p.Length > 0 && !IsUrl(p) && !await Covers.HasCachedAsync(game, tag))) continue;
                 try
                 {
                     if (p.Length == 0)

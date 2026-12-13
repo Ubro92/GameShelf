@@ -32,7 +32,7 @@ namespace GameShelf.Helper
         }
 
         // Il helper si chiude da solo quando non serve (risparmia RAM): il widget lo rilancia alla richiesta successiva.
-        const int IdleSeconds = 20;
+        const int IdleSeconds = 60; // il helper resta attivo un minuto: aprire di nuovo il widget non lo fa ripartire ogni volta
         static int busy;
         static long lastActivityTicks = DateTime.UtcNow.Ticks;
 
@@ -78,7 +78,7 @@ namespace GameShelf.Helper
                     case "scan":
                         var sources = req["sources"]?.Select(x => (string)x).ToArray() ?? new string[0];
                         var diag = new System.Collections.Generic.List<string>();
-                        var games = Scanners.ScanAll(sources, diag);
+                        var games = Scanners.ScanAll(sources, diag, req["deep"] == null || (bool)req["deep"]);
                         reply = JsonConvert.SerializeObject(new { games, diag });
                         break;
                     case "launch":
