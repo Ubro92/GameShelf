@@ -66,6 +66,7 @@ namespace GameShelf.Helper
                 }
                 catch (Exception ex) { diag.Add(s + ": ERRORE " + ex.GetType().Name + " - " + ex.Message); }
             }
+            foreach (var kv in IconInfo.ToList()) diag.Add("icona client " + kv.Key + ": " + kv.Value);
             diag.Add("scansione " + (deep ? "completa" : "veloce") + ": " + swAll.ElapsedMilliseconds + " ms");
             return all;
         }
@@ -1000,6 +1001,8 @@ namespace GameShelf.Helper
             return list;
         }
 
+        static readonly Dictionary<string, string> IconInfo = new Dictionary<string, string>(); // per la diagnostica: file da cui è stata presa l'icona di ogni client
+
         /// <summary>Per ogni client installato, l'icona del suo eseguibile (PNG base64). Nessuna immagine è inclusa nel programma.</summary>
         public static Dictionary<string, string> ClientIcons()
         {
@@ -1029,11 +1032,17 @@ namespace GameShelf.Helper
 
             var rock = RegStr(RegistryHive.LocalMachine, RegistryView.Registry64, @"SOFTWARE\WOW6432Node\Rockstar Games\Launcher", "InstallFolder")
                        ?? RegStr(RegistryHive.LocalMachine, RegistryView.Registry32, @"SOFTWARE\Rockstar Games\Launcher", "InstallFolder");
-            paths["rockstar"] = new List<string>
+            paths["rockstar"] = new List<string>();
+            foreach (var dir in new[] { rock, Path.Combine(pf, "Rockstar Games", "Launcher"), Path.Combine(pf86, "Rockstar Games", "Launcher") })
             {
-                rock == null ? null : Path.Combine(rock, "Launcher.exe"), rock == null ? null : Path.Combine(rock, "LauncherPatcher.exe"),
-                Path.Combine(pf, "Rockstar Games", "Launcher", "Launcher.exe")
-            };
+                if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir)) continue;
+                paths["rockstar"].Add(Path.Combine(dir, "LauncherPatcher.exe")); // è quello a cui puntano i collegamenti creati dall'installazione
+                paths["rockstar"].Add(Path.Combine(dir, "Launcher.exe"));
+                // se il programma ha un altro nome: prima gli .exe con "launcher" (esclusi patcher/crash/uninstall/helper), poi il più grande
+                var exes = ExesIn(dir, 0, false).Where(f => !Regex.IsMatch(Path.GetFileName(f), "crash|unins|helper|updater", RegexOptions.IgnoreCase)).ToList();
+                paths["rockstar"].AddRange(exes.Where(f => Regex.IsMatch(Path.GetFileName(f), "launcher", RegexOptions.IgnoreCase)));
+                paths["rockstar"].AddRange(exes.OrderByDescending(f => new FileInfo(f).Length));
+            }
 
             paths["ea"] = new List<string>
             {
@@ -1063,7 +1072,13 @@ namespace GameShelf.Helper
                 foreach (var path in kv.Value)
                 {
                     if (string.IsNullOrEmpty(path) || !File.Exists(path)) continue;
-                    try { var png = IconBase64(path); if (png != null) { result[kv.Key] = png; break; } } catch { }
+                    try
+                    {
+                        var png = IconBase64(path);
+                        if (png != null) { result[kv.Key] = png; IconInfo[kv.Key] = path; break; }
+                        IconInfo[kv.Key] = "icona vuota: " + path;
+                    }
+                    catch (Exception ex) { IconInfo[kv.Key] = "errore su " + path + " - " + ex.Message; }
                 }
             return result;
         }

@@ -122,12 +122,13 @@ namespace GameShelf.Widget
             await Store.LoadClientIconsAsync(false); // icone dei client già in cache
             Rebuild();            // mostra subito la cache...
             EnsureFocus();
-            await RescanAsync();  // ...e aggiorna in background
 
-            // Icone dei client: le chiedo al helper solo se mancano (poi restano in cache)
+            // Icone dei client: le chiedo al helper subito (poi restano in cache), senza aspettare la fine della scansione
             int before = ViewState.ClientIcons.Count;
             await Store.LoadClientIconsAsync(true);
             if (ViewState.ClientIcons.Count != before) { vms.Clear(); Rebuild(); }
+
+            await RescanAsync();  // ...e aggiorna in background
         }
 
         // Pulsante del menu: con la selezione compare solo un alone leggero
