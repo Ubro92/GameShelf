@@ -23,6 +23,8 @@ namespace GameShelf.Widget
         public string Cover;     // (non più usato: le copertine le gestisce Covers)
         public string IconPath;  // file da cui estrarre l'icona (opzionale)
         public bool GuessedName; // il nome viene dalla cartella: da correggere col titolo ufficiale
+        public string CoverTall; // copertina verticale già presente sul PC (launcher Epic anteprima): percorso del file
+        public string CoverWide; // copertina orizzontale già presente sul PC
     }
 
     /// <summary>Dati dell'utente: giochi manuali, nascosti, recenti, aspetto, chiave SteamGridDB.</summary>

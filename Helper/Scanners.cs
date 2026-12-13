@@ -27,6 +27,8 @@ namespace GameShelf.Helper
         public string Cover;     // URL immagine (opzionale)
         public string IconPath;  // file da cui estrarre l'icona (opzionale)
         public bool GuessedName; // il nome viene dalla cartella, non da un titolo ufficiale
+        public string CoverTall; // copertina verticale già presente sul PC (launcher Epic anteprima): percorso del file
+        public string CoverWide; // copertina orizzontale già presente sul PC
     }
 
     static class Scanners
@@ -311,6 +313,7 @@ namespace GameShelf.Helper
                         if (!byInst.ContainsKey(id)) order.Add(id);
                         byInst[id] = f; // l'ultima riga completa vince
                     }
+                    var localInfo = EpicLocal(Path.Combine(local, "com.epicgames.eglv2"), diag);
                     foreach (var id in order)
                     {
                         var f = byInst[id];
@@ -320,7 +323,10 @@ namespace GameShelf.Helper
                         var loc = Pick("dir", "installLocation");
                         if (!string.IsNullOrEmpty(loc) && !Directory.Exists(loc)) { diag.Add("epic:   cartella non presente, ignorato: " + loc); continue; } // il registro può contenere giochi poi disinstallati
                         var title = Pick("displayName", "title", "name");
-                        var g = EpicGame(app, Pick("namespace", "catalogNamespace"), item, title, loc, Pick("launchExecutable"));
+                        if (title == null && item != null && localInfo.Titles.TryGetValue(item, out var cached)) title = cached; // titolo dalla cache del catalogo del launcher
+                        if (title == null) diag.Add("epic:   titolo non presente nella cache del launcher: " + item + " (" + loc + ")");
+                        var g = EpicGame(app, Pick("namespace", "catalogNamespace"), item, title ?? EpicFolderTitle(loc), loc, Pick("launchExecutable"));
+                        if (g != null) EpicLocalCovers(localInfo, item, g);
                         if (g != null && title == null) g.GuessedName = true; // nessun titolo nei dati: lo chiede il widget al catalogo Epic (una volta, poi resta salvato)
                         if (g != null && !found.ContainsKey(g.Id)) { found[g.Id] = g; nJsonl++; }
                     }
@@ -331,6 +337,112 @@ namespace GameShelf.Helper
             diag.Add("epic: da manifest " + nItem + ", da LauncherInstalled.dat +" + nDat + ", da installations.jsonl +" + nJsonl);
             foreach (var g in found.Values) diag.Add("epic: " + g.Name + " -> " + g.Kind + " " + g.Target);
             return found.Values.ToList();
+        }
+
+        class EpicLocalInfo
+        {
+            public Dictionary<string, string> Titles = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            public Dictionary<string, List<KeyValuePair<string, string[]>>> Images = new Dictionary<string, List<KeyValuePair<string, string[]>>>(StringComparer.OrdinalIgnoreCase); // itemId -> (tipo, [url, md5])
+            public Dictionary<string, string> Tall = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase); // nome file (senza estensione) -> percorso, cartella images
+            public Dictionary<string, string> Wide = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase); // idem, cartella images\heroes
+        }
+
+        static string HashHex(System.Security.Cryptography.HashAlgorithm h, string text)
+            => string.Concat(h.ComputeHash(Encoding.UTF8.GetBytes(text)).Select(b => b.ToString("x2")));
+
+        /// <summary>
+        /// Dati del catalogo che il launcher anteprima tiene in %LocalAppData%\com.epicgames.eglv2: cache\prod\catalog-cache.json (itemId -> {item:{title, keyImages[]}}) e le copertine in images\ (verticali,
+        /// nome = md5 dell'immagine) e images\heroes\ (orizzontali, nome = sha1 dell'indirizzo dell'immagine). Sola lettura di metadati di catalogo e immagini; in diagnostica solo conteggi.
+        /// </summary>
+        static EpicLocalInfo EpicLocal(string baseDir, List<string> diag)
+        {
+            var info = new EpicLocalInfo();
+            try
+            {
+                var cacheDir = Path.Combine(baseDir, "cache");
+                if (Directory.Exists(cacheDir))
+                    foreach (var file in Directory.GetFiles(cacheDir, "catalog-cache.json", SearchOption.AllDirectories))
+                    {
+                        var fi = new FileInfo(file);
+                        if (fi.Length > 80L * 1024 * 1024) { diag.Add("epic: " + file + " troppo grande, saltato"); continue; }
+                        try
+                        {
+                            var root = JToken.Parse(File.ReadAllText(file));
+                            string Str(JToken t) => (t as JValue)?.Value as string;
+                            bool IsId(string k) => k != null && Regex.IsMatch(k, "^[0-9a-fA-F]{32}$");
+                            void Walk(JToken t, int depth)
+                            {
+                                if (depth > 12 || t == null) return;
+                                if (t is JObject o)
+                                {
+                                    var id = Str(o["id"]);
+                                    var title = Str(o["title"]);
+                                    if (IsId(id) && !string.IsNullOrWhiteSpace(title) && !info.Titles.ContainsKey(id))
+                                    {
+                                        info.Titles[id] = title.Trim();
+                                        var list = new List<KeyValuePair<string, string[]>>();
+                                        if (o["keyImages"] is JArray imgs)
+                                            foreach (var im in imgs.OfType<JObject>())
+                                                list.Add(new KeyValuePair<string, string[]>(Str(im["type"]) ?? "", new[] { Str(im["url"]), Str(im["md5"]) }));
+                                        info.Images[id] = list;
+                                    }
+                                    foreach (var p in o.Properties()) Walk(p.Value, depth + 1);
+                                }
+                                else if (t is JArray a) foreach (var x in a) Walk(x, depth + 1);
+                            }
+                            Walk(root, 0);
+                            diag.Add("epic: catalogo del launcher (" + fi.Length + " B): " + info.Titles.Count + " titoli");
+                        }
+                        catch (Exception ex) { diag.Add("epic: " + Path.GetFileName(file) + " illeggibile - " + ex.Message); }
+                    }
+                else diag.Add("epic: cache del launcher assente: " + cacheDir);
+
+                var images = Path.Combine(baseDir, "images");
+                if (Directory.Exists(images))
+                {
+                    foreach (var f in Directory.GetFiles(images)) info.Tall[Path.GetFileNameWithoutExtension(f)] = f;
+                    var heroes = Path.Combine(images, "heroes");
+                    if (Directory.Exists(heroes)) foreach (var f in Directory.GetFiles(heroes)) info.Wide[Path.GetFileNameWithoutExtension(f)] = f;
+                }
+                diag.Add("epic: copertine del launcher: " + info.Tall.Count + " verticali, " + info.Wide.Count + " orizzontali");
+            }
+            catch (Exception ex) { diag.Add("epic: dati locali del launcher - " + ex.Message); }
+            return info;
+        }
+
+        /// <summary>Cerca i file delle copertine di un gioco: i tipi di immagine in ordine di preferenza, poi il file con il nome-hash corrispondente.</summary>
+        static void EpicLocalCovers(EpicLocalInfo info, string itemId, Game g)
+        {
+            if (itemId == null || !info.Images.TryGetValue(itemId, out var imgs)) return;
+            using (var sha1 = System.Security.Cryptography.SHA1.Create())
+            {
+                foreach (var type in new[] { "OfferImageTall", "DieselStoreFrontTall", "DieselGameBoxTall", "Thumbnail" })
+                    foreach (var im in imgs.Where(x => x.Key == type))
+                    {
+                        var md5 = im.Value[1];
+                        if (string.IsNullOrEmpty(md5) && im.Value[0] != null) { var m = Regex.Match(im.Value[0], @"([0-9a-fA-F]{32})\.\w+$"); if (m.Success) md5 = m.Groups[1].Value; }
+                        if (!string.IsNullOrEmpty(md5) && info.Tall.TryGetValue(md5, out var path)) { g.CoverTall = path; goto wide; }
+                    }
+                wide:
+                foreach (var type in new[] { "OfferImageWide", "DieselStoreFrontWide", "DieselGameBox", "featuredMedia", "Thumbnail" })
+                    foreach (var im in imgs.Where(x => x.Key == type))
+                    {
+                        if (string.IsNullOrEmpty(im.Value[0])) continue;
+                        if (info.Wide.TryGetValue(HashHex(sha1, im.Value[0]), out var path)) { g.CoverWide = path; return; }
+                    }
+            }
+        }
+
+        /// <summary>Nome del gioco dal percorso di installazione: la cartella subito dopo "Epic" / "Epic Games" (es. E:\Games\Epic\Vampyr\Vampyr -> Vampyr), altrimenti l'ultima cartella.</summary>
+        static string EpicFolderTitle(string loc)
+        {
+            if (string.IsNullOrWhiteSpace(loc)) return null;
+            var parts = loc.Replace('/', '\\').TrimEnd('\\').Split(new[] { '\\' }, StringSplitOptions.RemoveEmptyEntries);
+            string name = null;
+            for (int i = parts.Length - 2; i >= 0; i--)
+                if (Regex.IsMatch(parts[i], @"^epic( ?games)?$", RegexOptions.IgnoreCase)) { name = parts[i + 1]; break; }
+            if (name == null) name = parts[parts.Length - 1];
+            return Spaced(name);
         }
 
         static string NormPath(string p) => (p ?? "").Replace('/', '\\').TrimEnd('\\').ToLowerInvariant();

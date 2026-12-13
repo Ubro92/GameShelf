@@ -105,8 +105,10 @@ namespace GameShelf.Widget
             {
                 if (!user.Titles.TryGetValue(g.Id, out var title))
                 {
+                    if (titleMisses.Contains(g.Id)) continue; // già provato senza successo in questa sessione
                     title = await Covers.EpicTitleAsync(g);
                     if (title != null) { user.Titles[g.Id] = title; titlesChanged = true; }
+                    else titleMisses.Add(g.Id);
                 }
                 if (!string.IsNullOrEmpty(title)) g.Name = title;
             }
@@ -146,6 +148,8 @@ namespace GameShelf.Widget
             }
             else if (!lastScanFailed) scanRetries = 0;
         }
+
+        readonly HashSet<string> titleMisses = new HashSet<string>();
 
         // Titoli Epic già noti (salvati in passato): applicati subito, senza rete
         void ApplyKnownTitles(List<Game> list)
