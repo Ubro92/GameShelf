@@ -48,7 +48,7 @@ namespace GameShelf.Widget
 
         string BuildDiagText()
         {
-            var names = new[] { ("steam", "Steam"), ("epic", "Epic Games"), ("gog", "GOG"), ("ubisoft", "Ubisoft Connect"), ("ea", "EA app"), ("xbox", "Xbox / Store"), ("manual", Loc.T("Aggiunti a mano")) };
+            var names = new[] { ("steam", "Steam"), ("epic", "Epic Games"), ("gog", "GOG"), ("ubisoft", "Ubisoft Connect"), ("ea", "EA app"), ("rockstar", "Rockstar Games"), ("xbox", "Xbox / Store"), ("manual", Loc.T("Aggiunti a mano")) };
             var sb = new System.Text.StringBuilder();
             sb.AppendLine(Loc.T("GIOCHI TROVATI PER CLIENT"));
             foreach (var (key, label) in names)

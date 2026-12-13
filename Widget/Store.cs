@@ -59,7 +59,7 @@ namespace GameShelf.Widget
         public static async Task LoadClientIconsAsync(bool askHelper)
         {
             var dir = await Folder.CreateFolderAsync("clients", CreationCollisionOption.OpenIfExists);
-            var sources = new[] { "steam", "epic", "gog", "ubisoft", "ea" };
+            var sources = new[] { "steam", "epic", "gog", "ubisoft", "ea", "rockstar" };
 
             if (askHelper)
             {

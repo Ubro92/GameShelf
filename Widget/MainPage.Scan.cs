@@ -37,7 +37,7 @@ namespace GameShelf.Widget
             var errors = new List<string>();
             var diagExtra = new List<string>();
 
-            var helperSources = new[] { "steam", "epic", "gog", "ubisoft", "ea" }.Where(On).ToArray();
+            var helperSources = new[] { "steam", "epic", "gog", "ubisoft", "ea", "rockstar" }.Where(On).ToArray();
             bool needsDeep = helperSources.Any(x => x == "gog" || x == "ea");
 
             // ---- fase 1: scansione veloce (registro e manifest, senza ricerca sui dischi) → la mostro subito

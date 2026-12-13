@@ -52,9 +52,11 @@ namespace GameShelf.Helper
                         case "steam": found = Steam().ToList(); break;
                         case "epic": found = Epic(diag).ToList(); break;
                         case "gog":
-                            found = Gog().ToList();
+                            found = Gog(diag).ToList();
+                            found.AddRange(GogLibraries(diag).Where(x => found.All(y => y.Id != x.Id)));
                             found.AddRange(GogMarkers(diag).Where(x => found.All(y => y.Id != x.Id)));
                             break;
+                        case "rockstar": found = Rockstar(diag).ToList(); break;
                         case "ubisoft": found = Ubisoft().ToList(); break;
                         case "ea": found = Ea(diag).ToList(); break;
                         default: continue;
@@ -450,15 +452,58 @@ namespace GameShelf.Helper
 
         static string NormPath(string p) => (p ?? "").Replace('/', '\\').TrimEnd('\\').ToLowerInvariant();
 
+        // ------------------------------------------------------------------ Rockstar
+        /// <summary>
+        /// Rockstar Games Launcher: ogni gioco installato ha una chiave HKLM\SOFTWARE\WOW6432Node\Rockstar Games\titolo con InstallFolder. Si avvia l'eseguibile del gioco
+        /// (il launcher parte da solo); saltate le cartelle di Steam ed Epic, che hanno già il loro client.
+        /// </summary>
+        static IEnumerable<Game> Rockstar(List<string> diag)
+        {
+            var list = new List<Game>();
+            foreach (var view in new[] { RegistryView.Registry64, RegistryView.Registry32 })
+            {
+                try
+                {
+                    using (var hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, view))
+                    using (var root = hklm.OpenSubKey(@"SOFTWARE\WOW6432Node\Rockstar Games") ?? hklm.OpenSubKey(@"SOFTWARE\Rockstar Games"))
+                    {
+                        if (root == null) { diag.Add("rockstar: nessuna chiave (" + view + ")"); continue; }
+                        foreach (var title in root.GetSubKeyNames())
+                        {
+                            if (Regex.IsMatch(title, "launcher|social club|rockstar games", RegexOptions.IgnoreCase)) continue;
+                            using (var k = root.OpenSubKey(title))
+                            {
+                                var dir = (k?.GetValue("InstallFolder") as string)?.Trim().Trim('"').TrimEnd('\\');
+                                if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir)) { diag.Add("rockstar: " + title + " - cartella non presente"); continue; }
+                                if (Regex.IsMatch(dir, @"\\steamapps\\", RegexOptions.IgnoreCase) || Directory.Exists(Path.Combine(dir, ".egstore"))) { diag.Add("rockstar: " + title + " - gestito da Steam/Epic, saltato"); continue; }
+                                var id = "rockstar:" + Store_Safe(title);
+                                if (list.Any(x => x.Id == id)) continue;
+                                // l'eseguibile "Play..." è quello che passa dal launcher; altrimenti il più grande
+                                var exe = ExesIn(dir, 0, false).FirstOrDefault(f => Path.GetFileName(f).StartsWith("Play", StringComparison.OrdinalIgnoreCase)) ?? BiggestExe(dir);
+                                if (exe == null) { diag.Add("rockstar: " + title + " - nessun eseguibile in " + dir); continue; }
+                                list.Add(new Game { Id = id, Name = CleanTitle(title), Source = "rockstar", Kind = "exe", Target = exe, WorkDir = Path.GetDirectoryName(exe), IconPath = exe });
+                            }
+                        }
+                    }
+                }
+                catch (Exception ex) { diag.Add("rockstar: " + ex.Message); }
+            }
+            foreach (var g in list) diag.Add("rockstar: " + g.Name + " -> " + g.Target);
+            return list;
+        }
+
+        static string Store_Safe(string t) => string.Concat((t ?? "").Where(char.IsLetterOrDigit)).ToLowerInvariant();
+
         // ------------------------------------------------------------------ GOG
-        static IEnumerable<Game> Gog()
+        static IEnumerable<Game> Gog(List<string> diag)
         {
             var list = new List<Game>();
             foreach (var view in new[] { RegistryView.Registry32, RegistryView.Registry64 })
             using (var hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, view))
             using (var games = hklm.OpenSubKey(@"SOFTWARE\GOG.com\Games"))
             {
-                if (games == null) continue;
+                if (games == null) { diag.Add("gog: registro (" + view + ") senza chiave Games"); continue; }
+                diag.Add("gog: registro (" + view + ") " + games.GetSubKeyNames().Length + " voci");
                 foreach (var id in games.GetSubKeyNames())
                 {
                     if (list.Any(x => x.Id == "gog:" + id)) continue;
@@ -531,7 +576,7 @@ namespace GameShelf.Helper
                 catch { /* cartella non accessibile */ }
             }
 
-            var drives = DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed && d.IsReady).ToList();
+            var drives = DriveInfo.GetDrives().Where(d => (d.DriveType == DriveType.Fixed || d.DriveType == DriveType.Removable) && d.IsReady).ToList();
             foreach (var d in drives) Walk(d.RootDirectory.FullName, 0);
             diag.Add("dischi: " + string.Join(" ", drives.Select(d => d.Name)) + " - " + visited + " cartelle esaminate in " + sw.ElapsedMilliseconds + " ms"
                      + (sw.ElapsedMilliseconds > 20000 ? " (interrotta per tempo)" : "")
@@ -542,10 +587,44 @@ namespace GameShelf.Helper
             return markers = h;
         }
 
-        static IEnumerable<Game> GogMarkers(List<string> diag)
+        static IEnumerable<Game> GogMarkers(List<string> diag) => GogFromInfoFiles(Markers(diag).GogInfo, diag);
+
+        /// <summary>
+        /// Giochi GOG nelle cartelle consuete (libreria di Galaxy dal registro e posizioni comuni su ogni disco, schede SD comprese): cerca i file goggame-*.info solo nelle sottocartelle dirette, senza scorrere il disco.
+        /// </summary>
+        static IEnumerable<Game> GogLibraries(List<string> diag)
+        {
+            var roots = new List<string>();
+            foreach (var view in new[] { RegistryView.Registry32, RegistryView.Registry64 })
+            {
+                var lib = RegStr(RegistryHive.LocalMachine, view, @"SOFTWARE\GOG.com\GalaxyClient\settings", "libraryPath");
+                if (!string.IsNullOrEmpty(lib)) roots.Add(lib);
+                var galaxy = RegStr(RegistryHive.LocalMachine, view, @"SOFTWARE\GOG.com\GalaxyClient\paths", "client");
+                if (!string.IsNullOrEmpty(galaxy)) roots.Add(Path.Combine(galaxy, "Games"));
+            }
+            foreach (var drive in DriveInfo.GetDrives().Where(d => (d.DriveType == DriveType.Fixed || d.DriveType == DriveType.Removable) && d.IsReady))
+                foreach (var sub in new[] { @"GOG Galaxy\Games", @"GOG Games", @"Games\GOG Galaxy\Games", @"Games\GOG Galaxy", @"Games\GOG", @"Games\GOG Games", @"Program Files (x86)\GOG Galaxy\Games", @"Program Files\GOG Galaxy\Games", @"Games" })
+                    roots.Add(Path.Combine(drive.RootDirectory.FullName, sub));
+
+            var files = new List<string>();
+            foreach (var root in roots.Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    if (!Directory.Exists(root)) continue;
+                    files.AddRange(Directory.GetFiles(root, "goggame-*.info"));
+                    foreach (var dir in Directory.GetDirectories(root)) files.AddRange(Directory.GetFiles(dir, "goggame-*.info"));
+                }
+                catch { }
+            }
+            diag.Add("gog: cartelle consuete: " + files.Count + " file goggame-*.info");
+            return GogFromInfoFiles(files.Distinct(StringComparer.OrdinalIgnoreCase), diag);
+        }
+
+        static List<Game> GogFromInfoFiles(IEnumerable<string> infoFiles, List<string> diag)
         {
             var list = new List<Game>();
-            foreach (var file in Markers(diag).GogInfo)
+            foreach (var file in infoFiles)
             {
                 try
                 {
@@ -731,7 +810,7 @@ namespace GameShelf.Helper
             catch (Exception ex) { diag.Add("ea: ini illeggibile - " + ex.Message); }
 
             // Altre posizioni comuni su qualsiasi disco
-            foreach (var drive in DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed && d.IsReady))
+            foreach (var drive in DriveInfo.GetDrives().Where(d => (d.DriveType == DriveType.Fixed || d.DriveType == DriveType.Removable) && d.IsReady))
                 foreach (var sub in new[] { @"EA Games", @"Games\EA Games", @"Games\EA", @"Origin Games", @"Program Files\EA Games", @"XboxGames" })
                 {
                     var r = Path.Combine(drive.RootDirectory.FullName, sub);
@@ -946,6 +1025,14 @@ namespace GameShelf.Helper
                 ubi == null ? null : Path.Combine(ubi, "UbisoftConnect.exe"), ubi == null ? null : Path.Combine(ubi, "upc.exe"),
                 Path.Combine(pf86, "Ubisoft", "Ubisoft Game Launcher", "UbisoftConnect.exe"),
                 Path.Combine(pf86, "Ubisoft", "Ubisoft Game Launcher", "upc.exe")
+            };
+
+            var rock = RegStr(RegistryHive.LocalMachine, RegistryView.Registry64, @"SOFTWARE\WOW6432Node\Rockstar Games\Launcher", "InstallFolder")
+                       ?? RegStr(RegistryHive.LocalMachine, RegistryView.Registry32, @"SOFTWARE\Rockstar Games\Launcher", "InstallFolder");
+            paths["rockstar"] = new List<string>
+            {
+                rock == null ? null : Path.Combine(rock, "Launcher.exe"), rock == null ? null : Path.Combine(rock, "LauncherPatcher.exe"),
+                Path.Combine(pf, "Rockstar Games", "Launcher", "Launcher.exe")
             };
 
             paths["ea"] = new List<string>

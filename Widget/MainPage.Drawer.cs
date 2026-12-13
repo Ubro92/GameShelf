@@ -43,7 +43,7 @@ namespace GameShelf.Widget
         static readonly (string Tag, string Name)[] SourceList =
         {
             ("steam", "Steam"), ("epic", "Epic Games"), ("gog", "GOG"),
-            ("ubisoft", "Ubisoft Connect"), ("ea", "EA app"), ("xbox", "Xbox / Microsoft Store")
+            ("ubisoft", "Ubisoft Connect"), ("ea", "EA app"), ("rockstar", "Rockstar Games"), ("xbox", "Xbox / Microsoft Store")
         };
         static readonly (string Tag, string Name)[] FormatList =
             { ("vertical", "Verticale"), ("horizontal", "Orizzontale"), ("square", "Quadrata") };

@@ -171,7 +171,7 @@ namespace GameShelf.Widget
         static bool IsUrl(string t) => Regex.IsMatch((t ?? "").Trim(), @"^[a-zA-Z][a-zA-Z0-9+.\-]+://");
 
         static readonly (string Tag, string Name)[] IconClients =
-            { ("steam", "Steam"), ("epic", "Epic Games"), ("gog", "GOG"), ("ubisoft", "Ubisoft Connect"), ("ea", "EA app") };
+            { ("steam", "Steam"), ("epic", "Epic Games"), ("gog", "GOG"), ("ubisoft", "Ubisoft Connect"), ("ea", "EA app"), ("rockstar", "Rockstar Games") };
 
         // ---------------------------------------------------- aggiungere e modificare
         async void Add_Click(object s, RoutedEventArgs e) => await EditAsync(null);

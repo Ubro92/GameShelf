@@ -47,7 +47,7 @@ namespace GameShelf.Widget
         public Dictionary<string, long> Recent = new Dictionary<string, long>();
         public Dictionary<string, bool> Sources = new Dictionary<string, bool>
         {
-            { "steam", true }, { "epic", true }, { "gog", true }, { "ubisoft", true }, { "ea", true }, { "xbox", true }
+            { "steam", true }, { "epic", true }, { "gog", true }, { "ubisoft", true }, { "ea", true }, { "rockstar", true }, { "xbox", true }
         };
         public bool ShowHidden;
         public bool HideNames;                   // con la copertina il nome non compare mai (resta dove manca la copertina)
@@ -129,7 +129,8 @@ namespace GameShelf.Widget
             { "gog",     Color.FromArgb(235, 134, 50, 138) },
             { "xbox",    Color.FromArgb(235, 16, 124, 16) },
             { "ubisoft", Color.FromArgb(235, 0, 112, 255) },
-            { "ea",      Color.FromArgb(235, 214, 51, 51) }
+            { "ea",      Color.FromArgb(235, 214, 51, 51) },
+            { "rockstar", Color.FromArgb(235, 232, 160, 0) }
         };
 
         // Client mostrato nel badge: per i giochi manuali con un indirizzo lo si ricava dallo schema (steam://, uplay://…)
@@ -190,6 +191,7 @@ namespace GameShelf.Widget
                     case "xbox": return "X";
                     case "ubisoft": return "U";
                     case "ea": return "EA";
+                    case "rockstar": return "R";
                     default: return "";
                 }
             }
