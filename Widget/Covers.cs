@@ -45,7 +45,7 @@ namespace GameShelf.Widget
         {
             try
             {
-                var m = System.Text.RegularExpressions.Regex.Match(g.Target ?? "", @"apps/([^%]+)%3A([^%]+)%3A");
+                var m = System.Text.RegularExpressions.Regex.Match(g.Target ?? "", @"apps/([^:%]+)(?:%3A|:)([^:%]+)(?:%3A|:)");
                 if (!m.Success) return null;
                 string ns = m.Groups[1].Value, item = m.Groups[2].Value;
 

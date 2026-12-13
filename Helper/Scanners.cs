@@ -130,7 +130,7 @@ namespace GameShelf.Helper
             if (string.IsNullOrEmpty(app)) return null;
             string icon = null;
             if (!string.IsNullOrEmpty(loc))
-                icon = !string.IsNullOrEmpty(exe) ? Path.Combine(loc, exe) : BiggestExe(loc);
+                icon = !string.IsNullOrEmpty(exe) ? Path.Combine(loc, exe.Replace('/', '\\').TrimStart('\\')) : BiggestExe(loc);
             return new Game
             {
                 Id = "epic:" + app,
@@ -295,21 +295,33 @@ namespace GameShelf.Helper
                 {
                     var lines = File.ReadAllLines(file).Where(l => !string.IsNullOrWhiteSpace(l)).ToList();
                     diag.Add("epic: " + lines.Count + " righe in " + file);
-                    int shown = 0;
+                    // Il file è un registro: per ogni installazione ci sono più righe (in aggiornamento, completata, ...). Conta lo stato dell'ultima riga completa.
+                    var byInst = new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
+                    var order = new List<string>();
                     foreach (var line in lines)
                     {
-                        if (shown++ < 4) diag.Add("epic:   riga: " + (line.Length > 700 ? line.Substring(0, 700) + "…" : line));
                         JObject j;
                         try { j = JObject.Parse(line); } catch (Exception ex) { diag.Add("epic:   riga non valida - " + ex.Message); continue; }
+                        var id = (string)j["installationId"];
+                        if (string.IsNullOrEmpty(id)) continue; // riga di intestazione
+                        if ((bool?)j["complete"] != true) continue; // installazione non completata (o riga di aggiornamento in corso): ignorata
                         var f = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-                        foreach (var t in j.Descendants().OfType<JProperty>())
-                            if (t.Value is JValue v && v.Value != null && !f.ContainsKey(t.Name)) f[t.Name] = v.ToString();
+                        foreach (var t in j.Properties())
+                            if (t.Value is JValue v && v.Value != null) f[t.Name] = v.ToString();
+                        if (!byInst.ContainsKey(id)) order.Add(id);
+                        byInst[id] = f; // l'ultima riga completa vince
+                    }
+                    foreach (var id in order)
+                    {
+                        var f = byInst[id];
                         string Pick(params string[] keys) { foreach (var key in keys) if (f.TryGetValue(key, out var val) && !string.IsNullOrWhiteSpace(val)) return val; return null; }
-
-                        var item = Pick("catalogItemId", "itemId", "catalog_item_id");
-                        var app = Pick("appName", "app_name", "artifactId", "artifact_id", "appId") ?? item;
-                        var loc = Pick("installLocation", "install_location", "installPath", "install_path", "installDir", "location", "path");
-                        var g = EpicGame(app, Pick("catalogNamespace", "namespace", "namespaceId"), item, Pick("displayName", "title", "name"), loc, Pick("launchExecutable", "executable", "exe"));
+                        var item = Pick("itemId", "catalogItemId");
+                        var app = Pick("artifactId", "appName") ?? item;
+                        var loc = Pick("dir", "installLocation");
+                        if (!string.IsNullOrEmpty(loc) && !Directory.Exists(loc)) { diag.Add("epic:   cartella non presente, ignorato: " + loc); continue; } // il registro può contenere giochi poi disinstallati
+                        var title = Pick("displayName", "title", "name");
+                        var g = EpicGame(app, Pick("namespace", "catalogNamespace"), item, title, loc, Pick("launchExecutable"));
+                        if (g != null && title == null) g.GuessedName = true; // nessun titolo nei dati: lo chiede il widget al catalogo Epic (una volta, poi resta salvato)
                         if (g != null && !found.ContainsKey(g.Id)) { found[g.Id] = g; nJsonl++; }
                     }
                 }
