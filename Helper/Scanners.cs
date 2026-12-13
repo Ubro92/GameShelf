@@ -232,6 +232,9 @@ namespace GameShelf.Helper
             var programData = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
             var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
 
+            var epicExes = NewEpicExes();
+            diag.Add("epic: launcher nuovo: " + (epicExes.Count == 0 ? "non trovato" : string.Join(" | ", epicExes.Take(5))) + "; protocollo: " + (ProtocolExe("com.epicgames.launcher") ?? "non registrato"));
+
             // ---- 1) manifest .item (launcher classico)
             var manifestDirs = new List<string> { Path.Combine(programData, "Epic", "EpicGamesLauncher", "Data", "Manifests") };
             foreach (var view in new[] { RegistryView.Registry32, RegistryView.Registry64 })
@@ -878,6 +881,46 @@ namespace GameShelf.Helper
             catch { return null; }
         }
 
+        /// <summary>
+        /// Eseguibili del launcher Epic anteprima (quello nuovo, diverso da Program Files (x86)\\Epic Games\\Launcher): prima un processo Epic in esecuzione fuori dalla cartella del vecchio client,
+        /// poi gli .exe con "epic" o "launcher" nel nome sotto %LocalAppData%\\Epic Games e Program Files\\Epic Games (esclusa la cartella del vecchio client).
+        /// </summary>
+        static List<string> NewEpicExes()
+        {
+            var list = new List<string>();
+            string oldRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Epic Games", "Launcher");
+            bool IsOld(string f) => f.StartsWith(oldRoot, StringComparison.OrdinalIgnoreCase);
+            try
+            {
+                foreach (var pr in Process.GetProcesses())
+                {
+                    try
+                    {
+                        if (!pr.ProcessName.StartsWith("Epic", StringComparison.OrdinalIgnoreCase)) continue;
+                        var f = pr.MainModule.FileName;
+                        if (!IsOld(f) && !Regex.IsMatch(Path.GetFileName(f), "webhelper|crash|unins|helper", RegexOptions.IgnoreCase) && !list.Contains(f)) list.Add(f);
+                    }
+                    catch { }
+                }
+            }
+            catch { }
+            var roots = new List<string>
+            {
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Epic Games"),
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Epic Games"),
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Epic Games")
+            };
+            foreach (var root in roots)
+                foreach (var exe in ExesIn(root, 3, false))
+                {
+                    var n = Path.GetFileName(exe);
+                    if (IsOld(exe) || list.Contains(exe)) continue;
+                    if (Regex.IsMatch(n, "webhelper|crash|unins|helper|redist|setup|installer", RegexOptions.IgnoreCase)) continue;
+                    if (Regex.IsMatch(n, "epic|launcher", RegexOptions.IgnoreCase)) list.Add(exe);
+                }
+            return list;
+        }
+
         /// <summary>Per ogni client installato, l'icona del suo eseguibile (PNG base64). Nessuna immagine è inclusa nel programma.</summary>
         public static Dictionary<string, string> ClientIcons()
         {
@@ -923,6 +966,10 @@ namespace GameShelf.Helper
                     var exe = ProtocolExe(sch);
                     if (exe != null) { paths[kv.Key].Insert(0, exe); break; }
                 }
+
+            // Epic: se esiste il launcher nuovo (anteprima) ha la precedenza sul vecchio, che può essere rimasto installato
+            var newEpic = NewEpicExes();
+            if (newEpic.Count > 0) paths["epic"].InsertRange(0, newEpic);
 
             var result = new Dictionary<string, string>();
             foreach (var kv in paths)

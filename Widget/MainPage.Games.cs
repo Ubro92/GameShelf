@@ -343,7 +343,8 @@ namespace GameShelf.Widget
                 var key = gid + "|" + tag;
                 var p = coverBoxes[tag].Text.Trim().Trim('"');
                 user.CoverPaths.TryGetValue(key, out var old);
-                if (p == (old ?? "")) continue;
+                // percorso invariato: niente da fare, salvo che il file in cache sia sparito (cache svuotata) e vada riletto
+                if (p == (old ?? "") && !(p.Length > 0 && !IsUrl(p) && !await Covers.HasCachedAsync(game, tag))) continue;
                 try
                 {
                     if (p.Length == 0)

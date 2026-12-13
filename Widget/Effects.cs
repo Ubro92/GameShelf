@@ -719,7 +719,7 @@ namespace GameShelf.Widget
             Fill(c, layer, c.CreateColorBrush(Col(0.05, 255, 170, 200)), 0, 0, w, h);
             float basis = Math.Max(6f, Math.Min(w, h) * 0.05f), slow = Math.Max(0.65f, h / 300f);
             int k = 0;
-            foreach (var (n, scale, op, s1, s2) in new[] { (15, 0.7f, 0.62f, 9f, 14f), (9, 1.15f, 0.95f, 6.5f, 10f) })
+            foreach (var (n, scale, op, s1, s2) in new[] { (15, 0.8f, 0.66f, 9f, 14f), (9, 1.3f, 0.95f, 6.5f, 10f) })
                 for (int i = 0, total = (int)Math.Round(n * Area(w, h)); i < total; i++, k++)
                 {
                     float size = basis * scale * R(0.8f, 1.35f), secs = R(s1, s2) * slow, phase = R(0, 1), x0 = R(-w * 0.1f, w * 0.95f);
@@ -727,8 +727,8 @@ namespace GameShelf.Widget
                     var holder = c.CreateContainerVisual();   // lui scende e va di lato; il petalo dentro ondeggia e gira
                     var petal = c.CreateSpriteVisual();
                     petal.Brush = Surface(c, ref petalSheets[tone], "fx_petal" + (tone + 1) + ".png");
-                    petal.Size = new Vector2(size, size * 1.3f);
-                    petal.CenterPoint = new Vector3(size / 2, size * 0.65f, 0);
+                    petal.Size = new Vector2(size, size);
+                    petal.CenterPoint = new Vector3(size / 2, size / 2, 0);
                     petal.Opacity = 0;
                     holder.Children.InsertAtTop(petal);
                     holder.StartAnimation("Offset.Y", Loop(c, secs, phase, (0f, -size * 1.4f), (1f, h + size)));

@@ -212,6 +212,13 @@ namespace GameShelf.Widget
         }
 
         /// <summary>Usa un'immagine presa dal PC (già ridimensionata dal helper) come copertina.</summary>
+        /// <summary>True se la copertina di questo gioco e formato è già salvata in cache.</summary>
+        public static async Task<bool> HasCachedAsync(Game g, string format)
+        {
+            try { return await (await FolderAsync()).TryGetItemAsync(FileName(g, format)) is StorageFile; }
+            catch { return false; }
+        }
+
         public static async Task SetLocalAsync(Game g, string format, UserData user, byte[] bytes)
         {
             await SetOverrideAsync(g, format, user, null); // toglie scelte online e cache precedenti

@@ -81,6 +81,7 @@ namespace GameShelf.Widget
             diagExtra.Add("fase 1 (veloce): " + swTot.ElapsedMilliseconds + " ms");
             if (!released && (firstChanged || items.Count == 0 || Shelf.ItemsSource == null)) Rebuild();
             lastDiag = lastDiag.Concat(diagExtra).ToList();
+            var fastDiag = lastDiag.Where(l => l.Contains(" ms") || l.StartsWith("scansione")).Select(l => "[veloce] " + l).ToList(); // i tempi della fase 1 restano nel diagnostico anche dopo la fase 2
 
             // ---- fase 2: ricerca approfondita sui dischi, titoli Epic, pulizia: tutto a tessere già visibili
             if (!lastScanFailed && needsDeep)
@@ -92,7 +93,7 @@ namespace GameShelf.Widget
                     var r = await HelperBridge.SendAsync(new { cmd = "scan", sources = helperSources, deep = true });
                     if (r["error"] != null) throw new Exception((string)r["error"]);
                     var deepGames = r["games"].ToObject<List<Game>>();
-                    lastDiag = (r["diag"]?.ToObject<List<string>>() ?? new List<string>()).Concat(diagExtra).ToList();
+                    lastDiag = (r["diag"]?.ToObject<List<string>>() ?? new List<string>()).Concat(diagExtra).Concat(fastDiag).ToList();
                     lastDiag.Add("fase 2 (approfondita): " + swD.ElapsedMilliseconds + " ms");
                     found = found.Where(g => !helperSources.Contains(g.Source)).Concat(deepGames).ToList();
                 }
@@ -175,10 +176,19 @@ namespace GameShelf.Widget
         async void DoClearCache()
         {
             await Covers.ClearAllAsync();
+            // le copertine scelte da file stanno solo nella cache: dopo lo svuotamento si rileggono dai percorsi salvati in Avanzate
+            var restoreErrors = new List<string>();
+            foreach (var kv in user.CoverPaths.ToList())
+            {
+                var parts = kv.Key.Split('|');
+                var game = parts.Length == 2 ? FindGame(parts[0]) : null;
+                if (game == null || string.IsNullOrEmpty(kv.Value) || IsUrl(kv.Value)) continue; // gli indirizzi web si riscaricano da soli
+                try { await ApplyLocalCoverAsync(game, parts[1], kv.Value, restoreErrors); } catch (Exception ex) { restoreErrors.Add(ex.Message); }
+            }
             vms.Clear();
             Rebuild();
             Rebuild();
-            Status.Text = Loc.T("Cache svuotata");
+            Status.Text = restoreErrors.Count > 0 ? Loc.T("Cache svuotata") + " · " + string.Join(" · ", restoreErrors.Distinct().Take(3)) : Loc.T("Cache svuotata");
         }
 
         async void Refresh_Click(object s, RoutedEventArgs e)
