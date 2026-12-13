@@ -18,7 +18,7 @@ namespace GameShelf.Widget
             public int Version = 1;
             public List<Game> Manual;
             public Dictionary<string, string> CoverPaths, GifPaths, Effects, IconMode, IconFile, Shortcuts;
-            public List<string> GifOff, Hidden, NameShown;
+            public List<string> GifOff, Hidden, NameShown, FxFlip;
         }
 
         // Le voci tra cui si sceglie. Il formato delle copertine è l'ultima parte della chiave "id|formato".
@@ -44,7 +44,7 @@ namespace GameShelf.Widget
                 case "cv": case "ch": case "cs":
                     return d.CoverPaths?.Keys.Count(k => k.EndsWith("|" + FormatOfPart(tag))) ?? 0;
                 case "gif": return d.GifPaths?.Count ?? 0;
-                case "eff": return d.Effects?.Count ?? 0;
+                case "eff": return (d.Effects?.Count ?? 0) + (d.FxFlip?.Count ?? 0);
                 case "hid": return d.Hidden?.Count ?? 0;
                 case "icon": return d.IconMode?.Count ?? 0;
                 case "name": return d.NameShown?.Count ?? 0;
@@ -56,7 +56,7 @@ namespace GameShelf.Widget
         BackupDoc CurrentBackup() => new BackupDoc
         {
             Manual = user.Manual, CoverPaths = user.CoverPaths, GifPaths = user.GifPaths, GifOff = user.GifOff.ToList(),
-            Effects = user.Effects, Hidden = user.Hidden.ToList(), NameShown = user.NameShown.ToList(), IconMode = user.IconMode, IconFile = user.IconFile, Shortcuts = user.Shortcuts
+            Effects = user.Effects, Hidden = user.Hidden.ToList(), NameShown = user.NameShown.ToList(), FxFlip = user.FxFlip.ToList(), IconMode = user.IconMode, IconFile = user.IconFile, Shortcuts = user.Shortcuts
         };
 
         // ---------------------------------------------------- pagine del menu
@@ -131,7 +131,7 @@ namespace GameShelf.Widget
                 var formats = new HashSet<string>(new[] { "cv", "ch", "cs" }.Where(sel.Contains).Select(FormatOfPart));
                 if (formats.Count > 0) doc.CoverPaths = full.CoverPaths.Where(kv => formats.Contains(kv.Key.Split('|').Last())).ToDictionary(kv => kv.Key, kv => kv.Value);
                 if (sel.Contains("gif")) { doc.GifPaths = full.GifPaths; doc.GifOff = full.GifOff; }
-                if (sel.Contains("eff")) doc.Effects = full.Effects;
+                if (sel.Contains("eff")) { doc.Effects = full.Effects; doc.FxFlip = full.FxFlip; }
                 if (sel.Contains("hid")) doc.Hidden = full.Hidden;
                 if (sel.Contains("icon")) { doc.IconMode = full.IconMode; doc.IconFile = full.IconFile; }
                 if (sel.Contains("name")) doc.NameShown = full.NameShown;
@@ -250,7 +250,10 @@ namespace GameShelf.Widget
                     foreach (var id in d.GifOff ?? new List<string>()) { user.GifOff.Add(Map(id)); vms.Remove(Map(id)); }
                 }
                 if (sel.Contains("eff"))
+                {
                     foreach (var kv in d.Effects ?? new Dictionary<string, string>()) { user.Effects[Map(kv.Key)] = kv.Value; vms.Remove(Map(kv.Key)); }
+                    foreach (var id in d.FxFlip ?? new List<string>()) { user.FxFlip.Add(Map(id)); vms.Remove(Map(id)); }
+                }
                 if (sel.Contains("hid"))
                     foreach (var id in d.Hidden ?? new List<string>()) user.Hidden.Add(Map(id));
                 if (sel.Contains("icon"))

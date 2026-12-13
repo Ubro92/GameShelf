@@ -108,6 +108,13 @@ namespace GameShelf.Widget
                 if (Shelf.ContainerFromItem(v) is GridViewItem ci) UpdateTile(ci);
         }
 
+        async void SetFlip(Game g, bool on)
+        {
+            if (on) user.FxFlip.Add(g.Id); else user.FxFlip.Remove(g.Id);
+            await SaveUser();
+            if (vms.TryGetValue(g.Id, out var v) && Shelf.ContainerFromItem(v) is GridViewItem ci) UpdateTile(ci);
+        }
+
         async void SetEffect(Game g, string key)
         {
             if (key.Length == 0) user.Effects.Remove(g.Id); else user.Effects[g.Id] = key;

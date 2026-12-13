@@ -31,20 +31,28 @@ namespace GameShelf.Widget
             scanning = true;
             Busy.IsActive = true;
             Status.Text = Loc.T("Scansione in corso…");
+            var swTot = System.Diagnostics.Stopwatch.StartNew();
 
             var found = new List<Game>();
             var errors = new List<string>();
+            var diagExtra = new List<string>();
 
             var helperSources = new[] { "steam", "epic", "gog", "ubisoft", "ea" }.Where(On).ToArray();
+            bool needsDeep = helperSources.Any(x => x == "gog" || x == "ea");
+
+            // ---- fase 1: scansione veloce (registro e manifest, senza ricerca sui dischi) → la mostro subito
             if (helperSources.Length > 0)
             {
                 try
                 {
-                    var r = await HelperBridge.SendAsync(new { cmd = "scan", sources = helperSources });
+                    var r = await HelperBridge.SendAsync(new { cmd = "scan", sources = helperSources, deep = false });
                     if (r["error"] != null) throw new Exception((string)r["error"]);
                     found.AddRange(r["games"].ToObject<List<Game>>());
                     lastDiag = r["diag"]?.ToObject<List<string>>() ?? new List<string>();
                     lastScanFailed = false;
+                    // i giochi trovati in passato solo con la ricerca sui dischi restano finché la fase 2 non li conferma o li scarta
+                    if (needsDeep)
+                        found.AddRange(cache.Where(g => (g.Source == "gog" || g.Source == "ea") && On(g.Source) && found.All(f => f.Id != g.Id)));
                 }
                 catch (Exception ex)
                 {
@@ -57,12 +65,38 @@ namespace GameShelf.Widget
 
             if (On("xbox"))
             {
+                var swX = System.Diagnostics.Stopwatch.StartNew();
                 try { found.AddRange(await XboxScanner.ScanAsync()); }
                 catch (Exception ex)
                 {
                     errors.Add("xbox: " + ex.Message);
                     found.AddRange(cache.Where(g => g.Source == "xbox"));
                 }
+                diagExtra.Add("xbox: " + swX.ElapsedMilliseconds + " ms");
+            }
+
+            ApplyKnownTitles(found);
+            bool firstChanged = !SameIds(found, cache);
+            cache = found;
+            diagExtra.Add("fase 1 (veloce): " + swTot.ElapsedMilliseconds + " ms");
+            if (!released && (firstChanged || items.Count == 0 || Shelf.ItemsSource == null)) Rebuild();
+            lastDiag = lastDiag.Concat(diagExtra).ToList();
+
+            // ---- fase 2: ricerca approfondita sui dischi, titoli Epic, pulizia: tutto a tessere già visibili
+            if (!lastScanFailed && needsDeep)
+            {
+                Status.Text = Loc.T("Scansione in corso…");
+                try
+                {
+                    var swD = System.Diagnostics.Stopwatch.StartNew();
+                    var r = await HelperBridge.SendAsync(new { cmd = "scan", sources = helperSources, deep = true });
+                    if (r["error"] != null) throw new Exception((string)r["error"]);
+                    var deepGames = r["games"].ToObject<List<Game>>();
+                    lastDiag = (r["diag"]?.ToObject<List<string>>() ?? new List<string>()).Concat(diagExtra).ToList();
+                    lastDiag.Add("fase 2 (approfondita): " + swD.ElapsedMilliseconds + " ms");
+                    found = found.Where(g => !helperSources.Contains(g.Source)).Concat(deepGames).ToList();
+                }
+                catch (Exception ex) { lastDiag.Add("fase 2: errore " + ex.Message); }
             }
 
             // Epic: dove il nome viene solo dalla cartella chiedo il titolo ufficiale al catalogo (una volta, poi resta salvato)
@@ -77,7 +111,9 @@ namespace GameShelf.Widget
                 if (!string.IsNullOrEmpty(title)) g.Name = title;
             }
             if (titlesChanged) await SaveUser();
+            ApplyKnownTitles(found);
 
+            bool changed = titlesChanged || !SameIds(found, cache) || found.Any(g => cache.FirstOrDefault(c => c.Id == g.Id)?.Name != g.Name);
             cache = found;
             await Store.SaveAsync("games.json", found);
 
@@ -87,7 +123,7 @@ namespace GameShelf.Widget
                 var keep = found.Select(g => g.Id).Concat(user.Manual.Select(g => g.Id)).ToList();
                 await Covers.PruneAsync(keep, src => src == "manual" || On(src));
                 bool Gone(string id) => !keep.Contains(id) && (id.StartsWith("manual:") || On(id.Split(':')[0]));
-                var stale = user.Gifs.Concat(user.GifPaths.Keys).Concat(user.CoverPaths.Keys).Concat(user.GifOff).Concat(user.IconMode.Keys).Concat(user.NameShown)
+                var stale = user.Gifs.Concat(user.GifPaths.Keys).Concat(user.CoverPaths.Keys).Concat(user.GifOff).Concat(user.IconMode.Keys).Concat(user.NameShown).Concat(user.FxFlip)
                     .Select(k => k.Split('|')[0]).Distinct().Where(Gone).ToList();
                 foreach (var id in stale) await ForgetCustomAsync(id);
                 var staleFx = user.Effects.Keys.Where(Gone).ToList();
@@ -97,7 +133,8 @@ namespace GameShelf.Widget
 
             scanning = false;
             Busy.IsActive = false;
-            Rebuild();
+            lastDiag.Add("totale: " + swTot.ElapsedMilliseconds + " ms");
+            if (changed && widgetVisible) Rebuild();
             Status.Text = errors.Count > 0 ? string.Join("; ", errors) : "";
 
             // Al primo avvio l'helper può metterci un po': riprovo da solo
@@ -109,6 +146,16 @@ namespace GameShelf.Widget
             }
             else if (!lastScanFailed) scanRetries = 0;
         }
+
+        // Titoli Epic già noti (salvati in passato): applicati subito, senza rete
+        void ApplyKnownTitles(List<Game> list)
+        {
+            foreach (var g in list)
+                if (g.Source == "epic" && g.GuessedName && user.Titles.TryGetValue(g.Id, out var t) && !string.IsNullOrEmpty(t)) g.Name = t;
+        }
+
+        static bool SameIds(List<Game> a, List<Game> b)
+            => a.Count == b.Count && a.Select(x => x.Id).OrderBy(x => x).SequenceEqual(b.Select(x => x.Id).OrderBy(x => x));
 
         /// <summary>
         /// Prima di una finestra di sistema (scelta file, salvataggio) nascondo la Game Bar, così la finestra non resta dietro o sopra

@@ -78,7 +78,7 @@ namespace GameShelf.Helper
                     case "scan":
                         var sources = req["sources"]?.Select(x => (string)x).ToArray() ?? new string[0];
                         var diag = new System.Collections.Generic.List<string>();
-                        var games = Scanners.ScanAll(sources, diag);
+                        var games = Scanners.ScanAll(sources, diag, req["deep"] == null || (bool)req["deep"]);
                         reply = JsonConvert.SerializeObject(new { games, diag });
                         break;
                     case "launch":

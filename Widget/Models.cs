@@ -35,6 +35,7 @@ namespace GameShelf.Widget
         public HashSet<string> Gifs = new HashSet<string>();   // GIF scelte: "id" (valida per tutti i formati) oppure "id|formato"
         public Dictionary<string, string> CoverPaths = new Dictionary<string, string>(); // "id|formato" -> percorso dell'immagine scelta
         public Dictionary<string, string> GifPaths = new Dictionary<string, string>();   // "id" o "id|formato" -> percorso della GIF scelta
+        public HashSet<string> FxFlip = new HashSet<string>();                           // giochi con l'effetto invertito (specchiato in orizzontale)
         public HashSet<string> NameShown = new HashSet<string>();                       // giochi con il nome sempre visibile sulla tessera
         public HashSet<string> GifOff = new HashSet<string>();                           // giochi con le GIF disattivate (i file restano salvati)
         public Dictionary<string, string> IconMode = new Dictionary<string, string>();   // icona del client per gioco: exe | file | client:<nome> (assente = quella predefinita)
@@ -247,14 +248,14 @@ namespace GameShelf.Widget
 
         int DecodeWidth() => (int)Math.Ceiling(TileWidth * 1.5); // niente decodifica a piena risoluzione: meno RAM
 
-        /// <summary>Luminosità (0-1) dell'angolo in alto a sinistra della copertina; -1 finché non è misurata. Serve all'effetto Flare.</summary>
-        public double CornerLum = -1;
+        /// <summary>Luminosità (0-1) dell'angolo in alto a sinistra della copertina (a destra per l'effetto invertito); -1 finché non è misurata. Serve all'effetto Flare.</summary>
+        public double CornerLum = -1, CornerLumRight = -1;
         Task lumTask;
         public Task EnsureLumAsync() => CornerLum >= 0 ? Task.CompletedTask : (lumTask ?? (lumTask = MeasureLumAsync()));
 
         async Task MeasureLumAsync()
         {
-            double lum = 0.4; // senza misura (GIF, errori) un valore medio
+            double lum = 0.4, lumR = 0.4; // senza misura (GIF, errori) un valore medio
             try
             {
                 if (!HasGif)
@@ -269,19 +270,24 @@ namespace GameShelf.Widget
                                 new Windows.Graphics.Imaging.BitmapTransform { ScaledWidth = 20, ScaledHeight = 20 },
                                 Windows.Graphics.Imaging.ExifOrientationMode.IgnoreExifOrientation, Windows.Graphics.Imaging.ColorManagementMode.DoNotColorManage);
                             var px = data.DetachPixelData();
-                            double sum = 0; int n = 0;
-                            for (int y = 0; y < 9; y++)
-                                for (int x = 0; x < 9; x++)
-                                {
-                                    int i = (y * 20 + x) * 4;
-                                    sum += (0.2126 * px[i + 2] + 0.7152 * px[i + 1] + 0.0722 * px[i]) / 255.0;
-                                    n++;
-                                }
-                            lum = sum / n;
+                            double CornerAt(int x0)
+                            {
+                                double sum = 0; int n = 0;
+                                for (int y = 0; y < 9; y++)
+                                    for (int x = x0; x < x0 + 9; x++)
+                                    {
+                                        int i = (y * 20 + x) * 4;
+                                        sum += (0.2126 * px[i + 2] + 0.7152 * px[i + 1] + 0.0722 * px[i]) / 255.0;
+                                        n++;
+                                    }
+                                return sum / n;
+                            }
+                            lum = CornerAt(0); lumR = CornerAt(11);
                         }
                 }
             }
             catch { }
+            CornerLumRight = lumR;
             CornerLum = lum;
         }
 

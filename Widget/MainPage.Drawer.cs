@@ -56,7 +56,7 @@ namespace GameShelf.Widget
         {
             ("", "Nessuno"), ("shine", "Riflesso"), ("zoom", "Zoom lento"), ("breath", "Respiro"), ("fog", "Nebbia"),
             ("embers", "Brace"), ("flare", "Flare"), ("particles", "Particelle"), ("rain", "Pioggia"),
-            ("lightning", "Fulmini"), ("wind", "Vento")
+            ("lightning", "Fulmini"), ("wind", "Vento"), ("snow", "Neve"), ("cherry", "Ciliegio")
         };
         static readonly (string Tag, string Name)[] LangList = { ("it", "Italiano"), ("en", "English") };
 

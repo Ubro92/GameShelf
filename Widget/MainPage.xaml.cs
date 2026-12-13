@@ -49,7 +49,7 @@ namespace GameShelf.Widget
         bool released; // immagini rilasciate perché il widget è nascosto
 
         // Stato per-tile (mouse sopra)
-        class TileState { public bool Hover; public string Fx; public bool Hooked; public int Retries; }
+        class TileState { public bool Hover; public string Fx; public bool Flip; public bool Hooked; public int Retries; }
 
         public MainPage()
         {
@@ -320,11 +320,13 @@ namespace GameShelf.Widget
                 }
                 string want = focused || hover || user.AlwaysAnimate ? EffectFor(vm.G.Id) : null;
                 // Flare si adatta alla copertina: prima si misura l'angolo, poi l'effetto parte (di norma pochi millisecondi)
-                if (want == "flare" && vm.CornerLum < 0) { _ = MeasureThenUpdate(vm, c); want = st.Fx; }
-                if (want != st.Fx)
+                if (want == "flare" && (user.FxFlip.Contains(vm.G.Id) ? vm.CornerLumRight : vm.CornerLum) < 0) { _ = MeasureThenUpdate(vm, c); want = st.Fx; }
+                bool flip = user.FxFlip.Contains(vm.G.Id);
+                if (want != st.Fx || (want != null && flip != st.Flip))
                 {
                     if (st.Fx != null) Effects.Stop(art, host);
-                    st.Fx = want != null && Effects.Start(root, art, host, want, vm.CornerLum) ? want : null;
+                    st.Flip = flip;
+                    st.Fx = want != null && Effects.Start(root, art, host, want, flip ? vm.CornerLumRight : vm.CornerLum, flip) ? want : null;
                 }
             }
             if (root.FindName("TitleBar") is UIElement bar)

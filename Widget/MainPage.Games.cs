@@ -85,12 +85,16 @@ namespace GameShelf.Widget
 
             var fx = new MenuFlyoutSubItem { Text = Loc.T("Effetto") };
             string current = user.Effects.TryGetValue(g.Id, out var cur) ? cur : "";
-            foreach (var (key, label) in new[] { ("", "Predefinito"), ("none", "Nessuno"), ("shine", "Riflesso"), ("zoom", "Zoom lento"), ("breath", "Respiro"), ("fog", "Nebbia"), ("embers", "Brace"), ("flare", "Flare"), ("particles", "Particelle"), ("rain", "Pioggia"), ("lightning", "Fulmini"), ("wind", "Vento") })
+            foreach (var (key, label) in new[] { ("", "Predefinito"), ("none", "Nessuno") }.Concat(EffectList.Skip(1).Select(f => (f.Tag, f.Name))))
             {
                 var choice = new ToggleMenuFlyoutItem { Text = Loc.T(label), IsChecked = current == key };
                 choice.Click += (s, e) => SetEffect(g, key);
                 fx.Items.Add(choice);
             }
+            fx.Items.Add(new MenuFlyoutSeparator());
+            var flipItem = new ToggleMenuFlyoutItem { Text = Loc.T("Inverti"), IsChecked = user.FxFlip.Contains(g.Id) };
+            flipItem.Click += (s, e) => SetFlip(g, !user.FxFlip.Contains(g.Id));
+            fx.Items.Add(flipItem);
             menu.Items.Add(fx);
             bool hidden = user.Hidden.Contains(g.Id);
             Add(Loc.T(hidden ? "Mostra nella libreria" : "Nascondi"), async () =>
@@ -140,7 +144,7 @@ namespace GameShelf.Widget
             await RemoveGifsAsync(id);
             foreach (var k in user.CoverPaths.Keys.Where(x => KeyOf(x, id)).ToList()) user.CoverPaths.Remove(k);
             user.IconMode.Remove(id); user.IconFile.Remove(id);
-            user.NameShown.Remove(id);
+            user.NameShown.Remove(id); user.FxFlip.Remove(id);
             await Store.DeleteBadgeIconAsync(id);
         }
 

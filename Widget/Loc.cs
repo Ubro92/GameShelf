@@ -320,6 +320,9 @@ namespace GameShelf.Widget
             { "Tessera", "Tile" },
             { "Mostra sempre il nome del gioco", "Always show the game's name" },
             { "Nome sempre visibile", "Name always visible" },
+            { "Inverti", "Flip" },
+            { "Neve", "Snow" },
+            { "Ciliegio", "Cherry blossom" },
 };
     }
 }

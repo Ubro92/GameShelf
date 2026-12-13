@@ -18,7 +18,7 @@ namespace GameShelf.Widget
         static readonly Random Rng = new Random();
 
         /// <summary>Avvia l'effetto. Restituisce false se la tessera non ha ancora una dimensione.</summary>
-        public static bool Start(FrameworkElement root, FrameworkElement art, FrameworkElement host, string kind, double cornerLum = -1)
+        public static bool Start(FrameworkElement root, FrameworkElement art, FrameworkElement host, string kind, double cornerLum = -1, bool flip = false)
         {
             Stop(art, host);
             float w = (float)host.ActualWidth, h = (float)host.ActualHeight;
@@ -38,12 +38,19 @@ namespace GameShelf.Widget
                 case "embers": Embers(c, layer, w, h); break;
                 case "flare": Flare(c, layer, w, h, cornerLum < 0 ? 0.4 : cornerLum); break;
                 case "particles": Particles(c, layer, w, h); break;
+                case "snow": Snow(c, layer, w, h); break;
+                case "cherry": Cherry(c, layer, w, h); break;
                 case "rain": Rain(c, layer, w, h); break;
                 case "lightning": Lightning(c, layer, w, h); break;
-                case "wind": Drift(c, root, art, w, h, 1.05f, w * 0.014f, 0, 3.6); Wind(c, layer, w, h); break;
+                case "wind": Drift(c, root, art, w, h, 1.05f, w * 0.014f * (flip ? -1 : 1), 0, 3.6); Wind(c, layer, w, h); break;
                 default: return false;
             }
 
+            if (flip) // "Inverti": l'effetto è specchiato in orizzontale (il Flare arriva così dall'angolo in alto a destra)
+            {
+                layer.CenterPoint = new Vector3(w / 2, h / 2, 0);
+                layer.Scale = new Vector3(-1, 1, 1);
+            }
             ElementCompositionPreview.SetElementChildVisual(host, layer);
             return true;
         }
@@ -667,6 +674,71 @@ namespace GameShelf.Widget
                 dot.StartAnimation("Opacity", Loop(c, secs, phase, (0f, 0), (0.15f, 1), (0.8f, 1), (1f, 0)));
                 layer.Children.InsertAtTop(dot);
             }
+        }
+
+        /// <summary>Punti di una curva campionata (momento 0..1, valore), per dare a <see cref="Loop"/> un'oscillazione morbida.</summary>
+        static (float u, float v)[] Sample(Func<float, float> f, int steps = 8)
+        {
+            var p = new (float, float)[steps + 1];
+            for (int i = 0; i <= steps; i++) p[i] = (i / (float)steps, f(i / (float)steps));
+            return p;
+        }
+
+        static (float u, float v)[] Sway(float mid, float amp) => Sample(u => mid + amp * (float)Math.Sin(2 * Math.PI * u));
+
+        static LoadedImageSurface[] petalSheets = new LoadedImageSurface[3];
+
+        /// <summary>
+        /// Neve: fiocchi bianchi su tre profondità (piccoli e lenti in lontananza, grandi e più veloci davanti) che scendono
+        /// ondeggiando piano, con un velo freddo su tutta la copertina e un po' di foschia sul fondo.
+        /// </summary>
+        static void Snow(Compositor c, ContainerVisual layer, float w, float h)
+        {
+            Fill(c, layer, c.CreateColorBrush(Col(0.10, 150, 175, 205)), 0, 0, w, h);
+            float slow = Math.Max(0.6f, h / 300f);
+            foreach (var (n, a, b, op, s1, s2, sw) in new[] { (46, 1.3f, 2.3f, 0.5f, 10f, 15f, 8f), (28, 2.4f, 3.8f, 0.78f, 7f, 10.5f, 14f), (9, 4.5f, 7f, 0.9f, 4.8f, 6.8f, 22f) })
+                for (int i = 0, total = (int)Math.Round(n * Area(w, h)); i < total; i++)
+                {
+                    float size = R(a, b), secs = R(s1, s2) * slow, phase = R(0, 1), x = R(-sw, w);
+                    var brush = Radial(c, 0.5f, 0.5f, 0.5f, 0.5f, (0f, Col(1, 255, 255, 255)), (0.42f, Col(0.85, 255, 255, 255)), (1f, Col(0, 255, 255, 255)));
+                    var flake = Fill(c, layer, brush, 0, 0, size, size);
+                    flake.Opacity = 0;
+                    flake.StartAnimation("Offset.Y", Loop(c, secs, phase, (0f, -size), (1f, h + size)));
+                    flake.StartAnimation("Offset.X", Loop(c, R(2.6f, 4.6f), R(0, 1), Sway(x, sw * R(0.6f, 1.2f))));
+                    flake.StartAnimation("Opacity", Loop(c, secs, phase, (0f, 0), (0.07f, op), (0.93f, op), (1f, 0)));
+                }
+            Fill(c, layer, VGradient(c, true, (0f, Col(0.25, 235, 242, 250)), (1f, Col(0, 235, 242, 250))), 0, h * 0.78f, w, h * 0.22f);
+        }
+
+        /// <summary>
+        /// Ciliegio: petali rosa su due profondità che cadono lentamente, portati un po' di lato, girando su sé stessi
+        /// (rotazione continua e petalo che si "gira" come visto di taglio). I petali sono tre immagini in Assets.
+        /// </summary>
+        static void Cherry(Compositor c, ContainerVisual layer, float w, float h)
+        {
+            Fill(c, layer, c.CreateColorBrush(Col(0.05, 255, 170, 200)), 0, 0, w, h);
+            float basis = Math.Max(6f, Math.Min(w, h) * 0.05f), slow = Math.Max(0.65f, h / 300f);
+            int k = 0;
+            foreach (var (n, scale, op, s1, s2) in new[] { (15, 0.7f, 0.62f, 9f, 14f), (9, 1.15f, 0.95f, 6.5f, 10f) })
+                for (int i = 0, total = (int)Math.Round(n * Area(w, h)); i < total; i++, k++)
+                {
+                    float size = basis * scale * R(0.8f, 1.35f), secs = R(s1, s2) * slow, phase = R(0, 1), x0 = R(-w * 0.1f, w * 0.95f);
+                    int tone = k % 3;
+                    var holder = c.CreateContainerVisual();   // lui scende e va di lato; il petalo dentro ondeggia e gira
+                    var petal = c.CreateSpriteVisual();
+                    petal.Brush = Surface(c, ref petalSheets[tone], "fx_petal" + (tone + 1) + ".png");
+                    petal.Size = new Vector2(size, size * 1.3f);
+                    petal.CenterPoint = new Vector3(size / 2, size * 0.65f, 0);
+                    petal.Opacity = 0;
+                    holder.Children.InsertAtTop(petal);
+                    holder.StartAnimation("Offset.Y", Loop(c, secs, phase, (0f, -size * 1.4f), (1f, h + size)));
+                    holder.StartAnimation("Offset.X", Loop(c, secs, phase, (0f, x0), (1f, x0 + R(0.12f, 0.3f) * w)));
+                    petal.StartAnimation("Offset.X", Loop(c, R(2.2f, 4f), R(0, 1), Sway(0, R(6, 16))));
+                    petal.StartAnimation("Opacity", Loop(c, secs, phase, (0f, 0), (0.07f, op), (0.93f, op), (1f, 0)));
+                    petal.StartAnimation("RotationAngleInDegrees", Loop(c, secs, phase, (0f, R(0, 90)), (1f, R(200, 420) * (Rng.NextDouble() < 0.5 ? -1 : 1))));
+                    petal.StartAnimation("Scale.Y", Loop(c, R(1.5f, 2.8f), R(0, 1), Sample(u => 1 - 0.62f * (1 - (float)Math.Cos(2 * Math.PI * u)) / 2)));
+                    layer.Children.InsertAtTop(holder);
+                }
         }
 
         /// <summary>Macchia morbida: colore al centro che sfuma nel trasparente ai bordi.</summary>
