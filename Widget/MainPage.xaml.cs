@@ -352,6 +352,7 @@ namespace GameShelf.Widget
         Slider winWSlider, winHSlider;
         TextBlock winWLabel, winHLabel;
         bool winDirty;
+        double offW, offH;   // la Game Bar lascia la finestra un po' più piccola di quanto richiesto (margini): lo scarto si impara e si compensa
 
         public const double MinWinW = 320, MinWinH = 240, MaxWinW = 7680, MaxWinH = 4320;   // limiti dichiarati (devono coincidere con manifest e App.xaml.cs)
         // Massimo di partenza dei cursori: lo schermo in pixel logici (la Game Bar poi può limitarlo ancora, e lo misuriamo)
@@ -382,11 +383,27 @@ namespace GameShelf.Widget
             winDirty = false;
             var w = MyWidget;
             if (w == null) return;
-            double reqW = winWSlider.Value, reqH = winHSlider.Value, curW = Math.Round(ActualWidth), curH = Math.Round(ActualHeight);
+            double reqW = winWSlider.Value, reqH = winHSlider.Value, curW = Math.Round(ActualWidth + offW), curH = Math.Round(ActualHeight + offH);
             try
             {
                 // La Game Bar risponde "true" anche quando poi limita la finestra da sola: conta la misura realmente ottenuta
-                var got = await Probe(w, reqW, reqH);
+                await Probe(w, reqW, reqH);
+                // Spesso rifinisce la misura un attimo dopo: aspetto e rileggo. Uno scarto piccolo (fino a 24) sono i margini della finestra:
+                // lo imparo e richiedo di nuovo con la compensazione, senza scambiarlo per un limite
+                await Task.Delay(700);
+                var got = new Size(Math.Round(ActualWidth), Math.Round(ActualHeight)); // misura reale
+                double dW = reqW - got.Width, dH = reqH - got.Height;
+                if ((dW > 2 && dW <= 24) || (dH > 2 && dH <= 24))
+                {
+                    if (dW > 2 && dW <= 24) offW = dW;
+                    if (dH > 2 && dH <= 24) offH = dH;
+                    await Probe(w, reqW, reqH);
+                    await Task.Delay(500);
+                    got = new Size(Math.Round(ActualWidth), Math.Round(ActualHeight));
+                    ScheduleResize(); // salva anche lo scarto nel profilo
+                }
+                got = new Size(got.Width + offW, got.Height + offH); // da qui in poi si ragiona in misure "richieste"
+
                 bool okW = got.Width >= reqW - 8 || reqW <= curW + 5, okH = got.Height >= reqH - 8 || reqH <= curH + 5;
                 if (okW && okH)
                 {
@@ -411,12 +428,12 @@ namespace GameShelf.Widget
             catch (Exception ex) { syncing = false; resizeInfo = Loc.F("richiesta {0}x{1}: errore {2}", (int)reqW, (int)reqH, ex.Message); }
         }
 
-        /// <summary>Chiede la misura e, dopo un attimo, legge quella che la finestra ha davvero.</summary>
+        /// <summary>Chiede la misura (più lo scarto appreso) e, dopo un attimo, legge quella ottenuta (più lo scarto): così i numeri sono sempre quelli dei cursori.</summary>
         async Task<Size> Probe(XboxGameBarWidget w, double rw, double rh)
         {
-            try { await w.TryResizeWindowAsync(new Size(rw, rh)); } catch { }
+            try { await w.TryResizeWindowAsync(new Size(rw + offW, rh + offH)); } catch { }
             await Task.Delay(250);
-            return new Size(Math.Round(ActualWidth), Math.Round(ActualHeight));
+            return new Size(Math.Round(ActualWidth + offW), Math.Round(ActualHeight + offH));
         }
 
         /// <summary>Ricerca binaria (5 prove) del valore più alto ottenuto tra uno noto valido (lo) e uno non ottenuto (hi).</summary>
@@ -524,8 +541,8 @@ namespace GameShelf.Widget
             syncing = true;
             sizeSlider.Value = Math.Round(user.TileScale * 100);
             sizeLabel.Text = Loc.F("Dimensione icone  {0}%", Math.Round(user.TileScale * 100));
-            winWSlider.Value = Math.Max(winWSlider.Minimum, Math.Min(winWSlider.Maximum, Math.Round(ActualWidth / 10) * 10));
-            winHSlider.Value = Math.Max(winHSlider.Minimum, Math.Min(winHSlider.Maximum, Math.Round(ActualHeight / 10) * 10));
+            winWSlider.Value = Math.Max(winWSlider.Minimum, Math.Min(winWSlider.Maximum, Math.Round((ActualWidth + offW) / 10) * 10));
+            winHSlider.Value = Math.Max(winHSlider.Minimum, Math.Min(winHSlider.Maximum, Math.Round((ActualHeight + offH) / 10) * 10));
             winWLabel.Text = Loc.F("Larghezza finestra  {0}", (int)winWSlider.Value);
             winHLabel.Text = Loc.F("Altezza finestra  {0}", (int)winHSlider.Value);
             syncing = false;

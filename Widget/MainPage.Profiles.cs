@@ -60,6 +60,7 @@ namespace GameShelf.Widget
             settled = DateTime.UtcNow.AddSeconds(4);
             if (winWSlider != null) { winWSlider.Maximum = StartMaxW(); winHSlider.Maximum = StartMaxH(); } // altro schermo: il limite si ricalcola
 
+            offW = offH = 0;
             if (!user.Profiles.TryGetValue(key, out var p))
             {
                 // Schermo nuovo: parte dall'aspetto attuale e la misura della finestra si memorizza appena si è assestata
@@ -70,6 +71,7 @@ namespace GameShelf.Widget
             }
 
             SetScale(p.Scale);
+            offW = p.OffW; offH = p.OffH;
             var w = MyWidget;
             if (w == null || p.W < 100 || p.H < 100) return;
             for (int i = 0; i < 2; i++) // la Game Bar a volte non è ancora pronta: riprovo una volta
@@ -86,8 +88,10 @@ namespace GameShelf.Widget
             p.Scale = user.TileScale;
             if (DateTime.UtcNow > settled && MyWidget != null && ActualWidth >= 100 && ActualHeight >= 100)
             {
-                p.W = Math.Round(ActualWidth);
-                p.H = Math.Round(ActualHeight);
+                // si salva la misura da richiedere (ottenuta + scarto), così al ritorno la finestra non rimpicciolisce
+                p.W = Math.Round(ActualWidth + offW);
+                p.H = Math.Round(ActualHeight + offH);
+                p.OffW = offW; p.OffH = offH;
             }
         }
     }

@@ -78,11 +78,23 @@ namespace GameShelf.Widget
             Grid.SetColumn(Status, on ? 2 : 1);
             Grid.SetColumnSpan(Status, on ? 1 : 2);
             Status.HorizontalAlignment = on ? HorizontalAlignment.Right : HorizontalAlignment.Left;
-            Status.MaxWidth = on ? 260 : double.PositiveInfinity;
+            Status.MaxWidth = on ? 120 : double.PositiveInfinity;
             UpdateCount();
             if (!on) { CatHost.Child = null; return; }
             var cats = CatList();
-            CatHost.Child = user.CatStyle == "min" ? BuildMinBar(cats) : BuildStripBar(cats);
+            if (user.CatStyle == "min")
+            {
+                // minimale: il nome sta al centro esatto della finestra (stesso spazio riservato a sinistra e a destra)
+                Grid.SetColumn(CatHost, 0); Grid.SetColumnSpan(CatHost, 4);
+                CatHost.Margin = new Thickness(120, 0, 120, 0);
+                CatHost.Child = BuildMinBar(cats);
+            }
+            else
+            {
+                Grid.SetColumn(CatHost, 1); Grid.SetColumnSpan(CatHost, 1);
+                CatHost.Margin = new Thickness(0);
+                CatHost.Child = BuildStripBar(cats);
+            }
         }
 
         void UpdateCount()
@@ -178,12 +190,17 @@ namespace GameShelf.Widget
                 if (selected) selBtn = b;
                 sp.Children.Add(b);
             }
+            // centrate nello spazio disponibile; se sono più larghe, scorrono
+            sp.HorizontalAlignment = HorizontalAlignment.Center;
+            var wrap = new Grid();
+            wrap.Children.Add(sp);
             var sv = new ScrollViewer
             {
-                Content = sp, HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, HorizontalScrollMode = ScrollMode.Auto,
+                Content = wrap, HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, HorizontalScrollMode = ScrollMode.Auto,
                 VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollMode = ScrollMode.Disabled,
                 VerticalAlignment = VerticalAlignment.Center
             };
+            sv.SizeChanged += (s, e) => wrap.MinWidth = e.NewSize.Width;
             if (selBtn != null)
             {
                 var target = selBtn;

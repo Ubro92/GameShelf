@@ -66,9 +66,9 @@ namespace GameShelf.Widget
 
         // Categorie (spente di base: la libreria resta com'era)
         public bool CatOn;
-        public string CatStyle = "pills";        // pills | compact | min
+        public string CatStyle = "min";           // pills | compact | min
         public bool CatNames;                    // solo il nome, senza icona del client
-        public bool CatDots = true;              // stile minimale: puntini di posizione
+        public bool CatDots = false;             // stile minimale: puntini di posizione
         public bool CatRemember = true;          // alla riapertura torna all'ultima categoria
         public string CatLast = "all";
         public string CatAllName = "";           // nome scelto per "Tutti" ("" = predefinito)
@@ -77,11 +77,11 @@ namespace GameShelf.Widget
         public List<CustomCat> Cats = new List<CustomCat>();
 
         // Barra e sfondo
-        public string BarPos = "top";            // top | bottom
-        public string BgMode = "acrylic";        // acrylic (attuale) | uniform | custom
+        public string BarPos = "bottom";           // top | bottom
+        public string BgMode = "uniform";        // acrylic | uniform | custom
         public string BgColor = "#22262B";
         public int BgOpacity = 90;
-        public string MenuBgMode = "default";    // default | widget | custom
+        public string MenuBgMode = "widget";     // default | widget | custom
         public string MenuBgColor = "#262A30";
         public int MenuBgOpacity = 100;
         public Dictionary<string, string> Shortcuts = new Dictionary<string, string>(); // scorciatoie: "kb|pad|ms:azione" -> tasto ("" = tolto; assente = predefinito)
@@ -100,7 +100,8 @@ namespace GameShelf.Widget
     public class Profile
     {
         public double Scale = 1.0;
-        public double W, H;      // 0 = non ancora memorizzata
+        public double W, H;      // misura richiesta alla Game Bar (0 = non ancora memorizzata)
+        public double OffW, OffH; // scarto fisso tra misura richiesta e misura ottenuta (margini della finestra)
     }
 
     /// <summary>Stato di visualizzazione condiviso da tutte le tessere.</summary>
