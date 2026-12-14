@@ -96,6 +96,7 @@ namespace GameShelf.Widget
             flipItem.Click += (s, e) => SetFlip(g, !user.FxFlip.Contains(g.Id));
             fx.Items.Add(flipItem);
             menu.Items.Add(fx);
+            if (user.CatOn) menu.Items.Add(BuildCatSubMenu(g));
             bool hidden = user.Hidden.Contains(g.Id);
             Add(Loc.T(hidden ? "Mostra nella libreria" : "Nascondi"), async () =>
             {

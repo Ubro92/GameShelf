@@ -27,6 +27,14 @@ namespace GameShelf.Widget
     }
 
     /// <summary>Dati dell'utente: giochi manuali, nascosti, recenti, aspetto, chiave SteamGridDB.</summary>
+    /// <summary>Categoria personalizzata: un nome e i giochi che l'utente ha spuntato (id dei giochi).</summary>
+    public class CustomCat
+    {
+        public string Id;
+        public string Name;
+        public List<string> Games = new List<string>();
+    }
+
     public class UserData
     {
         public long LastDeepScan;               // quando è stata fatta l'ultima ricerca sui dischi (UTC ticks)
@@ -55,6 +63,27 @@ namespace GameShelf.Widget
         public string BadgeCorner = "tl";        // angolo dell'icona del client: tl | tr | bl | br | none
         public bool DiagOff;                     // diagnostica (registro degli eventi di input) disattivata dall'utente
         public string Lang;                      // it | en (vuoto = lingua di Windows)
+
+        // Categorie (spente di base: la libreria resta com'era)
+        public bool CatOn;
+        public string CatStyle = "pills";        // pills | compact | min
+        public bool CatNames;                    // solo il nome, senza icona del client
+        public bool CatDots = true;              // stile minimale: puntini di posizione
+        public bool CatRemember = true;          // alla riapertura torna all'ultima categoria
+        public string CatLast = "all";
+        public string CatAllName = "";           // nome scelto per "Tutti" ("" = predefinito)
+        public string CatManName = "";           // nome scelto per i giochi aggiunti a mano ("" = predefinito)
+        public HashSet<string> CatOff = new HashSet<string>(); // categorie dei client spente
+        public List<CustomCat> Cats = new List<CustomCat>();
+
+        // Barra e sfondo
+        public string BarPos = "top";            // top | bottom
+        public string BgMode = "acrylic";        // acrylic (attuale) | uniform | custom
+        public string BgColor = "#22262B";
+        public int BgOpacity = 90;
+        public string MenuBgMode = "default";    // default | widget | custom
+        public string MenuBgColor = "#262A30";
+        public int MenuBgOpacity = 100;
         public Dictionary<string, string> Shortcuts = new Dictionary<string, string>(); // scorciatoie: "kb|pad|ms:azione" -> tasto ("" = tolto; assente = predefinito)
 
         // Aspetto
@@ -208,6 +237,8 @@ namespace GameShelf.Widget
             : null;
         public Visibility IconVisibility => ShowIcon ? Visibility.Visible : Visibility.Collapsed;
         public Visibility LetterVisibility => ShowIcon ? Visibility.Collapsed : Visibility.Visible;
+        // con un'icona il badge non si ritaglia più a cerchio: l'icona si vede per intero, nella sua forma; la lettera resta nel cerchio colorato
+        public CornerRadius BadgeRadius => ShowIcon ? new CornerRadius(0) : new CornerRadius(11);
         public Brush BadgeBrush => ShowIcon ? new SolidColorBrush(Colors.Transparent)
             : (BadgeColors.TryGetValue(BadgeSrc, out var c) ? new SolidColorBrush(c) : null);
         public Visibility BadgeVisibility => (!ShowIcon && BadgeText.Length == 0) || Corner == "none" || IconMode == "none" ? Visibility.Collapsed : Visibility.Visible;
@@ -305,7 +336,7 @@ namespace GameShelf.Widget
                 if (!string.IsNullOrEmpty(iconPath))
                 {
                     customIcon = await Store.BadgeIconAsync(G.Id, iconPath);
-                    foreach (var n in new[] { nameof(BadgeIcon), nameof(IconVisibility), nameof(LetterVisibility), nameof(BadgeBrush), nameof(BadgeVisibility) }) Raise(n);
+                    foreach (var n in new[] { nameof(BadgeIcon), nameof(IconVisibility), nameof(LetterVisibility), nameof(BadgeBrush), nameof(BadgeRadius), nameof(BadgeVisibility) }) Raise(n);
                 }
 
                 if (HasGif)

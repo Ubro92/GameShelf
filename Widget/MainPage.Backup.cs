@@ -19,7 +19,13 @@ namespace GameShelf.Widget
             public List<Game> Manual;
             public Dictionary<string, string> CoverPaths, GifPaths, Effects, IconMode, IconFile, Shortcuts;
             public List<string> GifOff, Hidden, NameShown, FxFlip;
+            public List<CustomCat> Cats;   // categorie personalizzate (con gli id dei giochi)
+            public CatCfg CatSettings;     // aspetto delle categorie, nomi, categorie dei client spente
+            public LookCfg Look;           // posizione della barra e sfondi
         }
+
+        class CatCfg { public bool On, Names, Dots, Remember; public string Style, AllName, ManName; public List<string> Off; }
+        class LookCfg { public string BarPos, BgMode, BgColor, MenuBgMode, MenuBgColor; public int BgOpacity, MenuBgOpacity; }
 
         // Le voci tra cui si sceglie. Il formato delle copertine è l'ultima parte della chiave "id|formato".
         static readonly (string Tag, string Name)[] BackupParts =
@@ -27,7 +33,8 @@ namespace GameShelf.Widget
             ("manual", "Lista giochi manuali"),
             ("cv", "Copertine verticali"), ("ch", "Copertine orizzontali"), ("cs", "Copertine quadrate"),
             ("gif", "Animazioni GIF"), ("eff", "Effetto per gioco"), ("hid", "Giochi nascosti"),
-            ("icon", "Icona del client scelta"), ("name", "Nome sempre visibile"), ("short", "Scorciatoie")
+            ("icon", "Icona del client scelta"), ("name", "Nome sempre visibile"), ("short", "Scorciatoie"),
+            ("cat", "Categorie personalizzate"), ("catcfg", "Impostazioni categorie"), ("look", "Barra e sfondo")
         };
 
         static string FormatOfPart(string tag) => tag == "cv" ? "vertical" : tag == "ch" ? "horizontal" : "square";
@@ -49,6 +56,9 @@ namespace GameShelf.Widget
                 case "icon": return d.IconMode?.Count ?? 0;
                 case "name": return d.NameShown?.Count ?? 0;
                 case "short": return d.Shortcuts?.Count ?? 0;
+                case "cat": return d.Cats?.Count ?? 0;
+                case "catcfg": return d.CatSettings == null ? 0 : 1;
+                case "look": return d.Look == null ? 0 : 1;
                 default: return 0;
             }
         }
@@ -56,7 +66,18 @@ namespace GameShelf.Widget
         BackupDoc CurrentBackup() => new BackupDoc
         {
             Manual = user.Manual, CoverPaths = user.CoverPaths, GifPaths = user.GifPaths, GifOff = user.GifOff.ToList(),
-            Effects = user.Effects, Hidden = user.Hidden.ToList(), NameShown = user.NameShown.ToList(), FxFlip = user.FxFlip.ToList(), IconMode = user.IconMode, IconFile = user.IconFile, Shortcuts = user.Shortcuts
+            Effects = user.Effects, Hidden = user.Hidden.ToList(), NameShown = user.NameShown.ToList(), FxFlip = user.FxFlip.ToList(), IconMode = user.IconMode, IconFile = user.IconFile, Shortcuts = user.Shortcuts,
+            Cats = user.Cats,
+            CatSettings = new CatCfg
+            {
+                On = user.CatOn, Names = user.CatNames, Dots = user.CatDots, Remember = user.CatRemember, Style = user.CatStyle,
+                AllName = user.CatAllName, ManName = user.CatManName, Off = user.CatOff.ToList()
+            },
+            Look = new LookCfg
+            {
+                BarPos = user.BarPos, BgMode = user.BgMode, BgColor = user.BgColor, BgOpacity = user.BgOpacity,
+                MenuBgMode = user.MenuBgMode, MenuBgColor = user.MenuBgColor, MenuBgOpacity = user.MenuBgOpacity
+            }
         };
 
         // ---------------------------------------------------- pagine del menu
@@ -136,6 +157,9 @@ namespace GameShelf.Widget
                 if (sel.Contains("icon")) { doc.IconMode = full.IconMode; doc.IconFile = full.IconFile; }
                 if (sel.Contains("name")) doc.NameShown = full.NameShown;
                 if (sel.Contains("short")) doc.Shortcuts = full.Shortcuts;
+                if (sel.Contains("cat")) doc.Cats = full.Cats;
+                if (sel.Contains("catcfg")) doc.CatSettings = full.CatSettings;
+                if (sel.Contains("look")) doc.Look = full.Look;
 
                 var json = JsonConvert.SerializeObject(doc, Formatting.Indented, new JsonSerializerSettings { NullValueHandling = NullValueHandling.Ignore });
                 await HideBarForDialogAsync();
@@ -271,6 +295,35 @@ namespace GameShelf.Widget
                 {
                     user.Shortcuts.Clear();
                     foreach (var kv in d.Shortcuts) user.Shortcuts[kv.Key] = kv.Value;
+                }
+
+                if (sel.Contains("cat") && d.Cats != null)
+                    foreach (var c in d.Cats)
+                    {
+                        var games = (c.Games ?? new List<string>()).Select(Map).Distinct().ToList();
+                        var same = user.Cats.FirstOrDefault(x => x.Id == c.Id) ?? user.Cats.FirstOrDefault(x => string.Equals(x.Name, c.Name, StringComparison.CurrentCultureIgnoreCase));
+                        if (same != null) { same.Name = c.Name; same.Games = games; }
+                        else user.Cats.Add(new CustomCat { Id = string.IsNullOrEmpty(c.Id) || user.Cats.Any(x => x.Id == c.Id) ? NewCatId() : c.Id, Name = c.Name, Games = games });
+                    }
+                if (sel.Contains("catcfg") && d.CatSettings != null)
+                {
+                    var cs = d.CatSettings;
+                    user.CatOn = cs.On; user.CatNames = cs.Names; user.CatDots = cs.Dots; user.CatRemember = cs.Remember;
+                    user.CatStyle = cs.Style == "compact" || cs.Style == "min" ? cs.Style : "pills";
+                    user.CatAllName = cs.AllName ?? ""; user.CatManName = cs.ManName ?? "";
+                    user.CatOff = new HashSet<string>(cs.Off ?? new List<string>());
+                }
+                if (sel.Contains("look") && d.Look != null)
+                {
+                    var lk = d.Look;
+                    user.BarPos = lk.BarPos == "bottom" ? "bottom" : "top";
+                    user.BgMode = lk.BgMode == "uniform" || lk.BgMode == "custom" ? lk.BgMode : "acrylic";
+                    if (!string.IsNullOrEmpty(lk.BgColor)) user.BgColor = lk.BgColor;
+                    user.BgOpacity = Math.Max(20, Math.Min(100, lk.BgOpacity));
+                    user.MenuBgMode = lk.MenuBgMode == "widget" || lk.MenuBgMode == "custom" ? lk.MenuBgMode : "default";
+                    if (!string.IsNullOrEmpty(lk.MenuBgColor)) user.MenuBgColor = lk.MenuBgColor;
+                    user.MenuBgOpacity = Math.Max(20, Math.Min(100, lk.MenuBgOpacity));
+                    ApplyBarPos(); ApplyBackground();
                 }
 
                 await SaveUser();

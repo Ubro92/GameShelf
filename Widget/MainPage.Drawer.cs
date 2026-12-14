@@ -96,7 +96,7 @@ namespace GameShelf.Widget
                 case "clearcache": return Loc.T("Svuota cache");
                 case "export": return Loc.T("Esporta lista giochi");
                 case "import": return Loc.T("Importa lista giochi");
-                default: return Loc.T("Menu");
+                default: return CatPageTitle(page) ?? Loc.T("Menu");
             }
         }
 
@@ -111,11 +111,13 @@ namespace GameShelf.Widget
                     l.Add(DAct(Loc.T("Aggiorna libreria"), "", () => RunAction(() => Refresh_Click(null, null))));
                     l.Add(DNav(Loc.T("Sorgenti"), "", "sources", () => Loc.F("{0} di {1}", SourceList.Count(x => On(x.Tag)), SourceList.Length)));
                     l.Add(DTog(Loc.T("Mostra giochi nascosti"), "", () => user.ShowHidden, () => ShowHidden_Click(null, null)));
+                    l.Add(DNav(Loc.T("Categorie"), "\uE8FD", "cats", () => user.CatOn ? Loc.T("Attive") : Loc.T("Disattivate")));
                     l.Add(DSec(Loc.T("Aspetto")));
                     l.Add(DNav(Loc.T("Formato copertine"), "", "format", () => LabelOf(FormatList, user.Format)));
                     l.Add(DNav(Loc.T("Dimensione"), "", "size"));
                     l.Add(DTog(Loc.T("Nascondi i nomi se c'è la copertina"), "", () => user.HideNames, () => HideNames_Click(null, null)));
                     l.Add(DNav(Loc.T("Icona del client"), "", "icon", () => LabelOf(CornerList, user.BadgeCorner)));
+                    l.Add(DNav(Loc.T("Barra e sfondo"), "\uE771", "look"));
                     l.Add(DNav(Loc.T("Effetti per tutti i giochi"), "", "effects", () => LabelOf(EffectList, user.EffectAll == "none" ? "" : user.EffectAll)));
                     l.Add(DTog(Loc.T("Animazioni sempre attive"), "", () => user.AlwaysAnimate, () => Always_Click(null, null)));
                     l.Add(DNav(Loc.T("Lingua"), "", "lang", () => LabelOf(LangList, Loc.Lang)));
@@ -156,6 +158,9 @@ namespace GameShelf.Widget
                     l.Add(DNav(Loc.T("Esporta lista giochi"), null, "export"));
                     l.Add(DNav(Loc.T("Importa lista giochi"), null, "import"));
                     l.Add(DNav(Loc.T("Svuota cache"), null, "clearcache"));
+                    break;
+                default:
+                    l.AddRange(CatItems(page));
                     break;
             }
             return l;
@@ -222,6 +227,7 @@ namespace GameShelf.Widget
             StopDiagTimer();
             modal = Math.Max(0, modal - 1);
             if (winDirty) CommitWindowSize();
+            FlushCat();
             Slide(0, -Drawer.Width - 20, () => { if (!drawerOpen) DrawerHost.Visibility = Visibility.Collapsed; });
             Shelf.Focus(FocusState.Programmatic); // riporta l'input sulla libreria
         }
@@ -241,6 +247,7 @@ namespace GameShelf.Widget
         {
             if (pageStack.Count <= 1) { CloseDrawer(); return; }
             if (winDirty) CommitWindowSize();
+            FlushCat();
             pageStack.RemoveAt(pageStack.Count - 1);
             int idx = navIndex[navIndex.Count - 1]; navIndex.RemoveAt(navIndex.Count - 1);
             double off = navScroll[navScroll.Count - 1]; navScroll.RemoveAt(navScroll.Count - 1);
@@ -310,6 +317,7 @@ namespace GameShelf.Widget
                     DrawerList.Children.Add(MakeRow(it, drawerRows.Count));
                 }
                 if (root) DrawerList.Children.Add(new TextBlock { Text = versionText, FontSize = 12, Opacity = 0.55, Margin = new Thickness(10, 12, 10, 4) });
+                if (page == "catedit") BuildCatEditFooter();
             }
             DrawerList.UpdateLayout();
             DrawerScroll.ChangeView(null, off, null, true);
@@ -705,7 +713,7 @@ namespace GameShelf.Widget
         {
             switch (it.Kind)
             {
-                case DK.Nav: DrawerGo(it.Page, index); break;
+                case DK.Nav: it.Do?.Invoke(); DrawerGo(it.Page, index); break;
                 case DK.Option: it.Do(); DrawerGoBack(); break;
                 case DK.Toggle: it.Do(); RenderDrawerPage(index); break;
                 default:

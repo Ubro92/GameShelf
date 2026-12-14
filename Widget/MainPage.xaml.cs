@@ -78,6 +78,8 @@ namespace GameShelf.Widget
             AddHandler(PointerWheelChangedEvent, new PointerEventHandler(Page_MouseWheel), true);
             resizeTimer.Tick += ResizeTimer_Tick;
 
+            Status.RegisterPropertyChangedCallback(TextBlock.TextProperty, (o, p) => UpdateCount());
+
             var v = Package.Current.Id.Version;
             versionText = "GameShelf " + v.Major + "." + v.Minor + "." + v.Build;
 
@@ -87,7 +89,7 @@ namespace GameShelf.Widget
             {
                 RequestedTheme = widget.RequestedTheme;
                 widget.RequestedThemeChanged += async (s, a) =>
-                    await Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () => RequestedTheme = widget.RequestedTheme);
+                    await Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () => { RequestedTheme = widget.RequestedTheme; ApplyBackground(); });
 
                 // Risparmio memoria: a Game Bar chiusa libero tutte le copertine decodificate, al ritorno le ricarico dalla cache su disco.
                 widget.VisibleChanged += async (s, a) =>
@@ -108,6 +110,9 @@ namespace GameShelf.Widget
             user = await Store.LoadAsync<UserData>("user.json");
             if (user.CoverFix < 2) { await Covers.PurgePortraitsAsync(); user.CoverFix = 2; await SaveUser(); }
             ApplyView();
+            curCat = user.CatOn && user.CatRemember && !string.IsNullOrEmpty(user.CatLast) ? user.CatLast : "all";
+            ApplyBarPos();
+            ApplyBackground();
             ApplyLanguage();
             CheckProfile();
             SizeChanged += (s2, e2) => { if (profileKey == null) return; CheckProfile(); ScheduleResize(); };
@@ -237,9 +242,9 @@ namespace GameShelf.Widget
         // ---------------------------------------------------- lista
         void Rebuild()
         {
-            var list = cache.Where(g => On(g.Source)).Concat(user.Manual)
-                .GroupBy(g => g.Id).Select(x => x.First())
-                .Where(g => user.ShowHidden || !user.Hidden.Contains(g.Id))
+            FixCat();
+            var list = VisibleGames()
+                .Where(InCategory)
                 .OrderByDescending(g => user.Recent.TryGetValue(g.Id, out var t) ? t : 0L)
                 .ThenBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase)
                 .Select(g =>
@@ -257,6 +262,7 @@ namespace GameShelf.Widget
 
             Shelf.ItemsSource = list;
             if (!scanning) Status.Text = "";
+            BuildCatBar();
         }
 
         void Shelf_ContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs a)
@@ -534,6 +540,7 @@ namespace GameShelf.Widget
 
             user.TileScale = scale;
             ViewState.Scale = scale;
+            CenterShelf();
             foreach (var vm in vms.Values) vm.RaiseSize();
             if (SizePageOpen) SyncSlider();
             ScheduleResize();
@@ -567,6 +574,7 @@ namespace GameShelf.Widget
         {
             user.Format = (string)((FrameworkElement)s).Tag;
             ViewState.Format = user.Format;
+            CenterShelf();
             vms.Clear(); // le tessere vanno ricreate: cambiano dimensioni e copertine
             await SaveUser();
             Rebuild();
@@ -734,16 +742,21 @@ namespace GameShelf.Widget
             {
                 var focused = FocusManager.GetFocusedElement();
                 // Dal pulsante del menu: giù torna ai giochi, le altre direzioni le lascio alla Game Bar
+                // (con la barra in basso le direzioni si invertono: verso i giochi si sale)
+                bool barBottom = user.BarPos == "bottom";
+                var toShelf = barBottom ? FocusNavigationDirection.Up : FocusNavigationDirection.Down;
+                var toBar = barBottom ? FocusNavigationDirection.Down : FocusNavigationDirection.Up;
                 if (ReferenceEquals(focused, MenuButton))
                 {
-                    if (dir != FocusNavigationDirection.Down) return false; // su/sinistra/destra: la Game Bar può passare agli altri widget
+                    if (dir != toShelf) return false; // le altre direzioni: la Game Bar può passare agli altri widget
                     Shelf.Focus(FocusState.Programmatic); Select(sel < 0 ? 0 : sel);
                     return true;
                 }
                 if (focused == null || focused is Page) Shelf.Focus(FocusState.Programmatic); // focus perso: lo recupero al primo tasto
                 if (MoveSelection(dir.Value)) return true;
-                // dalla prima riga, "su" porta al pulsante del menu
-                if (dir == FocusNavigationDirection.Up && sel >= 0 && sel < lastCols) { MenuButton.Focus(FocusState.Programmatic); return true; }
+                // dalla riga più vicina alla barra si passa al pulsante del menu
+                bool edgeRow = barBottom ? sel >= 0 && sel / lastCols == (items.Count - 1) / lastCols : sel >= 0 && sel < lastCols;
+                if (dir == toBar && edgeRow) { MenuButton.Focus(FocusState.Programmatic); return true; }
                 return false;
             }
 
