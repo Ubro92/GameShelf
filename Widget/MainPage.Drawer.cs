@@ -393,7 +393,11 @@ namespace GameShelf.Widget
         {
             if (navList.Count == 0) return;
             idx = Math.Max(0, Math.Min(navList.Count - 1, idx));
-            if (navIdx >= 0 && navIdx < navList.Count && navIdx != idx) PaintNav(navList[navIdx], false);
+            if (navIdx >= 0 && navIdx < navList.Count && navIdx != idx)
+            {
+                if (navList[navIdx] is Slider old && old.IsFocusEngaged) old.IsFocusEngaged = false; // lo slider agganciato si rilascia senza toccarne il valore
+                PaintNav(navList[navIdx], false);
+            }
             navIdx = idx;
             PaintNav(navList[idx], true);
             ScrollForNav(idx);

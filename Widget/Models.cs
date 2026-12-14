@@ -101,6 +101,7 @@ namespace GameShelf.Widget
     {
         public double Scale = 1.0;
         public double W, H;      // misura richiesta alla Game Bar (0 = non ancora memorizzata)
+        public bool OffKnown;    // W/H sono misure da richiedere (già compensate dallo scarto)
         public double OffW, OffH; // scarto fisso tra misura richiesta e misura ottenuta (margini della finestra)
     }
 

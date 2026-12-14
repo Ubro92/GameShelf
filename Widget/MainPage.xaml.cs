@@ -155,6 +155,7 @@ namespace GameShelf.Widget
         {
             widgetVisible = visible;
             Log(visible ? "widget visibile" : "widget nascosto");
+            settled = DateTime.UtcNow.AddSeconds(5); // la Game Bar a volte ritocca la misura mentre il widget si nasconde o riappare: non è una scelta dell'utente
             if (!visible)
             {
                 if (released || scanning) return;
@@ -170,6 +171,7 @@ namespace GameShelf.Widget
             RefreshTilesAfterLayout();
             if (lastScanFailed || cache.Count == 0) { scanRetries = 0; _ = RescanAsync(); }
             if (profileKey != null) CheckProfile();
+            ReassertSize();
             EnsureFocus();
         }
 
@@ -431,7 +433,8 @@ namespace GameShelf.Widget
         /// <summary>Chiede la misura (più lo scarto appreso) e, dopo un attimo, legge quella ottenuta (più lo scarto): così i numeri sono sempre quelli dei cursori.</summary>
         async Task<Size> Probe(XboxGameBarWidget w, double rw, double rh)
         {
-            try { await w.TryResizeWindowAsync(new Size(rw + offW, rh + offH)); } catch { }
+            askW = rw + offW; askH = rh + offH; lastAsk = DateTime.UtcNow;
+            try { await w.TryResizeWindowAsync(new Size(askW, askH)); } catch { }
             await Task.Delay(250);
             return new Size(Math.Round(ActualWidth + offW), Math.Round(ActualHeight + offH));
         }
@@ -515,8 +518,10 @@ namespace GameShelf.Widget
                 {
                     case VirtualKey.Left: case VirtualKey.GamepadDPadLeft: case VirtualKey.GamepadLeftThumbstickLeft: d = -small; break;
                     case VirtualKey.Right: case VirtualKey.GamepadDPadRight: case VirtualKey.GamepadLeftThumbstickRight: d = small; break;
-                    case VirtualKey.Up: case VirtualKey.GamepadDPadUp: case VirtualKey.GamepadLeftThumbstickUp: d = large; break;
-                    case VirtualKey.Down: case VirtualKey.GamepadDPadDown: case VirtualKey.GamepadLeftThumbstickDown: d = -large; break;
+                    // su/giù non cambiano il valore: lasciano lo slider e passano alla riga successiva
+                    case VirtualKey.Up: case VirtualKey.GamepadDPadUp: case VirtualKey.GamepadLeftThumbstickUp:
+                    case VirtualKey.Down: case VirtualKey.GamepadDPadDown: case VirtualKey.GamepadLeftThumbstickDown:
+                        sl.IsFocusEngaged = false; return;
                     default: return;
                 }
                 sl.Value = Math.Max(sl.Minimum, Math.Min(sl.Maximum, sl.Value + d));

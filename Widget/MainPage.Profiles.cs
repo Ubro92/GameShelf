@@ -81,18 +81,70 @@ namespace GameShelf.Widget
             }
         }
 
+        // ultima misura chiesta alla Game Bar (da noi): è quella voluta, a differenza di quella che la Game Bar può ritoccare da sola
+        DateTime lastAsk = DateTime.MinValue;
+        double askW, askH;
+        bool reasserting;
+
         void SaveProfile()
         {
             if (profileKey == null) return;
             if (!user.Profiles.TryGetValue(profileKey, out var p)) user.Profiles[profileKey] = p = new Profile();
             p.Scale = user.TileScale;
-            if (DateTime.UtcNow > settled && MyWidget != null && ActualWidth >= 100 && ActualHeight >= 100)
+            if (askW >= 100 && askH >= 100 && (DateTime.UtcNow - lastAsk).TotalSeconds < 8)
             {
-                // si salva la misura da richiedere (ottenuta + scarto), così al ritorno la finestra non rimpicciolisce
+                p.W = askW; p.H = askH;                       // appena richiesta da noi (cursori o ripristino): vale quella
+                p.OffW = offW; p.OffH = offH; p.OffKnown = offW > 0 || offH > 0;
+            }
+            else if (DateTime.UtcNow > settled && MyWidget != null && ActualWidth >= 100 && ActualHeight >= 100)
+            {
+                // ridimensionamento a mano: si salva la misura da richiedere (ottenuta + scarto), così al ritorno non rimpicciolisce
                 p.W = Math.Round(ActualWidth + offW);
                 p.H = Math.Round(ActualHeight + offH);
-                p.OffW = offW; p.OffH = offH;
+                p.OffW = offW; p.OffH = offH; p.OffKnown = offW > 0 || offH > 0;
             }
+        }
+
+        /// <summary>
+        /// Quando il widget torna visibile la Game Bar può averlo rimesso a una misura sua (es. 490 → 474): se è diversa da quella
+        /// memorizzata la richiedo di nuovo. Se resta uno scarto piccolo e fisso, sono i margini della finestra: lo imparo e lo compenso.
+        /// </summary>
+        async void ReassertSize()
+        {
+            if (reasserting || profileKey == null) return;
+            var w = MyWidget;
+            if (w == null) return;
+            reasserting = true;
+            try
+            {
+                await Task.Delay(1200); // la Game Bar prima assesta la finestra
+                Profile p;
+                if (!widgetVisible || !user.Profiles.TryGetValue(profileKey, out p) || p.W < 100 || p.H < 100) return;
+                double dW = p.W - offW - Math.Round(ActualWidth), dH = p.H - offH - Math.Round(ActualHeight);
+                if (Math.Abs(dW) <= 6 && Math.Abs(dH) <= 6) return;
+                askW = p.W; askH = p.H; lastAsk = DateTime.UtcNow;
+                try { await w.TryResizeWindowAsync(new Size(p.W, p.H)); } catch { }
+                await Task.Delay(700);
+                dW = p.W - Math.Round(ActualWidth); dH = p.H - Math.Round(ActualHeight);
+                Log("finestra: richiesta " + (int)p.W + "x" + (int)p.H + ", ottenuta " + (int)Math.Round(ActualWidth) + "x" + (int)Math.Round(ActualHeight));
+                if (dW >= 0 && dW <= 24 && dH >= 0 && dH <= 24)
+                {
+                    offW = dW; offH = dH;
+                    p.OffW = dW; p.OffH = dH;
+                    if (!p.OffKnown && (dW > 2 || dH > 2))
+                    {
+                        // la misura salvata era quella ottenuta, non quella da chiedere: aggiungo lo scarto
+                        p.OffKnown = true;
+                        p.W += dW; p.H += dH;
+                        askW = p.W; askH = p.H; lastAsk = DateTime.UtcNow;
+                        try { await w.TryResizeWindowAsync(new Size(p.W, p.H)); } catch { }
+                        Log("finestra: scarto " + (int)dW + "x" + (int)dH + ", richiesta " + (int)p.W + "x" + (int)p.H);
+                    }
+                    await SaveUser();
+                }
+            }
+            catch { }
+            finally { reasserting = false; }
         }
     }
 }
