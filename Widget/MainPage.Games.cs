@@ -95,7 +95,18 @@ namespace GameShelf.Widget
             var flipItem = new ToggleMenuFlyoutItem { Text = Loc.T("Inverti"), IsChecked = user.FxFlip.Contains(g.Id) };
             flipItem.Click += (s, e) => SetFlip(g, !user.FxFlip.Contains(g.Id));
             fx.Items.Add(flipItem);
+            var lvlMenu = new MenuFlyoutSubItem { Text = Loc.T("Intensità") };
+            int curLevel = user.FxLevel.TryGetValue(g.Id, out var lv0) ? lv0 : 100;
+            foreach (var (pct, label) in new[] { (50, "Bassa"), (100, "Predefinita"), (150, "Alta") })
+            {
+                int lvPct = pct;
+                var lit = new ToggleMenuFlyoutItem { Text = Loc.T(label), IsChecked = curLevel == lvPct };
+                lit.Click += (s, e) => SetLevel(g, lvPct);
+                lvlMenu.Items.Add(lit);
+            }
+            fx.Items.Add(lvlMenu);
             menu.Items.Add(fx);
+            if (user.CatOn) menu.Items.Add(BuildCatSubMenu(g));
             bool hidden = user.Hidden.Contains(g.Id);
             Add(Loc.T(hidden ? "Mostra nella libreria" : "Nascondi"), async () =>
             {
@@ -144,7 +155,7 @@ namespace GameShelf.Widget
             await RemoveGifsAsync(id);
             foreach (var k in user.CoverPaths.Keys.Where(x => KeyOf(x, id)).ToList()) user.CoverPaths.Remove(k);
             user.IconMode.Remove(id); user.IconFile.Remove(id);
-            user.NameShown.Remove(id); user.FxFlip.Remove(id);
+            user.NameShown.Remove(id); user.FxFlip.Remove(id); user.FxLevel.Remove(id);
             await Store.DeleteBadgeIconAsync(id);
         }
 

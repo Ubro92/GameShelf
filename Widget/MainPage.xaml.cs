@@ -32,8 +32,6 @@ namespace GameShelf.Widget
         static double ClampScale(double v) => Math.Max(MinScale, Math.Min(MaxScale, v));
 
         // Slider della dimensione (in un flyout aperto dal menu)
-        Slider sizeSlider;
-        TextBlock sizeLabel;
         bool syncing;
 
         // Adattamento della finestra alla dimensione dei tile (con piccolo ritardo mentre si trascina lo slider)
@@ -49,7 +47,7 @@ namespace GameShelf.Widget
         bool released; // immagini rilasciate perché il widget è nascosto
 
         // Stato per-tile (mouse sopra)
-        class TileState { public bool Hover; public string Fx; public bool Flip; public bool Hooked; public int Retries; }
+        class TileState { public bool Hover; public string Fx; public bool Flip; public double Level = 1; public bool Hooked; public int Retries; }
 
         public MainPage()
         {
@@ -78,6 +76,8 @@ namespace GameShelf.Widget
             AddHandler(PointerWheelChangedEvent, new PointerEventHandler(Page_MouseWheel), true);
             resizeTimer.Tick += ResizeTimer_Tick;
 
+            Status.RegisterPropertyChangedCallback(TextBlock.TextProperty, (o, p) => UpdateCount());
+
             var v = Package.Current.Id.Version;
             versionText = "GameShelf " + v.Major + "." + v.Minor + "." + v.Build;
 
@@ -87,7 +87,7 @@ namespace GameShelf.Widget
             {
                 RequestedTheme = widget.RequestedTheme;
                 widget.RequestedThemeChanged += async (s, a) =>
-                    await Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () => RequestedTheme = widget.RequestedTheme);
+                    await Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () => { RequestedTheme = widget.RequestedTheme; ApplyBackground(); });
 
                 // Risparmio memoria: a Game Bar chiusa libero tutte le copertine decodificate, al ritorno le ricarico dalla cache su disco.
                 widget.VisibleChanged += async (s, a) =>
@@ -107,7 +107,11 @@ namespace GameShelf.Widget
 
             user = await Store.LoadAsync<UserData>("user.json");
             if (user.CoverFix < 2) { await Covers.PurgePortraitsAsync(); user.CoverFix = 2; await SaveUser(); }
+            if (user.CatStyle == "compact") user.CatStyle = "min"; // lo stile «Compatta» non esiste più
             ApplyView();
+            curCat = user.CatOn && user.CatRemember && !string.IsNullOrEmpty(user.CatLast) ? user.CatLast : "all";
+            ApplyBarPos();
+            ApplyBackground();
             ApplyLanguage();
             CheckProfile();
             SizeChanged += (s2, e2) => { if (profileKey == null) return; CheckProfile(); ScheduleResize(); };
@@ -237,9 +241,9 @@ namespace GameShelf.Widget
         // ---------------------------------------------------- lista
         void Rebuild()
         {
-            var list = cache.Where(g => On(g.Source)).Concat(user.Manual)
-                .GroupBy(g => g.Id).Select(x => x.First())
-                .Where(g => user.ShowHidden || !user.Hidden.Contains(g.Id))
+            FixCat();
+            var list = VisibleGames()
+                .Where(InCategory)
                 .OrderByDescending(g => user.Recent.TryGetValue(g.Id, out var t) ? t : 0L)
                 .ThenBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase)
                 .Select(g =>
@@ -257,12 +261,14 @@ namespace GameShelf.Widget
 
             Shelf.ItemsSource = list;
             if (!scanning) Status.Text = "";
+            BuildCatBar();
         }
 
         void Shelf_ContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs a)
         {
             var c = a.ItemContainer as GridViewItem;
             if (c == null) return;
+            c.Margin = gridMargin; // spaziatura della griglia (colonne e righe)
 
             if (!(c.Tag is TileState)) // una sola volta per contenitore
             {
@@ -323,11 +329,12 @@ namespace GameShelf.Widget
                 // Flare si adatta alla copertina: prima si misura l'angolo, poi l'effetto parte (di norma pochi millisecondi)
                 if (want == "flare" && (user.FxFlip.Contains(vm.G.Id) ? vm.CornerLumRight : vm.CornerLum) < 0) { _ = MeasureThenUpdate(vm, c); want = st.Fx; }
                 bool flip = user.FxFlip.Contains(vm.G.Id);
-                if (want != st.Fx || (want != null && flip != st.Flip))
+                double level = user.FxLevel.TryGetValue(vm.G.Id, out var lv) ? lv / 100.0 : 1.0;
+                if (want != st.Fx || (want != null && (flip != st.Flip || Math.Abs(level - st.Level) > 0.001)))
                 {
                     if (st.Fx != null) Effects.Stop(art, host);
-                    st.Flip = flip;
-                    st.Fx = want != null && Effects.Start(root, art, host, want, flip ? vm.CornerLumRight : vm.CornerLum, flip) ? want : null;
+                    st.Flip = flip; st.Level = level;
+                    st.Fx = want != null && Effects.Start(root, art, host, want, flip ? vm.CornerLumRight : vm.CornerLum, flip, level) ? want : null;
                 }
             }
             if (root.FindName("TitleBar") is UIElement bar)
@@ -380,7 +387,9 @@ namespace GameShelf.Widget
             try
             {
                 // La Game Bar risponde "true" anche quando poi limita la finestra da sola: conta la misura realmente ottenuta
-                var got = await Probe(w, reqW, reqH);
+                await Probe(w, reqW, reqH);
+                var got = new Size(Math.Round(ActualWidth), Math.Round(ActualHeight));
+
                 bool okW = got.Width >= reqW - 8 || reqW <= curW + 5, okH = got.Height >= reqH - 8 || reqH <= curH + 5;
                 if (okW && okH)
                 {
@@ -405,7 +414,7 @@ namespace GameShelf.Widget
             catch (Exception ex) { syncing = false; resizeInfo = Loc.F("richiesta {0}x{1}: errore {2}", (int)reqW, (int)reqH, ex.Message); }
         }
 
-        /// <summary>Chiede la misura e, dopo un attimo, legge quella che la finestra ha davvero.</summary>
+        /// <summary>Chiede la misura e, dopo un attimo, legge quella ottenuta.</summary>
         async Task<Size> Probe(XboxGameBarWidget w, double rw, double rh)
         {
             try { await w.TryResizeWindowAsync(new Size(rw, rh)); } catch { }
@@ -429,14 +438,10 @@ namespace GameShelf.Widget
 
         void BuildSizeFlyout()
         {
-            sizeLabel = new TextBlock { FontSize = 15 };
-            sizeSlider = new Slider { Minimum = MinScale * 100, Maximum = MaxScale * 100, StepFrequency = 1 };
-            sizeSlider.ValueChanged += (s, e) => { if (!syncing) SetScale(e.NewValue / 100.0); };
-
             winWLabel = new TextBlock { FontSize = 15 };
-            winWSlider = new Slider { Minimum = MinWinW, Maximum = StartMaxW(), StepFrequency = 10 };
+            winWSlider = new Slider { Minimum = MinWinW, Maximum = StartMaxW(), StepFrequency = 1 };
             winHLabel = new TextBlock { FontSize = 15 };
-            winHSlider = new Slider { Minimum = MinWinH, Maximum = StartMaxH(), StepFrequency = 10 };
+            winHSlider = new Slider { Minimum = MinWinH, Maximum = StartMaxH(), StepFrequency = 1 };
             // Cambio solo le etichette mentre trascini; la finestra si ridimensiona quando rilasci
             winWSlider.ValueChanged += (s, e) => { if (!syncing) { winWLabel.Text = Loc.F("Larghezza finestra  {0}", (int)e.NewValue); winDirty = true; } };
             winHSlider.ValueChanged += (s, e) => { if (!syncing) { winHLabel.Text = Loc.F("Altezza finestra  {0}", (int)e.NewValue); winDirty = true; } };
@@ -449,35 +454,30 @@ namespace GameShelf.Widget
             }
 
             // Controller: A "aggancia" lo slider, poi sinistra/destra spostano di poco e su/giù di molto; senza riquadro di selezione
-            Tune(sizeSlider, sizeLabel, 1, 10);
-            Tune(winWSlider, winWLabel, 10, 50);
-            Tune(winHSlider, winHLabel, 10, 50);
+            Tune(winWSlider, winWLabel, 10, 50, false);
+            Tune(winHSlider, winHLabel, 10, 50, false);
 
-            var reset = new Button { Content = Loc.T("Icone predefinite") };
-            reset.Click += (s, e) => SetScale(1.0);
             var done = new Button { Content = Loc.T("Fatto"), HorizontalAlignment = HorizontalAlignment.Right };
             done.Click += (s, e) => CloseSizePanel();
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 6, 0, 0) };
-            buttons.Children.Add(reset); buttons.Children.Add(done);
+            buttons.Children.Add(done);
 
             var panel = new StackPanel { Spacing = 6 };
-            panel.Children.Add(sizeLabel); panel.Children.Add(sizeSlider);
             if (MyWidget != null)
             {
-                winWLabel.Margin = new Thickness(0, 6, 0, 0);
                 panel.Children.Add(winWLabel); panel.Children.Add(winWSlider);
                 panel.Children.Add(winHLabel); panel.Children.Add(winHSlider);
             }
             panel.Children.Add(buttons);
-            SoftFocus(reset); SoftFocus(done);
+            SoftFocus(done);
             panel.Margin = new Thickness(10, 6, 10, 6);
             sizeContent = panel;
         }
 
         /// <summary>Slider usabile col controller: evidenzia l'etichetta invece del riquadro e, quando è agganciato (A), sinistra/destra = passo piccolo, su/giù = passo grande.</summary>
-        static void Tune(Slider sl, TextBlock label, double small, double large)
+        static void Tune(Slider sl, TextBlock label, double small, double large, bool engage = true)
         {
-            sl.IsFocusEngagementEnabled = true;
+            sl.IsFocusEngagementEnabled = engage;
             sl.UseSystemFocusVisuals = false;
             sl.FocusVisualPrimaryThickness = new Thickness(0);
             sl.FocusVisualSecondaryThickness = new Thickness(0);
@@ -492,8 +492,10 @@ namespace GameShelf.Widget
                 {
                     case VirtualKey.Left: case VirtualKey.GamepadDPadLeft: case VirtualKey.GamepadLeftThumbstickLeft: d = -small; break;
                     case VirtualKey.Right: case VirtualKey.GamepadDPadRight: case VirtualKey.GamepadLeftThumbstickRight: d = small; break;
-                    case VirtualKey.Up: case VirtualKey.GamepadDPadUp: case VirtualKey.GamepadLeftThumbstickUp: d = large; break;
-                    case VirtualKey.Down: case VirtualKey.GamepadDPadDown: case VirtualKey.GamepadLeftThumbstickDown: d = -large; break;
+                    // su/giù non cambiano il valore: lasciano lo slider e passano alla riga successiva
+                    case VirtualKey.Up: case VirtualKey.GamepadDPadUp: case VirtualKey.GamepadLeftThumbstickUp:
+                    case VirtualKey.Down: case VirtualKey.GamepadDPadDown: case VirtualKey.GamepadLeftThumbstickDown:
+                        sl.IsFocusEngaged = false; return;
                     default: return;
                 }
                 sl.Value = Math.Max(sl.Minimum, Math.Min(sl.Maximum, sl.Value + d));
@@ -516,10 +518,8 @@ namespace GameShelf.Widget
         void SyncSlider()
         {
             syncing = true;
-            sizeSlider.Value = Math.Round(user.TileScale * 100);
-            sizeLabel.Text = Loc.F("Dimensione icone  {0}%", Math.Round(user.TileScale * 100));
-            winWSlider.Value = Math.Max(winWSlider.Minimum, Math.Min(winWSlider.Maximum, Math.Round(ActualWidth / 10) * 10));
-            winHSlider.Value = Math.Max(winHSlider.Minimum, Math.Min(winHSlider.Maximum, Math.Round(ActualHeight / 10) * 10));
+            winWSlider.Value = Math.Max(winWSlider.Minimum, Math.Min(winWSlider.Maximum, Math.Round(ActualWidth)));
+            winHSlider.Value = Math.Max(winHSlider.Minimum, Math.Min(winHSlider.Maximum, Math.Round(ActualHeight)));
             winWLabel.Text = Loc.F("Larghezza finestra  {0}", (int)winWSlider.Value);
             winHLabel.Text = Loc.F("Altezza finestra  {0}", (int)winHSlider.Value);
             syncing = false;
@@ -529,13 +529,13 @@ namespace GameShelf.Widget
 
         void SetScale(double scale)
         {
-            scale = ClampScale(Math.Round(scale, 2));
-            if (Math.Abs(scale - user.TileScale) < 0.001) return;
+            scale = ClampScale(Math.Round(scale, 3));
+            if (Math.Abs(scale - user.TileScale) < 0.0004) return;
 
             user.TileScale = scale;
             ViewState.Scale = scale;
+            CenterShelf();
             foreach (var vm in vms.Values) vm.RaiseSize();
-            if (SizePageOpen) SyncSlider();
             ScheduleResize();
         }
 
@@ -567,6 +567,7 @@ namespace GameShelf.Widget
         {
             user.Format = (string)((FrameworkElement)s).Tag;
             ViewState.Format = user.Format;
+            CenterShelf();
             vms.Clear(); // le tessere vanno ricreate: cambiano dimensioni e copertine
             await SaveUser();
             Rebuild();
@@ -734,16 +735,21 @@ namespace GameShelf.Widget
             {
                 var focused = FocusManager.GetFocusedElement();
                 // Dal pulsante del menu: giù torna ai giochi, le altre direzioni le lascio alla Game Bar
+                // (con la barra in basso le direzioni si invertono: verso i giochi si sale)
+                bool barBottom = user.BarPos == "bottom";
+                var toShelf = barBottom ? FocusNavigationDirection.Up : FocusNavigationDirection.Down;
+                var toBar = barBottom ? FocusNavigationDirection.Down : FocusNavigationDirection.Up;
                 if (ReferenceEquals(focused, MenuButton))
                 {
-                    if (dir != FocusNavigationDirection.Down) return false; // su/sinistra/destra: la Game Bar può passare agli altri widget
+                    if (dir != toShelf) return false; // le altre direzioni: la Game Bar può passare agli altri widget
                     Shelf.Focus(FocusState.Programmatic); Select(sel < 0 ? 0 : sel);
                     return true;
                 }
                 if (focused == null || focused is Page) Shelf.Focus(FocusState.Programmatic); // focus perso: lo recupero al primo tasto
                 if (MoveSelection(dir.Value)) return true;
-                // dalla prima riga, "su" porta al pulsante del menu
-                if (dir == FocusNavigationDirection.Up && sel >= 0 && sel < lastCols) { MenuButton.Focus(FocusState.Programmatic); return true; }
+                // dalla riga più vicina alla barra si passa al pulsante del menu
+                bool edgeRow = barBottom ? sel >= 0 && sel / lastCols == (items.Count - 1) / lastCols : sel >= 0 && sel < lastCols;
+                if (dir == toBar && edgeRow) { MenuButton.Focus(FocusState.Programmatic); return true; }
                 return false;
             }
 

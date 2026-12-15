@@ -19,7 +19,23 @@ namespace GameShelf.Widget
             public List<Game> Manual;
             public Dictionary<string, string> CoverPaths, GifPaths, Effects, IconMode, IconFile, Shortcuts;
             public List<string> GifOff, Hidden, NameShown, FxFlip;
+            public List<CustomCat> Cats;   // categorie personalizzate (con gli id dei giochi)
+            public CatCfg CatSettings;     // aspetto delle categorie, nomi, categorie dei client spente
+            public LookCfg Look;           // posizione della barra e sfondi
+            public GenCfg General;         // impostazioni generali di aspetto, griglia e sorgenti
+            public Dictionary<string, int> FxLevel; // intensità degli effetti per gioco
         }
+
+        class CatCfg { public bool On, Names, Dots, Remember; public string Style, AllName, ManName; public List<string> Off; }
+        class GenCfg
+        {
+            public string Format, BadgeCorner, EffectAll;
+            public bool HideNames, AlwaysAnimate, ShowHidden, GridColsAuto, GapCAuto, GapRAuto;
+            public double TileScale;
+            public int GridCols, GapCPct, GapRPct;
+            public Dictionary<string, bool> Sources;
+        }
+        class LookCfg { public string BarPos, BgMode, BgColor, MenuBgMode, MenuBgColor; public int BgOpacity, MenuBgOpacity; }
 
         // Le voci tra cui si sceglie. Il formato delle copertine è l'ultima parte della chiave "id|formato".
         static readonly (string Tag, string Name)[] BackupParts =
@@ -27,7 +43,8 @@ namespace GameShelf.Widget
             ("manual", "Lista giochi manuali"),
             ("cv", "Copertine verticali"), ("ch", "Copertine orizzontali"), ("cs", "Copertine quadrate"),
             ("gif", "Animazioni GIF"), ("eff", "Effetto per gioco"), ("hid", "Giochi nascosti"),
-            ("icon", "Icona del client scelta"), ("name", "Nome sempre visibile"), ("short", "Scorciatoie")
+            ("icon", "Icona del client scelta"), ("name", "Nome sempre visibile"), ("short", "Scorciatoie"),
+            ("cat", "Categorie personalizzate"), ("catcfg", "Impostazioni categorie"), ("look", "Barra e sfondo"), ("gen", "Impostazioni generali")
         };
 
         static string FormatOfPart(string tag) => tag == "cv" ? "vertical" : tag == "ch" ? "horizontal" : "square";
@@ -44,11 +61,15 @@ namespace GameShelf.Widget
                 case "cv": case "ch": case "cs":
                     return d.CoverPaths?.Keys.Count(k => k.EndsWith("|" + FormatOfPart(tag))) ?? 0;
                 case "gif": return d.GifPaths?.Count ?? 0;
-                case "eff": return (d.Effects?.Count ?? 0) + (d.FxFlip?.Count ?? 0);
+                case "eff": return (d.Effects?.Count ?? 0) + (d.FxFlip?.Count ?? 0) + (d.FxLevel?.Count ?? 0);
+                case "gen": return d.General == null ? 0 : 1;
                 case "hid": return d.Hidden?.Count ?? 0;
                 case "icon": return d.IconMode?.Count ?? 0;
                 case "name": return d.NameShown?.Count ?? 0;
                 case "short": return d.Shortcuts?.Count ?? 0;
+                case "cat": return d.Cats?.Count ?? 0;
+                case "catcfg": return d.CatSettings == null ? 0 : 1;
+                case "look": return d.Look == null ? 0 : 1;
                 default: return 0;
             }
         }
@@ -56,7 +77,25 @@ namespace GameShelf.Widget
         BackupDoc CurrentBackup() => new BackupDoc
         {
             Manual = user.Manual, CoverPaths = user.CoverPaths, GifPaths = user.GifPaths, GifOff = user.GifOff.ToList(),
-            Effects = user.Effects, Hidden = user.Hidden.ToList(), NameShown = user.NameShown.ToList(), FxFlip = user.FxFlip.ToList(), IconMode = user.IconMode, IconFile = user.IconFile, Shortcuts = user.Shortcuts
+            Effects = user.Effects, FxLevel = user.FxLevel, Hidden = user.Hidden.ToList(), NameShown = user.NameShown.ToList(), FxFlip = user.FxFlip.ToList(), IconMode = user.IconMode, IconFile = user.IconFile, Shortcuts = user.Shortcuts,
+            Cats = user.Cats,
+            General = new GenCfg
+            {
+                Format = user.Format, BadgeCorner = user.BadgeCorner, EffectAll = user.EffectAll, HideNames = user.HideNames, AlwaysAnimate = user.AlwaysAnimate,
+                ShowHidden = user.ShowHidden, TileScale = user.TileScale, GridColsAuto = user.GridColsAuto, GridCols = user.GridCols,
+                GapCAuto = user.GapCAuto, GapCPct = user.GapCPct, GapRAuto = user.GapRAuto, GapRPct = user.GapRPct,
+                Sources = new Dictionary<string, bool>(user.Sources)
+            },
+            CatSettings = new CatCfg
+            {
+                On = user.CatOn, Names = user.CatNames, Dots = user.CatDots, Remember = user.CatRemember, Style = user.CatStyle,
+                AllName = user.CatAllName, ManName = user.CatManName, Off = user.CatOff.ToList()
+            },
+            Look = new LookCfg
+            {
+                BarPos = user.BarPos, BgMode = user.BgMode, BgColor = user.BgColor, BgOpacity = user.BgOpacity,
+                MenuBgMode = user.MenuBgMode, MenuBgColor = user.MenuBgColor, MenuBgOpacity = user.MenuBgOpacity
+            }
         };
 
         // ---------------------------------------------------- pagine del menu
@@ -131,11 +170,15 @@ namespace GameShelf.Widget
                 var formats = new HashSet<string>(new[] { "cv", "ch", "cs" }.Where(sel.Contains).Select(FormatOfPart));
                 if (formats.Count > 0) doc.CoverPaths = full.CoverPaths.Where(kv => formats.Contains(kv.Key.Split('|').Last())).ToDictionary(kv => kv.Key, kv => kv.Value);
                 if (sel.Contains("gif")) { doc.GifPaths = full.GifPaths; doc.GifOff = full.GifOff; }
-                if (sel.Contains("eff")) { doc.Effects = full.Effects; doc.FxFlip = full.FxFlip; }
+                if (sel.Contains("eff")) { doc.Effects = full.Effects; doc.FxFlip = full.FxFlip; doc.FxLevel = full.FxLevel; }
                 if (sel.Contains("hid")) doc.Hidden = full.Hidden;
                 if (sel.Contains("icon")) { doc.IconMode = full.IconMode; doc.IconFile = full.IconFile; }
                 if (sel.Contains("name")) doc.NameShown = full.NameShown;
                 if (sel.Contains("short")) doc.Shortcuts = full.Shortcuts;
+                if (sel.Contains("cat")) doc.Cats = full.Cats;
+                if (sel.Contains("catcfg")) doc.CatSettings = full.CatSettings;
+                if (sel.Contains("look")) doc.Look = full.Look;
+                if (sel.Contains("gen")) doc.General = full.General;
 
                 var json = JsonConvert.SerializeObject(doc, Formatting.Indented, new JsonSerializerSettings { NullValueHandling = NullValueHandling.Ignore });
                 await HideBarForDialogAsync();
@@ -253,6 +296,7 @@ namespace GameShelf.Widget
                 {
                     foreach (var kv in d.Effects ?? new Dictionary<string, string>()) { user.Effects[Map(kv.Key)] = kv.Value; vms.Remove(Map(kv.Key)); }
                     foreach (var id in d.FxFlip ?? new List<string>()) { user.FxFlip.Add(Map(id)); vms.Remove(Map(id)); }
+                    foreach (var kv in d.FxLevel ?? new Dictionary<string, int>()) { user.FxLevel[Map(kv.Key)] = Math.Max(20, Math.Min(200, kv.Value)); vms.Remove(Map(kv.Key)); }
                 }
                 if (sel.Contains("hid"))
                     foreach (var id in d.Hidden ?? new List<string>()) user.Hidden.Add(Map(id));
@@ -271,6 +315,52 @@ namespace GameShelf.Widget
                 {
                     user.Shortcuts.Clear();
                     foreach (var kv in d.Shortcuts) user.Shortcuts[kv.Key] = kv.Value;
+                }
+
+                if (sel.Contains("cat") && d.Cats != null)
+                    foreach (var c in d.Cats)
+                    {
+                        var games = (c.Games ?? new List<string>()).Select(Map).Distinct().ToList();
+                        var same = user.Cats.FirstOrDefault(x => x.Id == c.Id) ?? user.Cats.FirstOrDefault(x => string.Equals(x.Name, c.Name, StringComparison.CurrentCultureIgnoreCase));
+                        if (same != null) { same.Name = c.Name; same.Games = games; }
+                        else user.Cats.Add(new CustomCat { Id = string.IsNullOrEmpty(c.Id) || user.Cats.Any(x => x.Id == c.Id) ? NewCatId() : c.Id, Name = c.Name, Games = games });
+                    }
+                if (sel.Contains("catcfg") && d.CatSettings != null)
+                {
+                    var cs = d.CatSettings;
+                    user.CatOn = cs.On; user.CatNames = cs.Names; user.CatDots = cs.Dots; user.CatRemember = cs.Remember;
+                    user.CatStyle = cs.Style == "min" || cs.Style == "compact" ? "min" : "pills";
+                    user.CatAllName = cs.AllName ?? ""; user.CatManName = cs.ManName ?? "";
+                    user.CatOff = new HashSet<string>(cs.Off ?? new List<string>());
+                }
+                if (sel.Contains("look") && d.Look != null)
+                {
+                    var lk = d.Look;
+                    user.BarPos = lk.BarPos == "bottom" ? "bottom" : "top";
+                    user.BgMode = lk.BgMode == "uniform" || lk.BgMode == "custom" ? lk.BgMode : "acrylic";
+                    if (!string.IsNullOrEmpty(lk.BgColor)) user.BgColor = lk.BgColor;
+                    user.BgOpacity = Math.Max(20, Math.Min(100, lk.BgOpacity));
+                    user.MenuBgMode = lk.MenuBgMode == "widget" || lk.MenuBgMode == "custom" ? lk.MenuBgMode : "default";
+                    if (!string.IsNullOrEmpty(lk.MenuBgColor)) user.MenuBgColor = lk.MenuBgColor;
+                    user.MenuBgOpacity = Math.Max(20, Math.Min(100, lk.MenuBgOpacity));
+                    ApplyBarPos(); ApplyBackground();
+                }
+
+                if (sel.Contains("gen") && d.General != null)
+                {
+                    var gn = d.General;
+                    if (gn.Format == "vertical" || gn.Format == "horizontal" || gn.Format == "square") user.Format = gn.Format;
+                    if (gn.BadgeCorner == "tl" || gn.BadgeCorner == "tr" || gn.BadgeCorner == "bl" || gn.BadgeCorner == "br" || gn.BadgeCorner == "none") user.BadgeCorner = gn.BadgeCorner;
+                    user.EffectAll = gn.EffectAll ?? "";
+                    user.HideNames = gn.HideNames; user.AlwaysAnimate = gn.AlwaysAnimate; user.ShowHidden = gn.ShowHidden;
+                    if (gn.TileScale > 0) user.TileScale = ClampScale(gn.TileScale);
+                    user.GridColsAuto = gn.GridColsAuto; user.GridCols = Math.Max(1, Math.Min(30, gn.GridCols));
+                    user.GapCAuto = gn.GapCAuto; user.GapCPct = Math.Max(0, Math.Min(50, gn.GapCPct));
+                    user.GapRAuto = gn.GapRAuto; user.GapRPct = Math.Max(0, Math.Min(50, gn.GapRPct));
+                    if (gn.Sources != null) foreach (var kv in gn.Sources) user.Sources[kv.Key] = kv.Value;
+                    ApplyView();
+                    foreach (var vm in vms.Values) vm.RaiseSize();
+                    CenterShelf();
                 }
 
                 await SaveUser();

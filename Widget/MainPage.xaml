@@ -7,23 +7,30 @@
     PreviewKeyDown="Page_PreviewKeyDown"
     Tapped="Page_Tapped">
 
-    <Grid>
+    <Grid x:Name="RootGrid">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- Barra minima: menu a sinistra (resta visibile anche se la cornice della Game Bar è più stretta), poi lo stato -->
-        <Grid Grid.Row="0" Padding="6,6,16,0" ColumnSpacing="6">
+        <!-- Sfondo scelto dall'utente (vuoto = acrilico di sistema, com'era) -->
+        <Border x:Name="BgLayer" Grid.RowSpan="2" IsHitTestVisible="False" />
+
+        <!-- Barra: menu a sinistra (resta visibile anche se la cornice della Game Bar è più stretta), poi le categorie, lo stato e il numero di giochi -->
+        <Grid x:Name="HeaderBar" Grid.Row="0" Padding="6,6,16,0" ColumnSpacing="6">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
-            <TextBlock x:Name="Status" Grid.Column="1" FontSize="11" Opacity="0.55"
+            <Border x:Name="CatHost" Grid.Column="1" Visibility="Collapsed" VerticalAlignment="Center" />
+            <TextBlock x:Name="Status" Grid.Column="1" Grid.ColumnSpan="2" FontSize="11" Opacity="0.55"
                        VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-            <ProgressRing x:Name="Busy" Grid.Column="2" Width="16" Height="16" VerticalAlignment="Center" />
+            <TextBlock x:Name="CountText" Grid.Column="2" Visibility="Collapsed" FontSize="11" Opacity="0.55"
+                       HorizontalAlignment="Right" VerticalAlignment="Center" />
+            <ProgressRing x:Name="Busy" Grid.Column="3" Width="16" Height="16" VerticalAlignment="Center" />
 
             <Button x:Name="MenuButton" Grid.Column="0" Width="32" Height="32" Padding="0" CornerRadius="16"
                     Background="Transparent" BorderThickness="0" UseSystemFocusVisuals="False"
@@ -41,7 +48,7 @@
         </Grid>
 
         <!-- Libreria: ogni tile è un elemento focalizzabile (tastiera, controller, touch, mouse) -->
-        <GridView x:Name="Shelf" Grid.Row="1" Padding="10,2,10,12"
+        <GridView x:Name="Shelf" Grid.Row="1" Padding="10,2,10,12" SizeChanged="Shelf_SizeChanged"
                   SelectionMode="None" IsItemClickEnabled="True"
                   IsTabStop="True" UseSystemFocusVisuals="False"
                   ItemClick="Shelf_ItemClick"
@@ -88,7 +95,7 @@
                         </Grid>
 
                         <Border HorizontalAlignment="{x:Bind BadgeH}" VerticalAlignment="{x:Bind BadgeV}" Margin="5"
-                                MinWidth="22" Height="22" CornerRadius="11" Padding="0"
+                                MinWidth="22" Height="22" CornerRadius="{x:Bind BadgeRadius, Mode=OneWay}" Padding="0"
                                 Background="{x:Bind BadgeBrush, Mode=OneWay}" Visibility="{x:Bind BadgeVisibility, Mode=OneWay}">
                             <Grid>
                                 <Image Source="{x:Bind BadgeIcon, Mode=OneWay}" Width="22" Height="22" Stretch="Uniform"
@@ -118,7 +125,7 @@
                 <Border.RenderTransform>
                     <TranslateTransform x:Name="DrawerShift" X="-320" />
                 </Border.RenderTransform>
-                <Grid>
+                <Grid x:Name="DrawerInner">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />

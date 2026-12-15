@@ -115,6 +115,13 @@ namespace GameShelf.Widget
             if (vms.TryGetValue(g.Id, out var v) && Shelf.ContainerFromItem(v) is GridViewItem ci) UpdateTile(ci);
         }
 
+        async void SetLevel(Game g, int pct)
+        {
+            if (pct == 100) user.FxLevel.Remove(g.Id); else user.FxLevel[g.Id] = pct;
+            await SaveUser();
+            if (vms.TryGetValue(g.Id, out var v) && Shelf.ContainerFromItem(v) is GridViewItem ci) UpdateTile(ci);
+        }
+
         async void SetEffect(Game g, string key)
         {
             if (key.Length == 0) user.Effects.Remove(g.Id); else user.Effects[g.Id] = key;

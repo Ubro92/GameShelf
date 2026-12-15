@@ -133,7 +133,7 @@ namespace GameShelf.Widget
                 var keep = found.Select(g => g.Id).Concat(user.Manual.Select(g => g.Id)).ToList();
                 await Covers.PruneAsync(keep, src => src == "manual" || On(src));
                 bool Gone(string id) => !keep.Contains(id) && (id.StartsWith("manual:") || On(id.Split(':')[0]));
-                var stale = user.Gifs.Concat(user.GifPaths.Keys).Concat(user.CoverPaths.Keys).Concat(user.GifOff).Concat(user.IconMode.Keys).Concat(user.NameShown).Concat(user.FxFlip)
+                var stale = user.Gifs.Concat(user.GifPaths.Keys).Concat(user.CoverPaths.Keys).Concat(user.GifOff).Concat(user.IconMode.Keys).Concat(user.NameShown).Concat(user.FxFlip).Concat(user.FxLevel.Keys)
                     .Select(k => k.Split('|')[0]).Distinct().Where(Gone).ToList();
                 foreach (var id in stale) await ForgetCustomAsync(id);
                 var staleFx = user.Effects.Keys.Where(Gone).ToList();

@@ -30,6 +30,9 @@ namespace GameShelf.Widget
             Act("gamemenu", "Menu del gioco", null, "Application", "GamepadX"),
             Act("mainmenu", "Menu principale", null, null, "GamepadY"),
             Act("back", "Indietro o chiudi", "nel menu torna indietro", "Escape", "GamepadB"),
+            Sec("Categorie"),
+            Act("catprev", "Categoria precedente", null, null, "GamepadLeftTrigger"),
+            Act("catnext", "Categoria successiva", null, null, "GamepadRightTrigger"),
             Sec("Altre azioni"),
             Act("nextfx", "Effetto successivo", "del gioco selezionato"),
             Act("pgup", "Pagina su"), Act("pgdn", "Pagina giù"),
@@ -39,7 +42,7 @@ namespace GameShelf.Widget
             Act("hide", "Nascondi o mostra gioco"),
             Act("always", "Animazioni sempre attive", "accende e spegne"),
             Act("format", "Formato copertine successivo"),
-            Act("size", "Apri Dimensione"),
+            Act("size", "Apri Icone e griglia"),
             Act("diag", "Apri Diagnostica")
         };
 
@@ -183,6 +186,7 @@ namespace GameShelf.Widget
                         _ = HelperBridge.SendAsync(new { cmd = "closebar" });
                     }
                     return true; // B ed Esc arrivano quasi insieme: ne basta uno
+                case "catprev": case "catnext": return StepCategory(id == "catnext" ? 1 : -1);
                 case "nextfx": return NextEffect();
                 case "pgup": case "pgdn": return PageMove(id == "pgdn" ? 1 : -1);
                 case "first": if (items.Count == 0) return false; Select(0); return true;
@@ -198,7 +202,7 @@ namespace GameShelf.Widget
                     Format_Click(TagItem(FormatList[(i + 1) % FormatList.Length].Tag), null);
                     return true;
                 }
-                case "size": OpenDrawer(); DrawerGo("size", 0); return true;
+                case "size": OpenDrawer(); DrawerGo("look", 0); DrawerGo("grid", 0); return true;
                 case "diag": OpenDrawer(); DrawerGo("diag", 0); return true;
             }
             return false;
