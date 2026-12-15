@@ -134,61 +134,6 @@ namespace GameShelf.Widget
                     l.Add(DNav(Loc.T("Controlla aggiornamenti"), "\uE895", "update"));
                     l.Add(DNav(Loc.T("Riavvia Game Bar"), "", "restart"));
                     break;
-                case "sources": return Loc.T("Sorgenti");
-                case "format": return Loc.T("Formato copertine");
-                case "size": return Loc.T("Finestra");
-                case "look": return Loc.T("Aspetto");
-                case "grid": return Loc.T("Icone e griglia");
-                case "bar": return Loc.T("Barra categorie");
-                case "bgs": return Loc.T("Sfondo");
-                case "icon": return Loc.T("Icona del client");
-                case "effects": return Loc.T("Effetti per tutti i giochi");
-                case "lang": return Loc.T("Lingua");
-                case "data": return Loc.T("Dati e cache");
-                case "diag": return Loc.T("Diagnostica");
-                case "restart": return Loc.T("Riavvia Game Bar");
-                case "profiles": return Loc.T("Profili schermo");
-                case "shortcuts": return Loc.T("Scorciatoie");
-                case "update": return Loc.T("Aggiornamenti");
-                case "updatedetail": return updSel == null ? Loc.T("Aggiornamenti") : VersionOf(updSel.Build) + (updSel.Beta ? " (beta)" : "");
-                case "clearcache": return Loc.T("Svuota cache");
-                case "export": return Loc.T("Esporta lista giochi");
-                case "import": return Loc.T("Importa lista giochi");
-                default: return CatPageTitle(page) ?? Loc.T("Menu");
-            }
-        }
-
-        List<DItem> DrawerItems(string page)
-        {
-            var l = new List<DItem>();
-            switch (page)
-            {
-                case "root":
-                    l.Add(DSec(Loc.T("Libreria")));
-                    l.Add(DAct(Loc.T("Aggiungi gioco"), "", () => RunAction(() => Add_Click(null, null))));
-                    l.Add(DAct(Loc.T("Aggiorna libreria"), "", () => RunAction(() => Refresh_Click(null, null))));
-                    l.Add(DNav(Loc.T("Sorgenti"), "", "sources", () => Loc.F("{0} di {1}", SourceList.Count(x => On(x.Tag)), SourceList.Length)));
-                    l.Add(DTog(Loc.T("Mostra giochi nascosti"), "", () => user.ShowHidden, () => ShowHidden_Click(null, null)));
-                    l.Add(DNav(Loc.T("Categorie"), "\uE8FD", "cats", () => user.CatOn ? Loc.T("Attive") : Loc.T("Disattivate")));
-                    l.Add(DSec(Loc.T("Aspetto")));
-                    l.Add(DNav(Loc.T("Formato copertine"), "", "format", () => LabelOf(FormatList, user.Format)));
-                    l.Add(DNav(Loc.T("Dimensione"), "", "size"));
-                    l.Add(DTog(Loc.T("Nascondi i nomi se c'è la copertina"), "", () => user.HideNames, () => HideNames_Click(null, null)));
-                    l.Add(DNav(Loc.T("Icona del client"), "", "icon", () => LabelOf(CornerList, user.BadgeCorner)));
-                    l.Add(DNav(Loc.T("Barra e sfondo"), "\uE771", "look"));
-                    l.Add(DNav(Loc.T("Effetti per tutti i giochi"), "", "effects", () => LabelOf(EffectList, user.EffectAll == "none" ? "" : user.EffectAll)));
-                    l.Add(DTog(Loc.T("Animazioni sempre attive"), "", () => user.AlwaysAnimate, () => Always_Click(null, null)));
-                    l.Add(DNav(Loc.T("Lingua"), "", "lang", () => LabelOf(LangList, Loc.Lang)));
-                    l.Add(DSec(Loc.T("Copertine")));
-                    l.Add(DAct(Loc.T("Copertine online (SteamGridDB)"), "", () => RunAction(() => Sgdb_Click(null, null))));
-                    l.Add(DSec(Loc.T("Strumenti")));
-                    l.Add(DNav(Loc.T("Dati e cache"), "", "data"));
-                    l.Add(DNav(Loc.T("Scorciatoie"), "\uE765", "shortcuts"));
-                    l.Add(DNav(Loc.T("Profili schermo"), "", "profiles"));
-                    l.Add(DNav(Loc.T("Diagnostica"), "", "diag"));
-                    l.Add(DNav(Loc.T("Controlla aggiornamenti"), "\uE895", "update"));
-                    l.Add(DNav(Loc.T("Riavvia Game Bar"), "", "restart"));
-                    break;
                 case "sources":
                     foreach (var s in SourceList)
                     {
