@@ -86,6 +86,7 @@ namespace GameShelf.Widget
         public bool BadgeAuto = true;            // icona del client sulla tessera: dimensione automatica
         public int BadgePct = 100;
         public string TileSort = "recent";       // recent | alpha
+        public Dictionary<string, string> CatNameMap = new Dictionary<string, string>(); // nomi scelti per le categorie delle sorgenti (ID → nome)
         public List<string> CatOrder = new List<string>(); // ordine delle categorie (ID); «Tutti» resta sempre prima
         public bool SelSkipMenu;                 // il selettore con i tasti non raggiunge il pulsante del menu
         public bool CatDots = false;             // stile minimale: puntini di posizione

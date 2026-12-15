@@ -324,6 +324,9 @@ namespace GameShelf.Widget
             { "Ciliegio", "Cherry blossom" },
             // Categorie, barra e sfondo
             { "Nascondi la barra di scorrimento", "Hide the scrollbar" },
+            { "Categoria", "Category" },
+            { "Ripristina nomi e ordine", "Reset names and order" },
+            { "Automatico", "Automatic" },
             { "Ordine delle tessere", "Tile order" },
             { "Recenti", "Recent" },
             { "Alfabetico", "Alphabetical" },

@@ -32,6 +32,7 @@ namespace GameShelf.Widget
             public bool ShowIcon = true, ShowName = true, Arrows = true, ScaleAuto = true;
             public int ScalePct = 100;
             public List<string> Order;
+            public Dictionary<string, string> NameMap;
         }
         class GenCfg
         {
@@ -99,7 +100,7 @@ namespace GameShelf.Widget
             CatSettings = new CatCfg
             {
                 On = user.CatOn, Names = false, Dots = user.CatDots, Remember = user.CatRemember, Style = user.CatStyle,
-                ShowIcon = user.CatShowIcon, ShowName = user.CatShowName, Arrows = user.CatArrows, ScaleAuto = user.CatScaleAuto, ScalePct = user.CatScalePct, Order = user.CatOrder.ToList(),
+                ShowIcon = user.CatShowIcon, ShowName = user.CatShowName, Arrows = user.CatArrows, ScaleAuto = user.CatScaleAuto, ScalePct = user.CatScalePct, Order = user.CatOrder.ToList(), NameMap = new Dictionary<string, string>(user.CatNameMap),
                 AllName = user.CatAllName, ManName = user.CatManName, Off = user.CatOff.ToList()
             },
             Look = new LookCfg
@@ -343,6 +344,7 @@ namespace GameShelf.Widget
                     user.CatShowIcon = cs.ShowIcon && !cs.Names; user.CatShowName = cs.ShowName; user.CatArrows = cs.Arrows;
                     user.CatScaleAuto = cs.ScaleAuto; user.CatScalePct = Math.Max(80, Math.Min(250, cs.ScalePct));
                     user.CatOrder = cs.Order != null ? new List<string>(cs.Order) : new List<string>();
+                    user.CatNameMap = cs.NameMap != null ? new Dictionary<string, string>(cs.NameMap) : new Dictionary<string, string>();
                     user.CatStyle = cs.Style == "min" || cs.Style == "compact" ? "min" : "pills";
                     user.CatAllName = cs.AllName ?? ""; user.CatManName = cs.ManName ?? "";
                     user.CatOff = new HashSet<string>(cs.Off ?? new List<string>());

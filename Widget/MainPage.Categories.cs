@@ -53,7 +53,7 @@ namespace GameShelf.Widget
             var vis = VisibleGames().ToList();
             foreach (var s in SourceList)
                 if (!user.CatOff.Contains(s.Tag) && On(s.Tag) && vis.Any(g => g.Source == s.Tag))
-                    res.Add(new CatInfo { Id = s.Tag, Name = s.Tag == "xbox" ? "Xbox" : s.Name, Client = s.Tag });
+                    res.Add(new CatInfo { Id = s.Tag, Name = CatSrcName(s.Tag, s.Name), Client = s.Tag });
             if (!user.CatOff.Contains("manual") && vis.Any(g => g.Source == "manual"))
                 res.Add(new CatInfo { Id = "manual", Name = CatManName() });
             if (user.ShowHidden && AllGames().Any(g => user.Hidden.Contains(g.Id)))
@@ -68,6 +68,86 @@ namespace GameShelf.Widget
             }
             return res;
         }
+
+        string CatSrcName(string tag, string def) =>
+            user.CatNameMap.TryGetValue(tag, out var n) && !string.IsNullOrWhiteSpace(n) ? n : (tag == "xbox" ? "Xbox" : def);
+
+        /// <summary>Tutte le categorie che l'utente può ordinare (senza «Tutti»), anche quelle spente, nell'ordine scelto.</summary>
+        List<string> CatPageIds()
+        {
+            var ids = new List<string>();
+            foreach (var s in SourceList) if (On(s.Tag)) ids.Add(s.Tag);
+            ids.Add("manual"); ids.Add("hid");
+            foreach (var c in user.Cats) ids.Add(c.Id);
+            if (user.CatOrder.Count == 0) return ids;
+            return ids.Select((id, i) => new { id, i })
+                .OrderBy(x => { int k = user.CatOrder.IndexOf(x.id); return k < 0 ? 1000 + x.i : k; }).Select(x => x.id).ToList();
+        }
+
+        string CatRowName(string id)
+        {
+            if (id == "all") return CatAllName();
+            if (id == "manual") return CatManName();
+            var cc = user.Cats.FirstOrDefault(c => c.Id == id);
+            if (cc != null) return cc.Name;
+            return CatSrcName(id, SourceList.Where(s => s.Tag == id).Select(s => s.Name).FirstOrDefault() ?? id);
+        }
+
+        /// <summary>Riga di una categoria: matita (rinomina), freccia su (sposta) e interruttore, oppure › per le personalizzate.</summary>
+        DItem CatRowItem(string id)
+        {
+            var cc = user.Cats.FirstOrDefault(c => c.Id == id);
+            var it = new DItem { Kind = DK.CatRow, CatId = id, Text = CatRowName(id), Subs = new List<DSub>() };
+            if (cc != null) it.Sub = Loc.F("{0} giochi", cc.Games.Count);
+            it.Subs.Add(new DSub { Glyph = "\uE70F", Tag = "ren", Do = () => RenameCatRow(id) });
+            if (id != "all" && CatPageIds().IndexOf(id) > 0)
+                it.Subs.Add(new DSub { Glyph = "\uE70E", Tag = "up", Do = () => MoveCatUp(id) });
+            if (cc != null)
+            {
+                it.Subs.Add(new DSub { Glyph = "\uE76C", Tag = "open", Do = () => { catEdit = cc; DrawerGo("catedit", Math.Max(0, navIdx)); } });
+                it.SubDef = it.Subs.Count - 1;
+            }
+            else if (id != "all")
+            {
+                it.Subs.Add(new DSub
+                {
+                    Tag = "sw", Switch = () => !user.CatOff.Contains(id),
+                    Do = () => { if (!user.CatOff.Remove(id)) user.CatOff.Add(id); CatChanged(); pendingCatFocus = id; pendingCatSub = "sw"; RenderDrawerPage(); }
+                });
+                it.SubDef = it.Subs.Count - 1;
+            }
+            return it;
+        }
+
+        void MoveCatUp(string id)
+        {
+            var ids = CatPageIds();
+            int i = ids.IndexOf(id);
+            if (i <= 0) return;
+            ids.RemoveAt(i); ids.Insert(i - 1, id);
+            user.CatOrder = ids;
+            pendingCatFocus = id; pendingCatSub = "up";
+            CatChanged();
+            RenderDrawerPage();
+        }
+
+        void RenameCatRow(string id) => RunAction(async () =>
+        {
+            var cc = user.Cats.FirstOrDefault(c => c.Id == id);
+            var n = await AskNameAsync(Loc.T("Nome della categoria"), CatRowName(id), cc == null);
+            if (n != null)
+            {
+                if (id == "all") user.CatAllName = n;
+                else if (id == "manual") user.CatManName = n;
+                else if (cc != null) { if (n.Length > 0) cc.Name = n; }
+                else if (n.Length == 0) user.CatNameMap.Remove(id);
+                else user.CatNameMap[id] = n;
+                await SaveUser();
+                Rebuild();
+            }
+            pendingCatFocus = id; pendingCatSub = "ren";
+            ReopenDrawer("cats");
+        });
 
         /// <summary>Se la categoria in uso non esiste più (spenta, vuota, eliminata) si torna a «Tutti».</summary>
         void FixCat()
@@ -254,9 +334,9 @@ namespace GameShelf.Widget
                 center.Children.Add(dots);
             }
             var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-            row.Children.Add(ArrowButton("", -1));
+            if (user.CatArrows) row.Children.Add(ArrowButton("", -1));
             row.Children.Add(center);
-            row.Children.Add(ArrowButton("", 1));
+            if (user.CatArrows) row.Children.Add(ArrowButton("", 1));
             return row;
         }
 
@@ -501,12 +581,8 @@ namespace GameShelf.Widget
             {
                 case "cats": return Loc.T("Categorie");
                 case "catstyle": return Loc.T("Stile della barra");
-                case "catorder": return Loc.T("Ordine delle categorie");
                 case "tsort": return Loc.T("Ordine delle tessere");
-                case "catedit": return catEdit == null ? Loc.T("Categorie") : catEdit.Name;
-                case "barpos": return Loc.T("Posizione della barra");
-                case "bgmode": return Loc.T("Sfondo del widget");
-                case "menubg": return Loc.T("Sfondo del menu principale");
+                case "catedit": return catEdit != null ? catEdit.Name : Loc.T("Categoria");
                 default: return null;
             }
         }
@@ -525,32 +601,24 @@ namespace GameShelf.Widget
                         if (user.CatRemember) user.CatLast = curCat;
                         CatChanged();
                     }));
-                    l.Add(DSec(Loc.T("Categorie di base")));
-                    var rn = DAct(Loc.F("Rinomina «{0}»", CatAllName()), null, () => RenameBaseCat(true));
-                    l.Add(rn);
-                    foreach (var s in SourceList)
+                    l.Add(DSec(Loc.T("Categorie")));
+                    l.Add(CatRowItem("all"));
+                    foreach (var id in CatPageIds())
                     {
-                        var tag = s.Tag;
-                        if (!On(tag)) continue;
-                        l.Add(DTog(s.Name, null, () => !user.CatOff.Contains(tag), () => { if (!user.CatOff.Remove(tag)) user.CatOff.Add(tag); CatChanged(); }));
-                    }
-                    l.Add(DTog(CatManName(), null, () => !user.CatOff.Contains("manual"), () => { if (!user.CatOff.Remove("manual")) user.CatOff.Add("manual"); CatChanged(); }));
-                    l.Add(DAct(Loc.F("Rinomina «{0}»", CatManName()), null, () => RenameBaseCat(false)));
-                    var hid = DAct(Loc.T("Nascosti"), null, () => { }, () => false);
-                    hid.Sub = Loc.T("Compare con «Mostra giochi nascosti» attivo");
-                    l.Add(hid);
-                    l.Add(DSec(Loc.T("Categorie personalizzate")));
-                    foreach (var c in user.Cats)
-                    {
-                        var cc = c;
-                        l.Add(new DItem
+                        if (id == "hid")
                         {
-                            Kind = DK.Nav, Text = cc.Name, Page = "catedit",
-                            Value = () => Loc.F("{0} giochi", cc.Games.Count),
-                            Do = () => catEdit = cc
-                        });
+                            var hid = DAct(Loc.T("Nascosti"), null, () => { }, () => false);
+                            hid.Sub = Loc.T("Compare con «Mostra giochi nascosti» attivo");
+                            l.Add(hid);
+                        }
+                        else l.Add(CatRowItem(id));
                     }
-                    l.Add(DAct(Loc.T("Nuova categoria"), "", () => NewCat()));
+                    l.Add(DAct(Loc.T("Nuova categoria"), "\uE710", () => NewCat()));
+                    l.Add(DAct(Loc.T("Ripristina nomi e ordine"), "\uE777", () =>
+                    {
+                        user.CatOrder = new List<string>(); user.CatNameMap.Clear(); user.CatAllName = ""; user.CatManName = "";
+                        CatChanged();
+                    }, null, true));
                     break;
                 case "catstyle":
                     foreach (var f in CatStyleList) { var t = f.Tag; l.Add(DOpt(Loc.T(f.Name), () => user.CatStyle == t, () => { user.CatStyle = t; CatChanged(); })); }

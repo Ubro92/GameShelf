@@ -151,8 +151,28 @@ namespace GameShelf.Widget
         static string PctText(double p) => (Math.Abs(p - Math.Round(p)) < 0.05 ? Math.Round(p).ToString() : p.ToString("0.0")) + "%";
 
         // ------------------------------------------------------------- pagine del menu
-        DItem StepRow(string text, Func<string> val, Action<int> step, Func<bool> auto = null, Action toggle = null) =>
-            new DItem { Kind = DK.Step, Text = text, StepText = val, Step = step, AutoOn = auto, AutoToggle = toggle };
+        /// <summary>Voce con AUTO (interruttore, acceso di partenza): spento, sotto compare lo slide.</summary>
+        IEnumerable<DItem> AutoSlider(string text, Func<bool> auto, Action<bool> setAuto, int min, Func<int> max, Func<int> get, Action<int> set, Func<int> autoVal, string unit = "%")
+        {
+            bool a = auto();
+            yield return new DItem
+            {
+                Kind = DK.Toggle, Text = text, On = auto,
+                Sub = a ? Loc.T("Automatico") + " · " + autoVal() + unit : null,
+                Do = () =>
+                {
+                    if (auto()) set(Clamp(autoVal(), min, max())); // passando a manuale si parte dal valore attuale
+                    setAuto(!auto());
+                }
+            };
+            if (!a) yield return new DItem { Kind = DK.Slider, Text = text, Min = min, Max = max(), Get = get, Set = set, Sub = unit };
+        }
+
+        void BarScaleChanged()
+        {
+            BuildCatBar();
+            _ = SaveUser();
+        }
 
         static int Clamp(int v, int lo, int hi) => Math.Max(lo, Math.Min(hi, v));
 
@@ -162,81 +182,30 @@ namespace GameShelf.Widget
             switch (page)
             {
                 case "look":
-                    l.Add(DNav(Loc.T("Icone e griglia"), "", "grid"));
-                    l.Add(DNav(Loc.T("Finestra"), "", "size"));
-                    l.Add(DNav(Loc.T("Ordine delle tessere"), "", "tsort", () => user.TileSort == "alpha" ? Loc.T("Alfabetico") : Loc.T("Recenti")));
-                    l.Add(DNav(Loc.T("Barra categorie"), "", "bar"));
-                    l.Add(DNav(Loc.T("Sfondo"), "", "bgs"));
-                    l.Add(DNav(Loc.T("Effetti per tutti i giochi"), "", "effects", () => LabelOf(EffectList, user.EffectAll == "none" ? "" : user.EffectAll)));
+                    l.Add(DNav(Loc.T("Icone e griglia"), "\uE80A", "grid"));
+                    l.Add(DNav(Loc.T("Finestra"), "\uE740", "size"));
+                    l.Add(DNav(Loc.T("Ordine delle tessere"), "\uE8CB", "tsort", () => user.TileSort == "alpha" ? Loc.T("Alfabetico") : Loc.T("Recenti")));
+                    l.Add(DNav(Loc.T("Barra categorie"), "\uE8FD", "bar"));
+                    l.Add(DNav(Loc.T("Sfondo"), "\uE790", "bgs"));
+                    l.Add(DNav(Loc.T("Effetti per tutti i giochi"), "\uE945", "effects", () => LabelOf(EffectList, user.EffectAll == "none" ? "" : user.EffectAll)));
                     l.Add(DTog(Loc.T("Animazioni sempre attive"), "", () => user.AlwaysAnimate, () => Always_Click(null, null)));
                     l.Add(DTog(Loc.T("Selettore solo sulle tessere"), Loc.T("Le frecce non raggiungono il pulsante del menu"), () => user.SelSkipMenu, () => { user.SelSkipMenu = !user.SelSkipMenu; ApplyMenuSkip(); _ = SaveUser(); }));
                     return l;
 
                 case "grid":
                     {
-                        l.Add(StepRow(Loc.T("Dimensione icone"), () => PctText(Pct), d => StepScale(d)));
-                        l.Add(DNav(Loc.T("Formato copertine"), "", "format", () => LabelOf(FormatList, user.Format)));
-                        l.Add(StepRow(Loc.T("Colonne"), () => EffCols().ToString(),
-                            d =>
-                            {
-                                int mc = AutoColsFor(user.TileScale);
-                                if (user.GridColsAuto) { user.GridCols = EffCols(); user.GridColsAuto = false; }
-                                user.GridCols = Clamp(user.GridCols + d, 1, mc);
-                                GridChanged();
-                            },
-                            () => user.GridColsAuto,
-                            () =>
-                            {
-                                if (user.GridColsAuto) user.GridCols = EffCols();
-                                user.GridColsAuto = !user.GridColsAuto;
-                                GridChanged();
-                            }));
-                        l.Add(StepRow(Loc.T("Spaziatura colonne"),
-                            () => user.GapCAuto ? Math.Round(lastGx / Math.Max(1, ViewState.TileW) * 100) + "%" : user.GapCPct + "%",
-                            d =>
-                            {
-                                if (user.GapCAuto) { user.GapCPct = Clamp((int)Math.Round(lastGx / Math.Max(1, ViewState.TileW) * 100), 0, 50); user.GapCAuto = false; }
-                                user.GapCPct = Clamp(user.GapCPct + d, 0, 50);
-                                GridChanged();
-                            },
-                            () => user.GapCAuto,
-                            () =>
-                            {
-                                if (user.GapCAuto) user.GapCPct = Clamp((int)Math.Round(lastGx / Math.Max(1, ViewState.TileW) * 100), 0, 50);
-                                user.GapCAuto = !user.GapCAuto;
-                                GridChanged();
-                            }));
-                        l.Add(StepRow(Loc.T("Spaziatura righe"),
-                            () => user.GapRAuto ? Math.Round(lastGy / Math.Max(1, ViewState.TileW) * 100) + "%" : user.GapRPct + "%",
-                            d =>
-                            {
-                                if (user.GapRAuto) { user.GapRPct = Clamp((int)Math.Round(lastGy / Math.Max(1, ViewState.TileW) * 100), 0, 50); user.GapRAuto = false; }
-                                user.GapRPct = Clamp(user.GapRPct + d, 0, 50);
-                                GridChanged();
-                            },
-                            () => user.GapRAuto,
-                            () =>
-                            {
-                                if (user.GapRAuto) user.GapRPct = Clamp((int)Math.Round(lastGy / Math.Max(1, ViewState.TileW) * 100), 0, 50);
-                                user.GapRAuto = !user.GapRAuto;
-                                GridChanged();
-                            }));
-                        l.Add(DNav(Loc.T("Icona del client"), "", "icon", () => LabelOf(CornerList, user.BadgeCorner)));
-                        l.Add(StepRow(Loc.T("Dimensione icona del client"),
-                            () => Math.Round(ViewState.BadgePx() / 22.0 * 100) + "%",
-                            d =>
-                            {
-                                if (user.BadgeAuto) { user.BadgePct = Clamp((int)Math.Round(ViewState.BadgePx() / 22.0 * 100), 50, 250); user.BadgeAuto = false; }
-                                user.BadgePct = Clamp(user.BadgePct + d, 50, 250);
-                                BadgeSizeChanged();
-                            },
-                            () => user.BadgeAuto,
-                            () =>
-                            {
-                                if (user.BadgeAuto) user.BadgePct = Clamp((int)Math.Round(ViewState.BadgePx() / 22.0 * 100), 50, 250);
-                                user.BadgeAuto = !user.BadgeAuto;
-                                BadgeSizeChanged();
-                            }));
+                        l.Add(DSec(Loc.T("Dimensione icone")));
+                        l.Add(new DItem { Kind = DK.Slider, Text = Loc.T("Dimensione icone"), Min = (int)Math.Round(MinScale * 100), Max = (int)Math.Round(MaxScale * 100), Get = () => (int)Math.Round(user.TileScale * 100), Set = v => SetScale(v / 100.0) });
+                        l.Add(DNav(Loc.T("Formato copertine"), "\uE8B9", "format", () => LabelOf(FormatList, user.Format)));
+                        l.AddRange(AutoSlider(Loc.T("Colonne"), () => user.GridColsAuto, v => { user.GridColsAuto = v; GridChanged(); }, 1, () => Math.Max(1, AutoColsFor(user.TileScale)),
+                            () => Math.Max(1, Math.Min(user.GridCols, AutoColsFor(user.TileScale))), v => { user.GridCols = v; GridChanged(); }, () => EffCols(), ""));
+                        l.AddRange(AutoSlider(Loc.T("Spaziatura colonne"), () => user.GapCAuto, v => { user.GapCAuto = v; GridChanged(); }, 0, () => 50,
+                            () => user.GapCPct, v => { user.GapCPct = v; GridChanged(); }, () => (int)Math.Round(lastGx / Math.Max(1, ViewState.TileW) * 100)));
+                        l.AddRange(AutoSlider(Loc.T("Spaziatura righe"), () => user.GapRAuto, v => { user.GapRAuto = v; GridChanged(); }, 0, () => 50,
+                            () => user.GapRPct, v => { user.GapRPct = v; GridChanged(); }, () => (int)Math.Round(lastGy / Math.Max(1, ViewState.TileW) * 100)));
+                        l.Add(DNav(Loc.T("Icona del client"), "\uE7FC", "icon", () => LabelOf(CornerList, user.BadgeCorner)));
+                        l.AddRange(AutoSlider(Loc.T("Dimensione icona del client"), () => user.BadgeAuto, v => { user.BadgeAuto = v; BadgeSizeChanged(); }, 50, () => 250,
+                            () => user.BadgePct, v => { user.BadgePct = v; BadgeSizeChanged(); }, () => (int)Math.Round(ViewState.BadgePx() / 22.0 * 100)));
                         l.Add(DTog(Loc.T("Nascondi la barra di scorrimento"), "", () => user.HideScrollbar, () => { user.HideScrollbar = !user.HideScrollbar; ApplyScrollbar(); _ = SaveUser(); }));
                         l.Add(DTog(Loc.T("Nascondi i nomi se c'è la copertina"), "", () => user.HideNames, () => HideNames_Click(null, null)));
                         l.Add(new DItem { Kind = DK.Action, Text = Loc.T("Icone predefinite"), Do = () => { SetScale(1.0); GridChanged(); }, Stay = true });
@@ -260,21 +229,8 @@ namespace GameShelf.Widget
                             l.Add(DTog(Loc.T("Puntini di posizione"), null, () => user.CatDots, () => { user.CatDots = !user.CatDots; CatChanged(); }));
                             l.Add(DTog(Loc.T("Mostra le frecce"), null, () => user.CatArrows, () => { user.CatArrows = !user.CatArrows; CatChanged(); }));
                         }
-                        l.Add(StepRow(Loc.T("Testo e icona della barra"),
-                            () => Math.Round(CatScale() * 100) + "%",
-                            d =>
-                            {
-                                if (user.CatScaleAuto) { user.CatScalePct = Clamp((int)Math.Round(CatScale() * 100), 80, 250); user.CatScaleAuto = false; }
-                                user.CatScalePct = Clamp(user.CatScalePct + d, 80, 250);
-                                CatChanged();
-                            },
-                            () => user.CatScaleAuto,
-                            () =>
-                            {
-                                if (user.CatScaleAuto) user.CatScalePct = Clamp((int)Math.Round(CatScale() * 100), 80, 250);
-                                user.CatScaleAuto = !user.CatScaleAuto;
-                                CatChanged();
-                            }));
+                        l.AddRange(AutoSlider(Loc.T("Testo e icona della barra"), () => user.CatScaleAuto, v => { user.CatScaleAuto = v; BarScaleChanged(); }, 80, () => 250,
+                            () => user.CatScalePct, v => { user.CatScalePct = v; BarScaleChanged(); }, () => (int)Math.Round(CatScale() * 100)));
                     }
                     return l;
 
