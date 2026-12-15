@@ -26,13 +26,22 @@ namespace GameShelf.Widget
             public Dictionary<string, int> FxLevel; // intensità degli effetti per gioco
         }
 
-        class CatCfg { public bool On, Names, Dots, Remember; public string Style, AllName, ManName; public List<string> Off; }
+        class CatCfg
+        {
+            public bool On, Names, Dots, Remember; public string Style, AllName, ManName; public List<string> Off;
+            public bool ShowIcon = true, ShowName = true, Arrows = true, ScaleAuto = true;
+            public int ScalePct = 100;
+            public List<string> Order;
+        }
         class GenCfg
         {
             public string Format, BadgeCorner, EffectAll;
             public bool HideNames, AlwaysAnimate, ShowHidden, HideScrollbar, GridColsAuto, GapCAuto, GapRAuto;
             public double TileScale;
             public int GridCols, GapCPct, GapRPct;
+            public string TileSort = "recent";
+            public bool BadgeAuto = true, SelSkipMenu;
+            public int BadgePct = 100;
             public Dictionary<string, bool> Sources;
         }
         class LookCfg { public string BarPos, BgMode, BgColor, MenuBgMode, MenuBgColor; public int BgOpacity, MenuBgOpacity; }
@@ -84,11 +93,13 @@ namespace GameShelf.Widget
                 Format = user.Format, BadgeCorner = user.BadgeCorner, EffectAll = user.EffectAll, HideNames = user.HideNames, AlwaysAnimate = user.AlwaysAnimate,
                 ShowHidden = user.ShowHidden, HideScrollbar = user.HideScrollbar, TileScale = user.TileScale, GridColsAuto = user.GridColsAuto, GridCols = user.GridCols,
                 GapCAuto = user.GapCAuto, GapCPct = user.GapCPct, GapRAuto = user.GapRAuto, GapRPct = user.GapRPct,
+                TileSort = user.TileSort, BadgeAuto = user.BadgeAuto, BadgePct = user.BadgePct, SelSkipMenu = user.SelSkipMenu,
                 Sources = new Dictionary<string, bool>(user.Sources)
             },
             CatSettings = new CatCfg
             {
-                On = user.CatOn, Names = user.CatNames, Dots = user.CatDots, Remember = user.CatRemember, Style = user.CatStyle,
+                On = user.CatOn, Names = false, Dots = user.CatDots, Remember = user.CatRemember, Style = user.CatStyle,
+                ShowIcon = user.CatShowIcon, ShowName = user.CatShowName, Arrows = user.CatArrows, ScaleAuto = user.CatScaleAuto, ScalePct = user.CatScalePct, Order = user.CatOrder.ToList(),
                 AllName = user.CatAllName, ManName = user.CatManName, Off = user.CatOff.ToList()
             },
             Look = new LookCfg
@@ -328,7 +339,10 @@ namespace GameShelf.Widget
                 if (sel.Contains("catcfg") && d.CatSettings != null)
                 {
                     var cs = d.CatSettings;
-                    user.CatOn = cs.On; user.CatNames = cs.Names; user.CatDots = cs.Dots; user.CatRemember = cs.Remember;
+                    user.CatOn = cs.On; user.CatNames = false; user.CatDots = cs.Dots; user.CatRemember = cs.Remember;
+                    user.CatShowIcon = cs.ShowIcon && !cs.Names; user.CatShowName = cs.ShowName; user.CatArrows = cs.Arrows;
+                    user.CatScaleAuto = cs.ScaleAuto; user.CatScalePct = Math.Max(80, Math.Min(250, cs.ScalePct));
+                    user.CatOrder = cs.Order != null ? new List<string>(cs.Order) : new List<string>();
                     user.CatStyle = cs.Style == "min" || cs.Style == "compact" ? "min" : "pills";
                     user.CatAllName = cs.AllName ?? ""; user.CatManName = cs.ManName ?? "";
                     user.CatOff = new HashSet<string>(cs.Off ?? new List<string>());
@@ -357,6 +371,9 @@ namespace GameShelf.Widget
                     user.GridColsAuto = gn.GridColsAuto; user.GridCols = Math.Max(1, Math.Min(30, gn.GridCols));
                     user.GapCAuto = gn.GapCAuto; user.GapCPct = Math.Max(0, Math.Min(50, gn.GapCPct));
                     user.GapRAuto = gn.GapRAuto; user.GapRPct = Math.Max(0, Math.Min(50, gn.GapRPct));
+                    user.TileSort = gn.TileSort == "alpha" ? "alpha" : "recent";
+                    user.BadgeAuto = gn.BadgeAuto; user.BadgePct = Math.Max(50, Math.Min(250, gn.BadgePct));
+                    user.SelSkipMenu = gn.SelSkipMenu; ApplyMenuSkip();
                     if (gn.Sources != null) foreach (var kv in gn.Sources) user.Sources[kv.Key] = kv.Value;
                     ApplyView();
                     foreach (var vm in vms.Values) vm.RaiseSize();

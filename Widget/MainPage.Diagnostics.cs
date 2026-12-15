@@ -70,7 +70,6 @@ namespace GameShelf.Widget
             try { var d = DisplayInformation.GetForCurrentView(); sb.AppendLine(Loc.F("  schermo {0}x{1}, scala {2}%", d.ScreenWidthInRawPixels, d.ScreenHeightInRawPixels, (int)d.ResolutionScale)); } catch { }
             sb.AppendLine();
             sb.AppendLine(Loc.T("GRIGLIA"));
-            sb.AppendLine("  px/DIP: " + ViewState.PxScale.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + " (allineamento ai pixel fisici)");
             sb.AppendLine(Loc.F("  icone {0}% (tessera {1}x{2} px), area {3}x{4} px, padding {5:0.#}/{6:0.#} px, margine tessere {7:0.#}/{8:0.#} px",
                 Math.Round(user.TileScale * 1000) / 10.0, (int)ViewState.TileW, (int)ViewState.TileH, (int)Shelf.ActualWidth, (int)Shelf.ActualHeight,
                 Shelf.Padding.Left, Shelf.Padding.Top, gridMargin.Left * 2, gridMargin.Top * 2));

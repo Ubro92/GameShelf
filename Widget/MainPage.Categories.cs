@@ -59,6 +59,13 @@ namespace GameShelf.Widget
             if (user.ShowHidden && AllGames().Any(g => user.Hidden.Contains(g.Id)))
                 res.Add(new CatInfo { Id = "hid", Name = Loc.T("Nascosti") });
             foreach (var c in user.Cats) res.Add(new CatInfo { Id = c.Id, Name = c.Name });
+            // ordine scelto dall'utente: «Tutti» resta prima, quelle non ancora ordinate seguono nella posizione di default
+            if (user.CatOrder.Count > 0)
+            {
+                var rest = res.Skip(1).Select((c, i) => new { c, i })
+                    .OrderBy(x => { int k = user.CatOrder.IndexOf(x.c.Id); return k < 0 ? 1000 + x.i : k; }).Select(x => x.c);
+                res = new List<CatInfo> { res[0] }.Concat(rest).ToList();
+            }
             return res;
         }
 
@@ -72,6 +79,7 @@ namespace GameShelf.Widget
         // ------------------------------------------------------------- barra delle categorie
         void BuildCatBar()
         {
+            lastCatScale = CatScale();
             bool on = user.CatOn;
             CatHost.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
             // con le categorie lo stato passa a destra (con il numero dei giochi); senza, resta com'era
@@ -127,19 +135,25 @@ namespace GameShelf.Widget
             };
         }
 
+        /// <summary>Scala del testo e dell'icona della barra: automatica = cresce con la larghezza della finestra (da 1000 px in su).</summary>
+        double CatScale() => user.CatScaleAuto ? Math.Min(1.8, Math.Max(1.0, ActualWidth / 1000.0)) : Clamp(user.CatScalePct, 80, 250) / 100.0;
+        double lastCatScale = 1;
+
         StackPanel CatContent(CatInfo c, double font, double icon)
         {
-            var sp = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
-            if (!user.CatNames)
-            {
-                var ic = CatIcon(c, icon);
-                if (ic != null) sp.Children.Add(ic);
-            }
-            sp.Children.Add(new TextBlock
-            {
-                Text = c.Name, FontSize = font, VerticalAlignment = VerticalAlignment.Center,
-                TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1
-            });
+            double sc = CatScale();
+            font = Math.Round(font * sc); icon = Math.Round(icon * sc);
+            var sp = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Math.Round(6 * sc), VerticalAlignment = VerticalAlignment.Center };
+            UIElement ic = user.CatShowIcon ? CatIcon(c, icon) : null;
+            // se non c'è niente da mostrare (nome spento e categoria senza icona, oppure tutto spento nello stile esteso) compare il nome
+            bool name = user.CatShowName || (user.CatShowIcon && ic == null) || (!user.CatShowIcon && !user.CatShowName && user.CatStyle != "min");
+            if (ic != null) sp.Children.Add(ic);
+            if (name)
+                sp.Children.Add(new TextBlock
+                {
+                    Text = c.Name, FontSize = font, VerticalAlignment = VerticalAlignment.Center,
+                    TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1
+                });
             return sp;
         }
 
@@ -178,7 +192,7 @@ namespace GameShelf.Widget
 
         UIElement BuildStripBar(List<CatInfo> cats)
         {
-            bool pills = user.CatStyle != "compact";
+            bool pills = true;
             var sp = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
             Button selBtn = null;
             foreach (var c in cats)
@@ -223,7 +237,7 @@ namespace GameShelf.Widget
         {
             int i = Math.Max(0, cats.FindIndex(c => c.Id == curCat));
             bool big = !user.CatDots; // senza puntini il nome e l'icona si ingrandiscono
-            var center = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, MinWidth = 150 };
+            var center = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, MinWidth = (user.CatShowIcon || user.CatShowName) ? 150 : 0 };
             var content = CatContent(cats[i], big ? 19 : 15, big ? 24 : 18);
             content.HorizontalAlignment = HorizontalAlignment.Center;
             foreach (var tb in content.Children.OfType<TextBlock>()) tb.FontWeight = FontWeights.SemiBold;
@@ -487,6 +501,8 @@ namespace GameShelf.Widget
             {
                 case "cats": return Loc.T("Categorie");
                 case "catstyle": return Loc.T("Stile della barra");
+                case "catorder": return Loc.T("Ordine delle categorie");
+                case "tsort": return Loc.T("Ordine delle tessere");
                 case "catedit": return catEdit == null ? Loc.T("Categorie") : catEdit.Name;
                 case "barpos": return Loc.T("Posizione della barra");
                 case "bgmode": return Loc.T("Sfondo del widget");

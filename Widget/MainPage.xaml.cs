@@ -108,6 +108,8 @@ namespace GameShelf.Widget
             user = await Store.LoadAsync<UserData>("user.json");
             if (user.CoverFix < 2) { await Covers.PurgePortraitsAsync(); user.CoverFix = 2; await SaveUser(); }
             if (user.CatStyle == "compact") user.CatStyle = "min"; // lo stile «Compatta» non esiste più
+            if (user.CatNames) { user.CatNames = false; user.CatShowIcon = false; _ = SaveUser(); } // «Solo il nome» → icona spenta, nome acceso
+            ApplyMenuSkip();
             ApplyView();
             curCat = user.CatOn && user.CatRemember && !string.IsNullOrEmpty(user.CatLast) ? user.CatLast : "all";
             ApplyBarPos();
@@ -119,8 +121,7 @@ namespace GameShelf.Widget
             try
             {
                 var di = DisplayInformation.GetForCurrentView();
-                ViewState.PxScale = Math.Max(1.0, di.RawPixelsPerViewPixel);
-                di.DpiChanged += (s2, e2) => { try { ViewState.PxScale = Math.Max(1.0, di.RawPixelsPerViewPixel); CenterShelf(); } catch { } CheckProfile(); };
+                di.DpiChanged += (s2, e2) => CheckProfile();
                 di.OrientationChanged += (s2, e2) => CheckProfile();
             }
             catch { }
@@ -205,6 +206,8 @@ namespace GameShelf.Widget
             return false;
         }
 
+        void ApplyMenuSkip() { MenuButton.IsTabStop = !user.SelSkipMenu; }
+
         void ScrollShelfTop()
         {
             try { FindScroller(Shelf)?.ChangeView(null, 0, null, true); } catch { }
@@ -249,10 +252,11 @@ namespace GameShelf.Widget
         void Rebuild()
         {
             FixCat();
-            var list = VisibleGames()
-                .Where(InCategory)
-                .OrderByDescending(g => user.Recent.TryGetValue(g.Id, out var t) ? t : 0L)
-                .ThenBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase)
+            var sorted = VisibleGames().Where(InCategory);
+            var list = (user.TileSort == "alpha"
+                    ? sorted.OrderBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase)
+                    : sorted.OrderByDescending(g => user.Recent.TryGetValue(g.Id, out var t) ? t : 0L)
+                            .ThenBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase))
                 .Select(g =>
                 {
                     if (!vms.TryGetValue(g.Id, out var vm)) vms[g.Id] = vm = new GameVM(g);
@@ -757,7 +761,11 @@ namespace GameShelf.Widget
                 if (MoveSelection(dir.Value)) return true;
                 // dalla riga più vicina alla barra si passa al pulsante del menu
                 bool edgeRow = barBottom ? sel >= 0 && sel / lastCols == (items.Count - 1) / lastCols : sel >= 0 && sel < lastCols;
-                if (dir == toBar && edgeRow) { MenuButton.Focus(FocusState.Programmatic); return true; }
+                if (dir == toBar && edgeRow)
+                {
+                    if (user.SelSkipMenu) return true; // il selettore resta sulle tessere: il pulsante del menu si usa solo con mouse o tocco
+                    MenuButton.Focus(FocusState.Programmatic); return true;
+                }
                 return false;
             }
 

@@ -27,7 +27,7 @@ namespace GameShelf.Widget
         {
             double w = ShelfW;
             if (w <= 0) return 1;
-            double tw = ViewState.Snap(ViewState.BaseW * scale);
+            double tw = Math.Round(ViewState.BaseW * scale);
             // +1 px per tessera: il layout arrotonda ogni contenitore al pixel intero e, con poco margine, l'ultima colonna andava a capo
             if (user.GapCAuto) return Math.Max(1, (int)Math.Floor((w - GridGap) / (tw + GridGap + 1)));
             return Math.Max(1, (int)Math.Floor((w - 2) / (tw + ManualGap(tw) + 1)));
@@ -70,14 +70,10 @@ namespace GameShelf.Widget
                 bottomExtra = 12 - ey; // un po' di aria in fondo alla lista
             }
 
-            // allinea spazi e margini ai pixel fisici (a 150% mezzo DIP cade a metà pixel e lascia filetti ai bordi dello scorrimento)
-            gx = ViewState.SnapEven(gx); gy = ViewState.SnapEven(gy);
-            ex = ViewState.SnapDown(ex); ey = ViewState.SnapDown(ey);
-
             // margine di sicurezza: n px per gli arrotondamenti delle tessere e 2 px per quelli del riquadro
-            double padL = ViewState.SnapDown(Math.Max(0, ex - gx / 2 - (n + 2) / 2.0));
-            double padT = ViewState.SnapDown(Math.Max(0, ey - gy / 2));
-            double padB = ViewState.SnapDown(Math.Max(0, ey - gy / 2 + Math.Max(0, bottomExtra)));
+            double padL = Math.Max(0, ex - gx / 2 - (n + 2) / 2.0);
+            double padT = Math.Max(0, ey - gy / 2);
+            double padB = Math.Max(0, ey - gy / 2 + Math.Max(0, bottomExtra));
             lastGx = gx; lastGy = gy;
             if (Math.Abs(lastPadL - padL) < 0.05 && Math.Abs(lastPadT - padT) < 0.05 && Math.Abs(gridMargin.Left - gx / 2) < 0.05 && Math.Abs(gridMargin.Top - gy / 2) < 0.05) return;
             lastPadL = padL; lastPadT = padT;
@@ -87,10 +83,27 @@ namespace GameShelf.Widget
                 if (Shelf.ContainerFromIndex(i) is GridViewItem c) c.Margin = gridMargin;
         }
 
-        void Shelf_SizeChanged(object s, SizeChangedEventArgs e) => CenterShelf();
+        void Shelf_SizeChanged(object s, SizeChangedEventArgs e)
+        {
+            CenterShelf();
+            // scala automatica della barra: si aggiorna quando la finestra cambia abbastanza
+            if (user.CatOn && user.CatScaleAuto && Math.Abs(CatScale() - lastCatScale) > 0.04) BuildCatBar();
+        }
 
         void ApplyScrollbar() =>
             ScrollViewer.SetVerticalScrollBarVisibility(Shelf, user.HideScrollbar ? ScrollBarVisibility.Hidden : ScrollBarVisibility.Auto);
+
+        void TileSortChanged()
+        {
+            _ = SaveUser();
+            Rebuild();
+        }
+
+        void BadgeSizeChanged()
+        {
+            foreach (var vm in vms.Values) vm.RaiseSize();
+            _ = SaveUser();
+        }
 
         void GridChanged()
         {
@@ -151,10 +164,12 @@ namespace GameShelf.Widget
                 case "look":
                     l.Add(DNav(Loc.T("Icone e griglia"), "", "grid"));
                     l.Add(DNav(Loc.T("Finestra"), "", "size"));
+                    l.Add(DNav(Loc.T("Ordine delle tessere"), "", "tsort", () => user.TileSort == "alpha" ? Loc.T("Alfabetico") : Loc.T("Recenti")));
                     l.Add(DNav(Loc.T("Barra categorie"), "", "bar"));
                     l.Add(DNav(Loc.T("Sfondo"), "", "bgs"));
                     l.Add(DNav(Loc.T("Effetti per tutti i giochi"), "", "effects", () => LabelOf(EffectList, user.EffectAll == "none" ? "" : user.EffectAll)));
                     l.Add(DTog(Loc.T("Animazioni sempre attive"), "", () => user.AlwaysAnimate, () => Always_Click(null, null)));
+                    l.Add(DTog(Loc.T("Selettore solo sulle tessere"), Loc.T("Le frecce non raggiungono il pulsante del menu"), () => user.SelSkipMenu, () => { user.SelSkipMenu = !user.SelSkipMenu; ApplyMenuSkip(); _ = SaveUser(); }));
                     return l;
 
                 case "grid":
@@ -207,20 +222,59 @@ namespace GameShelf.Widget
                                 GridChanged();
                             }));
                         l.Add(DNav(Loc.T("Icona del client"), "", "icon", () => LabelOf(CornerList, user.BadgeCorner)));
+                        l.Add(StepRow(Loc.T("Dimensione icona del client"),
+                            () => Math.Round(ViewState.BadgePx() / 22.0 * 100) + "%",
+                            d =>
+                            {
+                                if (user.BadgeAuto) { user.BadgePct = Clamp((int)Math.Round(ViewState.BadgePx() / 22.0 * 100), 50, 250); user.BadgeAuto = false; }
+                                user.BadgePct = Clamp(user.BadgePct + d, 50, 250);
+                                BadgeSizeChanged();
+                            },
+                            () => user.BadgeAuto,
+                            () =>
+                            {
+                                if (user.BadgeAuto) user.BadgePct = Clamp((int)Math.Round(ViewState.BadgePx() / 22.0 * 100), 50, 250);
+                                user.BadgeAuto = !user.BadgeAuto;
+                                BadgeSizeChanged();
+                            }));
                         l.Add(DTog(Loc.T("Nascondi la barra di scorrimento"), "", () => user.HideScrollbar, () => { user.HideScrollbar = !user.HideScrollbar; ApplyScrollbar(); _ = SaveUser(); }));
                         l.Add(DTog(Loc.T("Nascondi i nomi se c'è la copertina"), "", () => user.HideNames, () => HideNames_Click(null, null)));
                         l.Add(new DItem { Kind = DK.Action, Text = Loc.T("Icone predefinite"), Do = () => { SetScale(1.0); GridChanged(); }, Stay = true });
                         return l;
                     }
 
+                case "tsort":
+                    l.Add(DOpt(Loc.T("Recenti"), () => user.TileSort != "alpha", () => { user.TileSort = "recent"; TileSortChanged(); }));
+                    l.Add(DOpt(Loc.T("Alfabetico"), () => user.TileSort == "alpha", () => { user.TileSort = "alpha"; TileSortChanged(); }));
+                    return l;
+
                 case "bar":
                     l.Add(DNav(Loc.T("Posizione della barra"), null, "barpos", () => LabelOf(BarPosList, user.BarPos)));
                     if (user.CatOn)
                     {
                         l.Add(DNav(Loc.T("Stile della barra"), null, "catstyle", () => LabelOf(CatStyleList, user.CatStyle)));
-                        l.Add(DTog(Loc.T("Solo il nome, senza icone"), null, () => user.CatNames, () => { user.CatNames = !user.CatNames; CatChanged(); }));
+                        l.Add(DTog(Loc.T("Mostra icona"), null, () => user.CatShowIcon, () => { user.CatShowIcon = !user.CatShowIcon; CatChanged(); }));
+                        l.Add(DTog(Loc.T("Mostra nome categoria"), null, () => user.CatShowName, () => { user.CatShowName = !user.CatShowName; CatChanged(); }));
                         if (user.CatStyle == "min")
+                        {
                             l.Add(DTog(Loc.T("Puntini di posizione"), null, () => user.CatDots, () => { user.CatDots = !user.CatDots; CatChanged(); }));
+                            l.Add(DTog(Loc.T("Mostra le frecce"), null, () => user.CatArrows, () => { user.CatArrows = !user.CatArrows; CatChanged(); }));
+                        }
+                        l.Add(StepRow(Loc.T("Testo e icona della barra"),
+                            () => Math.Round(CatScale() * 100) + "%",
+                            d =>
+                            {
+                                if (user.CatScaleAuto) { user.CatScalePct = Clamp((int)Math.Round(CatScale() * 100), 80, 250); user.CatScaleAuto = false; }
+                                user.CatScalePct = Clamp(user.CatScalePct + d, 80, 250);
+                                CatChanged();
+                            },
+                            () => user.CatScaleAuto,
+                            () =>
+                            {
+                                if (user.CatScaleAuto) user.CatScalePct = Clamp((int)Math.Round(CatScale() * 100), 80, 250);
+                                user.CatScaleAuto = !user.CatScaleAuto;
+                                CatChanged();
+                            }));
                     }
                     return l;
 
