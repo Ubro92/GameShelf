@@ -42,7 +42,7 @@ namespace GameShelf.Widget
             Act("hide", "Nascondi o mostra gioco"),
             Act("always", "Animazioni sempre attive", "accende e spegne"),
             Act("format", "Formato copertine successivo"),
-            Act("size", "Apri Dimensione"),
+            Act("size", "Apri Icone e griglia"),
             Act("diag", "Apri Diagnostica")
         };
 
@@ -202,7 +202,7 @@ namespace GameShelf.Widget
                     Format_Click(TagItem(FormatList[(i + 1) % FormatList.Length].Tag), null);
                     return true;
                 }
-                case "size": OpenDrawer(); DrawerGo("size", 0); return true;
+                case "size": OpenDrawer(); DrawerGo("look", 0); DrawerGo("grid", 0); return true;
                 case "diag": OpenDrawer(); DrawerGo("diag", 0); return true;
             }
             return false;

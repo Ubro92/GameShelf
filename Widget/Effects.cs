@@ -16,11 +16,13 @@ namespace GameShelf.Widget
     static class Effects
     {
         static readonly Random Rng = new Random();
+        static double Level = 1; // intensità dell'effetto in corso di avvio (0,5 bassa, 1 predefinita, 1,5 alta)
 
         /// <summary>Avvia l'effetto. Restituisce false se la tessera non ha ancora una dimensione.</summary>
-        public static bool Start(FrameworkElement root, FrameworkElement art, FrameworkElement host, string kind, double cornerLum = -1, bool flip = false)
+        public static bool Start(FrameworkElement root, FrameworkElement art, FrameworkElement host, string kind, double cornerLum = -1, bool flip = false, double level = 1)
         {
             Stop(art, host);
+            Level = Math.Max(0.2, Math.Min(2, level));
             float w = (float)host.ActualWidth, h = (float)host.ActualHeight;
             if (w < 20 || h < 20) return false;
 
@@ -45,6 +47,8 @@ namespace GameShelf.Widget
                 case "wind": Drift(c, root, art, w, h, 1.05f, w * 0.014f * (flip ? -1 : 1), 0, 3.6); Wind(c, layer, w, h); break;
                 default: return false;
             }
+
+            if (Level < 1) layer.Opacity = (float)Level; // intensità bassa: l'effetto è più tenue; alta: più elementi e movimento più ampio
 
             if (flip) // "Inverti": l'effetto è specchiato in orizzontale (il Flare arriva così dall'angolo in alto a destra)
             {
@@ -101,6 +105,7 @@ namespace GameShelf.Widget
         /// <summary>Ingrandisce e rimpicciolisce lentamente la copertina (il resto della tessera resta fermo).</summary>
         static void Zoom(Compositor c, FrameworkElement root, FrameworkElement art, float w, float h, float amount, double seconds)
         {
+            amount = 1f + (amount - 1f) * (float)Level;
             ElementCompositionPreview.GetElementVisual(root).Clip = c.CreateInsetClip(); // la copertina ingrandita non deve uscire dalla tessera
             var v = ElementCompositionPreview.GetElementVisual(art);
             v.CenterPoint = new Vector3(w / 2, h / 2, 0);
@@ -280,7 +285,7 @@ namespace GameShelf.Widget
         }
 
         /// <summary>Quanto è grande la tessera rispetto a una copertina verticale tipica: serve a tenere la stessa densità di elementi nei tre formati.</summary>
-        static float Area(float w, float h) => Math.Max(0.5f, Math.Min(2.5f, w * h / 60000f));
+        static float Area(float w, float h) => Math.Max(0.5f, Math.Min(2.5f, w * h / 60000f)) * (float)Level;
 
         // ------------------------------------------------------------------ immagini usate dagli effetti (caricate una volta sola)
 
@@ -639,6 +644,7 @@ namespace GameShelf.Widget
         /// <summary>La copertina, un po' ingrandita, oscilla piano in tondo (o su una sola direzione): è la base dell'effetto vento.</summary>
         static void Drift(Compositor c, FrameworkElement root, FrameworkElement art, float w, float h, float scale, float ax, float ay, double seconds)
         {
+            scale = 1f + (scale - 1f) * (float)Level;
             ElementCompositionPreview.GetElementVisual(root).Clip = c.CreateInsetClip();
             ElementCompositionPreview.SetIsTranslationEnabled(art, true);
             var v = ElementCompositionPreview.GetElementVisual(art);

@@ -24,7 +24,7 @@ namespace GameShelf.Widget
 
         sealed class CatInfo { public string Id, Name, Client; }
 
-        static readonly (string Tag, string Name)[] CatStyleList = { ("pills", "A · Pillole"), ("compact", "C · Compatta"), ("min", "D · Minimale") };
+        static readonly (string Tag, string Name)[] CatStyleList = { ("pills", "Estesa"), ("min", "Minimale") };
         static readonly (string Tag, string Name)[] BarPosList = { ("top", "In alto"), ("bottom", "In basso") };
         static readonly (string Tag, string Name)[] BgModeList = { ("acrylic", "Acrilico (attuale)"), ("uniform", "Uniforme alla Game Bar"), ("custom", "Personalizzato") };
         static readonly (string Tag, string Name)[] MenuBgList = { ("default", "Predefinito"), ("widget", "Come il widget"), ("custom", "Personalizzato") };
@@ -294,20 +294,6 @@ namespace GameShelf.Widget
         }
 
         /// <summary>Le tessere restano al centro: lo spazio che avanza si divide in parti uguali a sinistra e a destra.</summary>
-        void CenterShelf()
-        {
-            double slot = ViewState.TileW + 10;
-            double avail = Shelf.ActualWidth - 20;
-            if (slot <= 0 || avail <= 0) return;
-            int cols = Math.Max(1, (int)Math.Floor(avail / slot));
-            double slack = Math.Max(0, avail - cols * slot);
-            double pad = 10 + Math.Floor(slack / 2);
-            if (Math.Abs(Shelf.Padding.Left - pad) < 0.5) return;
-            Shelf.Padding = new Thickness(pad, 2, pad, 12);
-        }
-
-        void Shelf_SizeChanged(object s, SizeChangedEventArgs e) => CenterShelf();
-
         static bool TryHex(string hex, out Color c)
         {
             c = Colors.Transparent;
@@ -457,7 +443,7 @@ namespace GameShelf.Widget
                 await SaveUser();
             }
             ApplyBackground();
-            ReopenDrawer("look");
+            ReopenDrawer("look", "bgs");
         });
 
         // ------------------------------------------------------------- menu del gioco: sottomenu Categorie
@@ -500,7 +486,6 @@ namespace GameShelf.Widget
                 case "cats": return Loc.T("Categorie");
                 case "catstyle": return Loc.T("Stile della barra");
                 case "catedit": return catEdit == null ? Loc.T("Categorie") : catEdit.Name;
-                case "look": return Loc.T("Barra e sfondo");
                 case "barpos": return Loc.T("Posizione della barra");
                 case "bgmode": return Loc.T("Sfondo del widget");
                 case "menubg": return Loc.T("Sfondo del menu principale");
@@ -516,11 +501,6 @@ namespace GameShelf.Widget
                 case "cats":
                     l.Add(DTog(Loc.T("Mostra le categorie"), null, () => user.CatOn, () => { user.CatOn = !user.CatOn; CatChanged(); }));
                     if (!user.CatOn) break;
-                    l.Add(DSec(Loc.T("Aspetto della barra")));
-                    l.Add(DNav(Loc.T("Stile della barra"), null, "catstyle", () => LabelOf(CatStyleList, user.CatStyle)));
-                    l.Add(DTog(Loc.T("Solo il nome, senza icone"), null, () => user.CatNames, () => { user.CatNames = !user.CatNames; CatChanged(); }));
-                    if (user.CatStyle == "min")
-                        l.Add(DTog(Loc.T("Puntini di posizione"), null, () => user.CatDots, () => { user.CatDots = !user.CatDots; CatChanged(); }));
                     l.Add(DTog(Loc.T("Ricorda l'ultima categoria"), null, () => user.CatRemember, () =>
                     {
                         user.CatRemember = !user.CatRemember;

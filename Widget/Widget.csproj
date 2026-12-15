@@ -66,6 +66,7 @@
     <Compile Include="MainPage.Update.cs" />
     <Compile Include="MainPage.Backup.cs" />
     <Compile Include="MainPage.Categories.cs" />
+    <Compile Include="MainPage.Grid.cs" />
     <Compile Include="Models.cs" />
     <Compile Include="Effects.cs" />
     <Compile Include="Loc.cs" />

@@ -45,6 +45,7 @@ namespace GameShelf.Widget
         public HashSet<string> Gifs = new HashSet<string>();   // GIF scelte: "id" (valida per tutti i formati) oppure "id|formato"
         public Dictionary<string, string> CoverPaths = new Dictionary<string, string>(); // "id|formato" -> percorso dell'immagine scelta
         public Dictionary<string, string> GifPaths = new Dictionary<string, string>();   // "id" o "id|formato" -> percorso della GIF scelta
+        public Dictionary<string, int> FxLevel = new Dictionary<string, int>();         // intensità dell'effetto per gioco, in % (assente = 100)
         public HashSet<string> FxFlip = new HashSet<string>();                           // giochi con l'effetto invertito (specchiato in orizzontale)
         public HashSet<string> NameShown = new HashSet<string>();                       // giochi con il nome sempre visibile sulla tessera
         public HashSet<string> GifOff = new HashSet<string>();                           // giochi con le GIF disattivate (i file restano salvati)
@@ -65,6 +66,14 @@ namespace GameShelf.Widget
         public string Lang;                      // it | en (vuoto = lingua di Windows)
 
         // Categorie (spente di base: la libreria resta com'era)
+        // Griglia: colonne e spaziatura (automatiche di base; la spaziatura è in % della tessera)
+        public bool GridColsAuto = true;
+        public int GridCols = 3;
+        public bool GapCAuto = true;
+        public int GapCPct = 10;
+        public bool GapRAuto = true;
+        public int GapRPct = 6;
+
         public bool CatOn;
         public string CatStyle = "min";           // pills | compact | min
         public bool CatNames;                    // solo il nome, senza icona del client
@@ -101,8 +110,6 @@ namespace GameShelf.Widget
     {
         public double Scale = 1.0;
         public double W, H;      // misura richiesta alla Game Bar (0 = non ancora memorizzata)
-        public bool OffKnown;    // W/H sono misure da richiedere (già compensate dallo scarto)
-        public double OffW, OffH; // scarto fisso tra misura richiesta e misura ottenuta (margini della finestra)
     }
 
     /// <summary>Stato di visualizzazione condiviso da tutte le tessere.</summary>
