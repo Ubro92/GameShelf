@@ -253,7 +253,9 @@ namespace GameShelf.Widget
             if (user.CatRemember) { user.CatLast = id; _ = SaveUser(); }
             Rebuild();
             if (items.Count > 0) Shelf.ScrollIntoView(items[0]);
-            if (sel < 0 && items.Count > 0 && Gamepad.Gamepads.Count > 0) Select(0);
+            // il selettore riparte sempre dalla prima tessera: Rebuild() tiene il gioco selezionato se esiste ancora (succede in «Tutti»),
+            // quindi va riportato in cima anche quando la selezione c'era già
+            if (items.Count > 0 && (sel >= 0 || Gamepad.Gamepads.Count > 0)) Select(0);
         }
 
         /// <summary>true se le categorie sono attive (il tasto è stato usato).</summary>
@@ -307,7 +309,7 @@ namespace GameShelf.Widget
         Brush BgBrush(string mode, string hex, int opacity)
         {
             if (mode == "uniform")
-                return new SolidColorBrush(ActualTheme == ElementTheme.Light ? Color.FromArgb(255, 0xF3, 0xF3, 0xF3) : Color.FromArgb(255, 0x22, 0x26, 0x2B));
+                return new SolidColorBrush(ActualTheme == ElementTheme.Light ? Color.FromArgb(255, 0xF3, 0xF3, 0xF3) : Color.FromArgb(255, 0x25, 0x28, 0x2C));
             if (mode != "custom" || !TryHex(hex, out var c)) return null;
             c.A = (byte)Math.Round(255 * Math.Max(20, Math.Min(100, opacity)) / 100.0);
             return new SolidColorBrush(c);
@@ -405,11 +407,11 @@ namespace GameShelf.Widget
         {
             string color = menu ? user.MenuBgColor : user.BgColor;
             int op = menu ? user.MenuBgOpacity : user.BgOpacity;
-            var hex = new TextBox { Header = Loc.T("Colore (#RRGGBB)"), Text = color ?? "#22262B", MaxLength = 7 };
+            var hex = new TextBox { Header = Loc.T("Colore (#RRGGBB)"), Text = color ?? "#25282C", MaxLength = 7 };
             var slider = new Slider { Minimum = 20, Maximum = 100, StepFrequency = 5, Value = Math.Max(20, Math.Min(100, op)) };
             var opLabel = new TextBlock { Text = Loc.F("Opacità {0}%", (int)slider.Value) };
             var swatches = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-            foreach (var sw in new[] { "#22262B", "#1E1E1E", "#2B2B2B", "#000000", "#1F2A44", "#2D2438", "#F3F3F3" })
+            foreach (var sw in new[] { "#25282C", "#1E1E1E", "#2B2B2B", "#000000", "#1F2A44", "#2D2438", "#F3F3F3" })
             {
                 Color sc;
                 TryHex(sw, out sc);

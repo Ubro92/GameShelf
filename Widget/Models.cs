@@ -88,8 +88,8 @@ namespace GameShelf.Widget
         // Barra e sfondo
         public string BarPos = "bottom";           // top | bottom
         public string BgMode = "uniform";        // acrylic | uniform | custom
-        public string BgColor = "#22262B";
-        public int BgOpacity = 90;
+        public string BgColor = "#25282C";
+        public int BgOpacity = 100;
         public string MenuBgMode = "widget";     // default | widget | custom
         public string MenuBgColor = "#262A30";
         public int MenuBgOpacity = 100;

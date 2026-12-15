@@ -613,7 +613,7 @@ namespace GameShelf.Widget
 
         int Columns()
         {
-            double slot = ViewState.TileW + 10; // tile + margine del contenitore
+            double slot = ViewState.TileW + gridMargin.Left + gridMargin.Right; // tessera + margini del contenitore
 
             // 1) dalla larghezza del pannello
             var panel = Shelf.ItemsPanelRoot as FrameworkElement;

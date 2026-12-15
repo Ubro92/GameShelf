@@ -16,13 +16,20 @@ namespace GameShelf.Widget
 
         double ShelfW => Math.Max(0, Shelf.ActualWidth);
 
-        /// <summary>Quante colonne entrano con questa dimensione delle icone (almeno una).</summary>
+        /// <summary>Spazio tra le colonne (px) per questa dimensione delle icone: manuale = % della larghezza della tessera, automatico = 10 px come minimo.</summary>
+        double ManualGap(double tw) => user.GapCPct / 100.0 * tw;
+
+        /// <summary>
+        /// Quante colonne entrano con questa dimensione delle icone (almeno una). Se la spaziatura è manuale conta anche quella:
+        /// con meno spazio tra le colonne ne entrano di più. Il calcolo coincide con quello che fa la griglia (tessera + spazio per colonna).
+        /// </summary>
         int AutoColsFor(double scale)
         {
             double w = ShelfW;
             if (w <= 0) return 1;
             double tw = Math.Round(ViewState.BaseW * scale);
-            return Math.Max(1, (int)Math.Floor((w - GridGap) / (tw + GridGap)));
+            if (user.GapCAuto) return Math.Max(1, (int)Math.Floor((w - GridGap) / (tw + GridGap)));
+            return Math.Max(1, (int)Math.Floor((w - 0.5) / (tw + ManualGap(tw))));
         }
 
         int EffCols()
@@ -43,10 +50,11 @@ namespace GameShelf.Widget
             if (user.GapCAuto) gx = ex = slack / (n + 1);
             else
             {
-                gx = n > 1 ? Math.Min(user.GapCPct / 100.0 * tw, slack / (n - 1)) : 0;
+                gx = n > 1 ? Math.Min(ManualGap(tw), slack / (n - 1)) : 0;
                 ex = (slack - (n - 1) * gx) / 2;
             }
 
+            // le righe usano la stessa unità delle colonne (% della larghezza della tessera): lo stesso valore dà lo stesso spazio in pixel
             double gy, ey, bottomExtra = 0;
             if (user.GapRAuto)
             {
@@ -56,9 +64,9 @@ namespace GameShelf.Widget
             }
             else
             {
-                gy = user.GapRPct / 100.0 * th;
-                ey = GridGap;
-                bottomExtra = 12 - ey; // come prima: un po' di aria in fondo alla lista
+                gy = user.GapRPct / 100.0 * tw;
+                ey = Math.Max(GridGap, gy / 2);
+                bottomExtra = 12 - ey; // un po' di aria in fondo alla lista
             }
 
             double padL = Math.Max(0, ex - gx / 2 - 0.25);
@@ -84,13 +92,17 @@ namespace GameShelf.Widget
         // ------------------------------------------------------------- dimensione delle icone: passo di 1%, che si ferma sul limite dei layout
         double Pct => Math.Round(user.TileScale * 1000) / 10.0;
 
-        /// <summary>Valore massimo (a 0,1%) con cui restano almeno n colonne.</summary>
+        /// <summary>Valore massimo (a 0,1%) con cui restano almeno n colonne (ricerca binaria: più grande è l'icona, meno colonne).</summary>
         double MaxPctFor(int n)
         {
-            double s = ((ShelfW - GridGap) / n - GridGap) / ViewState.BaseW;
-            double p = Math.Floor(s * 1000) / 10.0;
-            for (int i = 0; i < 30 && p > MinScale * 100 && AutoColsFor(p / 100) < n; i++) p = Math.Round(p - 0.1, 1);
-            return p;
+            int lo = (int)Math.Round(MinScale * 1000), hi = (int)Math.Round(MaxScale * 1000);
+            if (AutoColsFor(lo / 1000.0) < n) return lo / 10.0;
+            while (lo < hi)
+            {
+                int mid = (lo + hi + 1) / 2;
+                if (AutoColsFor(mid / 1000.0) >= n) lo = mid; else hi = mid - 1;
+            }
+            return lo / 10.0;
         }
 
         void StepScale(int dir)
@@ -171,17 +183,17 @@ namespace GameShelf.Widget
                                 GridChanged();
                             }));
                         l.Add(StepRow(Loc.T("Spaziatura righe"),
-                            () => user.GapRAuto ? Math.Round(lastGy / Math.Max(1, ViewState.TileH) * 100) + "%" : user.GapRPct + "%",
+                            () => user.GapRAuto ? Math.Round(lastGy / Math.Max(1, ViewState.TileW) * 100) + "%" : user.GapRPct + "%",
                             d =>
                             {
-                                if (user.GapRAuto) { user.GapRPct = Clamp((int)Math.Round(lastGy / Math.Max(1, ViewState.TileH) * 100), 0, 50); user.GapRAuto = false; }
+                                if (user.GapRAuto) { user.GapRPct = Clamp((int)Math.Round(lastGy / Math.Max(1, ViewState.TileW) * 100), 0, 50); user.GapRAuto = false; }
                                 user.GapRPct = Clamp(user.GapRPct + d, 0, 50);
                                 GridChanged();
                             },
                             () => user.GapRAuto,
                             () =>
                             {
-                                if (user.GapRAuto) user.GapRPct = Clamp((int)Math.Round(lastGy / Math.Max(1, ViewState.TileH) * 100), 0, 50);
+                                if (user.GapRAuto) user.GapRPct = Clamp((int)Math.Round(lastGy / Math.Max(1, ViewState.TileW) * 100), 0, 50);
                                 user.GapRAuto = !user.GapRAuto;
                                 GridChanged();
                             }));
