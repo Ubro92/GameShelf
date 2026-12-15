@@ -27,7 +27,7 @@ namespace GameShelf.Widget
         {
             double w = ShelfW;
             if (w <= 0) return 1;
-            double tw = Math.Round(ViewState.BaseW * scale);
+            double tw = ViewState.Snap(ViewState.BaseW * scale);
             // +1 px per tessera: il layout arrotonda ogni contenitore al pixel intero e, con poco margine, l'ultima colonna andava a capo
             if (user.GapCAuto) return Math.Max(1, (int)Math.Floor((w - GridGap) / (tw + GridGap + 1)));
             return Math.Max(1, (int)Math.Floor((w - 2) / (tw + ManualGap(tw) + 1)));
@@ -70,10 +70,14 @@ namespace GameShelf.Widget
                 bottomExtra = 12 - ey; // un po' di aria in fondo alla lista
             }
 
+            // allinea spazi e margini ai pixel fisici (a 150% mezzo DIP cade a metà pixel e lascia filetti ai bordi dello scorrimento)
+            gx = ViewState.SnapEven(gx); gy = ViewState.SnapEven(gy);
+            ex = ViewState.SnapDown(ex); ey = ViewState.SnapDown(ey);
+
             // margine di sicurezza: n px per gli arrotondamenti delle tessere e 2 px per quelli del riquadro
-            double padL = Math.Max(0, ex - gx / 2 - (n + 2) / 2.0);
-            double padT = Math.Max(0, ey - gy / 2);
-            double padB = Math.Max(0, ey - gy / 2 + Math.Max(0, bottomExtra));
+            double padL = ViewState.SnapDown(Math.Max(0, ex - gx / 2 - (n + 2) / 2.0));
+            double padT = ViewState.SnapDown(Math.Max(0, ey - gy / 2));
+            double padB = ViewState.SnapDown(Math.Max(0, ey - gy / 2 + Math.Max(0, bottomExtra)));
             lastGx = gx; lastGy = gy;
             if (Math.Abs(lastPadL - padL) < 0.05 && Math.Abs(lastPadT - padT) < 0.05 && Math.Abs(gridMargin.Left - gx / 2) < 0.05 && Math.Abs(gridMargin.Top - gy / 2) < 0.05) return;
             lastPadL = padL; lastPadT = padT;

@@ -148,8 +148,15 @@ namespace GameShelf.Widget
             }
         }
 
-        public static double TileW => Math.Round(BaseW * Scale);
-        public static double TileH => Math.Round(BaseH * Scale);
+        /// <summary>Pixel fisici per DIP (es. 1.5 a 150%): serve ad allineare le tessere alla griglia dei pixel dello schermo.</summary>
+        public static double PxScale = 1.0;
+        public static double Snap(double v) => Math.Round(v * PxScale) / PxScale;
+        /// <summary>Come Snap ma verso il basso, a multipli di 2 pixel fisici (così anche la metà cade su un pixel intero).</summary>
+        public static double SnapEven(double v) => Math.Floor(Math.Max(0, v) * PxScale / 2) * 2 / PxScale;
+        public static double SnapDown(double v) => Math.Floor(Math.Max(0, v) * PxScale + 1e-6) / PxScale;
+
+        public static double TileW => Snap(BaseW * Scale);
+        public static double TileH => Snap(BaseH * Scale);
     }
 
     /// <summary>Wrapper per la UI: carica l'immagine solo quando la tessera diventa visibile.</summary>

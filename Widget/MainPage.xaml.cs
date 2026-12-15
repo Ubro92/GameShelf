@@ -119,7 +119,8 @@ namespace GameShelf.Widget
             try
             {
                 var di = DisplayInformation.GetForCurrentView();
-                di.DpiChanged += (s2, e2) => CheckProfile();
+                ViewState.PxScale = Math.Max(1.0, di.RawPixelsPerViewPixel);
+                di.DpiChanged += (s2, e2) => { try { ViewState.PxScale = Math.Max(1.0, di.RawPixelsPerViewPixel); CenterShelf(); } catch { } CheckProfile(); };
                 di.OrientationChanged += (s2, e2) => CheckProfile();
             }
             catch { }
@@ -202,6 +203,11 @@ namespace GameShelf.Widget
             for (; d != null; d = VisualTreeHelper.GetParent(d))
                 if (ReferenceEquals(d, container)) return true;
             return false;
+        }
+
+        void ScrollShelfTop()
+        {
+            try { FindScroller(Shelf)?.ChangeView(null, 0, null, true); } catch { }
         }
 
         static ScrollViewer FindScroller(DependencyObject d)
@@ -652,6 +658,7 @@ namespace GameShelf.Widget
 
             if (old != null && Shelf.ContainerFromItem(old) is GridViewItem oc) UpdateTile(oc);
             Shelf.ScrollIntoView(items[sel]);
+            if (sel < Math.Max(1, lastCols)) ScrollShelfTop(); // prima riga: torna in cima (ScrollIntoView lascia fuori il padding superiore)
             Shelf.UpdateLayout();
             if (Shelf.ContainerFromItem(items[sel]) is GridViewItem nc) UpdateTile(nc);
         }

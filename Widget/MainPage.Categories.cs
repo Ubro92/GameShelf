@@ -252,7 +252,7 @@ namespace GameShelf.Widget
             curCat = id;
             if (user.CatRemember) { user.CatLast = id; _ = SaveUser(); }
             Rebuild();
-            if (items.Count > 0) Shelf.ScrollIntoView(items[0]);
+            if (items.Count > 0) { Shelf.ScrollIntoView(items[0]); ScrollShelfTop(); }
             // il selettore riparte sempre dalla prima tessera: Rebuild() tiene il gioco selezionato se esiste ancora (succede in «Tutti»),
             // quindi va riportato in cima anche quando la selezione c'era già
             if (items.Count > 0 && (sel >= 0 || Gamepad.Gamepads.Count > 0)) Select(0);
