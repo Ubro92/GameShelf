@@ -67,6 +67,7 @@ namespace GameShelf.Widget
 
         // Categorie (spente di base: la libreria resta com'era)
         // Griglia: colonne e spaziatura (automatiche di base; la spaziatura è in % della tessera)
+        public bool HideScrollbar;          // nasconde la barra di scorrimento della libreria (si scorre comunque)
         public bool GridColsAuto = true;
         public int GridCols = 3;
         public bool GapCAuto = true;

@@ -30,7 +30,7 @@ namespace GameShelf.Widget
         class GenCfg
         {
             public string Format, BadgeCorner, EffectAll;
-            public bool HideNames, AlwaysAnimate, ShowHidden, GridColsAuto, GapCAuto, GapRAuto;
+            public bool HideNames, AlwaysAnimate, ShowHidden, HideScrollbar, GridColsAuto, GapCAuto, GapRAuto;
             public double TileScale;
             public int GridCols, GapCPct, GapRPct;
             public Dictionary<string, bool> Sources;
@@ -82,7 +82,7 @@ namespace GameShelf.Widget
             General = new GenCfg
             {
                 Format = user.Format, BadgeCorner = user.BadgeCorner, EffectAll = user.EffectAll, HideNames = user.HideNames, AlwaysAnimate = user.AlwaysAnimate,
-                ShowHidden = user.ShowHidden, TileScale = user.TileScale, GridColsAuto = user.GridColsAuto, GridCols = user.GridCols,
+                ShowHidden = user.ShowHidden, HideScrollbar = user.HideScrollbar, TileScale = user.TileScale, GridColsAuto = user.GridColsAuto, GridCols = user.GridCols,
                 GapCAuto = user.GapCAuto, GapCPct = user.GapCPct, GapRAuto = user.GapRAuto, GapRPct = user.GapRPct,
                 Sources = new Dictionary<string, bool>(user.Sources)
             },
@@ -352,7 +352,7 @@ namespace GameShelf.Widget
                     if (gn.Format == "vertical" || gn.Format == "horizontal" || gn.Format == "square") user.Format = gn.Format;
                     if (gn.BadgeCorner == "tl" || gn.BadgeCorner == "tr" || gn.BadgeCorner == "bl" || gn.BadgeCorner == "br" || gn.BadgeCorner == "none") user.BadgeCorner = gn.BadgeCorner;
                     user.EffectAll = gn.EffectAll ?? "";
-                    user.HideNames = gn.HideNames; user.AlwaysAnimate = gn.AlwaysAnimate; user.ShowHidden = gn.ShowHidden;
+                    user.HideNames = gn.HideNames; user.AlwaysAnimate = gn.AlwaysAnimate; user.ShowHidden = gn.ShowHidden; user.HideScrollbar = gn.HideScrollbar; ApplyScrollbar();
                     if (gn.TileScale > 0) user.TileScale = ClampScale(gn.TileScale);
                     user.GridColsAuto = gn.GridColsAuto; user.GridCols = Math.Max(1, Math.Min(30, gn.GridCols));
                     user.GapCAuto = gn.GapCAuto; user.GapCPct = Math.Max(0, Math.Min(50, gn.GapCPct));

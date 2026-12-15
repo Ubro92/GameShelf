@@ -28,8 +28,9 @@ namespace GameShelf.Widget
             double w = ShelfW;
             if (w <= 0) return 1;
             double tw = Math.Round(ViewState.BaseW * scale);
-            if (user.GapCAuto) return Math.Max(1, (int)Math.Floor((w - GridGap) / (tw + GridGap)));
-            return Math.Max(1, (int)Math.Floor((w - 0.5) / (tw + ManualGap(tw))));
+            // +1 px per tessera: il layout arrotonda ogni contenitore al pixel intero e, con poco margine, l'ultima colonna andava a capo
+            if (user.GapCAuto) return Math.Max(1, (int)Math.Floor((w - GridGap) / (tw + GridGap + 1)));
+            return Math.Max(1, (int)Math.Floor((w - 2) / (tw + ManualGap(tw) + 1)));
         }
 
         int EffCols()
@@ -69,7 +70,8 @@ namespace GameShelf.Widget
                 bottomExtra = 12 - ey; // un po' di aria in fondo alla lista
             }
 
-            double padL = Math.Max(0, ex - gx / 2 - 0.25);
+            // margine di sicurezza: n px per gli arrotondamenti delle tessere e 2 px per quelli del riquadro
+            double padL = Math.Max(0, ex - gx / 2 - (n + 2) / 2.0);
             double padT = Math.Max(0, ey - gy / 2);
             double padB = Math.Max(0, ey - gy / 2 + Math.Max(0, bottomExtra));
             lastGx = gx; lastGy = gy;
@@ -82,6 +84,9 @@ namespace GameShelf.Widget
         }
 
         void Shelf_SizeChanged(object s, SizeChangedEventArgs e) => CenterShelf();
+
+        void ApplyScrollbar() =>
+            ScrollViewer.SetVerticalScrollBarVisibility(Shelf, user.HideScrollbar ? ScrollBarVisibility.Hidden : ScrollBarVisibility.Auto);
 
         void GridChanged()
         {
@@ -198,6 +203,7 @@ namespace GameShelf.Widget
                                 GridChanged();
                             }));
                         l.Add(DNav(Loc.T("Icona del client"), "", "icon", () => LabelOf(CornerList, user.BadgeCorner)));
+                        l.Add(DTog(Loc.T("Nascondi la barra di scorrimento"), "", () => user.HideScrollbar, () => { user.HideScrollbar = !user.HideScrollbar; ApplyScrollbar(); _ = SaveUser(); }));
                         l.Add(DTog(Loc.T("Nascondi i nomi se c'è la copertina"), "", () => user.HideNames, () => HideNames_Click(null, null)));
                         l.Add(new DItem { Kind = DK.Action, Text = Loc.T("Icone predefinite"), Do = () => { SetScale(1.0); GridChanged(); }, Stay = true });
                         return l;

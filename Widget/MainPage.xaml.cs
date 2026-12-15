@@ -112,6 +112,7 @@ namespace GameShelf.Widget
             curCat = user.CatOn && user.CatRemember && !string.IsNullOrEmpty(user.CatLast) ? user.CatLast : "all";
             ApplyBarPos();
             ApplyBackground();
+            ApplyScrollbar();
             ApplyLanguage();
             CheckProfile();
             SizeChanged += (s2, e2) => { if (profileKey == null) return; CheckProfile(); ScheduleResize(); };

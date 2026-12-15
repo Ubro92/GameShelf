@@ -323,6 +323,7 @@ namespace GameShelf.Widget
             { "Neve", "Snow" },
             { "Ciliegio", "Cherry blossom" },
             // Categorie, barra e sfondo
+            { "Nascondi la barra di scorrimento", "Hide the scrollbar" },
             { "Icone e griglia", "Icons and grid" },
             { "Finestra", "Window" },
             { "Barra categorie", "Category bar" },
