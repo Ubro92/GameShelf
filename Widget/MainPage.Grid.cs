@@ -152,12 +152,12 @@ namespace GameShelf.Widget
 
         // ------------------------------------------------------------- pagine del menu
         /// <summary>Voce con AUTO (interruttore, acceso di partenza): spento, sotto compare lo slide.</summary>
-        IEnumerable<DItem> AutoSlider(string text, Func<bool> auto, Action<bool> setAuto, int min, Func<int> max, Func<int> get, Action<int> set, Func<int> autoVal, string unit = "%")
+        IEnumerable<DItem> AutoSlider(string text, string glyph, Func<bool> auto, Action<bool> setAuto, int min, Func<int> max, Func<int> get, Action<int> set, Func<int> autoVal, string unit = "%")
         {
             bool a = auto();
             yield return new DItem
             {
-                Kind = DK.Toggle, Text = text, On = auto,
+                Kind = DK.Toggle, Text = text, Glyph = glyph, On = auto,
                 Sub = a ? Loc.T("Automatico") + " · " + autoVal() + unit : null,
                 Do = () =>
                 {
@@ -171,6 +171,36 @@ namespace GameShelf.Widget
         void BarScaleChanged()
         {
             BuildCatBar();
+            _ = SaveUser();
+        }
+
+        /// <summary>Conferma di «Ripristina»: tutte le voci di Icone e griglia tornano ai valori di partenza.</summary>
+        void BuildGridResetPage()
+        {
+            DrawerList.Children.Add(new TextBlock
+            {
+                Text = Loc.T("Dimensione, formato, colonne, spaziature, icona del client, barra di scorrimento e nomi tornano ai valori iniziali."),
+                TextWrapping = TextWrapping.Wrap, FontSize = 15, Margin = new Thickness(10, 12, 10, 8)
+            });
+            FooterButton(Loc.T("Annulla"), () => DrawerGoBack());
+            FooterButton(Loc.T("Ripristina"), () => { ResetGridSection(); DrawerGoBack(); });
+        }
+
+        void ResetGridSection()
+        {
+            var d = new UserData();
+            user.GridColsAuto = d.GridColsAuto; user.GridCols = d.GridCols;
+            user.GapCAuto = d.GapCAuto; user.GapCPct = d.GapCPct;
+            user.GapRAuto = d.GapRAuto; user.GapRPct = d.GapRPct;
+            user.BadgeAuto = d.BadgeAuto; user.BadgePct = d.BadgePct; user.BadgeCorner = d.BadgeCorner;
+            user.HideScrollbar = d.HideScrollbar; user.HideNames = d.HideNames;
+            user.Format = d.Format; ViewState.Format = d.Format;
+            ApplyScrollbar();
+            SetScale(d.TileScale);
+            vms.Clear(); // formato e posizione dell'icona si leggono alla creazione della tessera
+            CenterShelf();
+            Rebuild();
+            ScheduleResize();
             _ = SaveUser();
         }
 
@@ -188,7 +218,7 @@ namespace GameShelf.Widget
                     l.Add(DNav(Loc.T("Barra categorie"), "\uE8FD", "bar"));
                     l.Add(DNav(Loc.T("Sfondo"), "\uE790", "bgs"));
                     l.Add(DNav(Loc.T("Effetti per tutti i giochi"), "\uE945", "effects", () => LabelOf(EffectList, user.EffectAll == "none" ? "" : user.EffectAll)));
-                    l.Add(DTog(Loc.T("Animazioni sempre attive"), "", () => user.AlwaysAnimate, () => Always_Click(null, null)));
+                    l.Add(DTog(Loc.T("Animazioni sempre attive"), "\uE768", () => user.AlwaysAnimate, () => Always_Click(null, null)));
                     l.Add(DTog(Loc.T("Selettore solo sulle tessere"), Loc.T("Le frecce non raggiungono il pulsante del menu"), () => user.SelSkipMenu, () => { user.SelSkipMenu = !user.SelSkipMenu; ApplyMenuSkip(); _ = SaveUser(); }));
                     return l;
 
@@ -197,18 +227,20 @@ namespace GameShelf.Widget
                         l.Add(DSec(Loc.T("Dimensione icone")));
                         l.Add(new DItem { Kind = DK.Slider, Text = Loc.T("Dimensione icone"), Min = (int)Math.Round(MinScale * 100), Max = (int)Math.Round(MaxScale * 100), Get = () => (int)Math.Round(user.TileScale * 100), Set = v => SetScale(v / 100.0) });
                         l.Add(DNav(Loc.T("Formato copertine"), "\uE8B9", "format", () => LabelOf(FormatList, user.Format)));
-                        l.AddRange(AutoSlider(Loc.T("Colonne"), () => user.GridColsAuto, v => { user.GridColsAuto = v; GridChanged(); }, 1, () => Math.Max(1, AutoColsFor(user.TileScale)),
+                        l.AddRange(AutoSlider(Loc.T("Colonne"), "\uE8A9", () => user.GridColsAuto, v => { user.GridColsAuto = v; GridChanged(); }, 1, () => Math.Max(1, AutoColsFor(user.TileScale)),
                             () => Math.Max(1, Math.Min(user.GridCols, AutoColsFor(user.TileScale))), v => { user.GridCols = v; GridChanged(); }, () => EffCols(), ""));
-                        l.AddRange(AutoSlider(Loc.T("Spaziatura colonne"), () => user.GapCAuto, v => { user.GapCAuto = v; GridChanged(); }, 0, () => 50,
+                        l.AddRange(AutoSlider(Loc.T("Spaziatura colonne"), "\uE76F", () => user.GapCAuto, v => { user.GapCAuto = v; GridChanged(); }, 0, () => 50,
                             () => user.GapCPct, v => { user.GapCPct = v; GridChanged(); }, () => (int)Math.Round(lastGx / Math.Max(1, ViewState.TileW) * 100)));
-                        l.AddRange(AutoSlider(Loc.T("Spaziatura righe"), () => user.GapRAuto, v => { user.GapRAuto = v; GridChanged(); }, 0, () => 50,
+                        l.AddRange(AutoSlider(Loc.T("Spaziatura righe"), "\uE784", () => user.GapRAuto, v => { user.GapRAuto = v; GridChanged(); }, 0, () => 50,
                             () => user.GapRPct, v => { user.GapRPct = v; GridChanged(); }, () => (int)Math.Round(lastGy / Math.Max(1, ViewState.TileW) * 100)));
                         l.Add(DNav(Loc.T("Icona del client"), "\uE7FC", "icon", () => LabelOf(CornerList, user.BadgeCorner)));
-                        l.AddRange(AutoSlider(Loc.T("Dimensione icona del client"), () => user.BadgeAuto, v => { user.BadgeAuto = v; BadgeSizeChanged(); }, 50, () => 250,
+                        l.AddRange(AutoSlider(Loc.T("Dimensione icona del client"), "\uE8E9", () => user.BadgeAuto, v => { user.BadgeAuto = v; BadgeSizeChanged(); }, 50, () => 250,
                             () => user.BadgePct, v => { user.BadgePct = v; BadgeSizeChanged(); }, () => (int)Math.Round(ViewState.BadgePx() / 22.0 * 100)));
-                        l.Add(DTog(Loc.T("Nascondi la barra di scorrimento"), "", () => user.HideScrollbar, () => { user.HideScrollbar = !user.HideScrollbar; ApplyScrollbar(); _ = SaveUser(); }));
-                        l.Add(DTog(Loc.T("Nascondi i nomi se c'è la copertina"), "", () => user.HideNames, () => HideNames_Click(null, null)));
-                        l.Add(new DItem { Kind = DK.Action, Text = Loc.T("Icone predefinite"), Do = () => { SetScale(1.0); GridChanged(); }, Stay = true });
+                        l.Add(DTog(Loc.T("Nascondi la barra di scorrimento"), "\uEC8F", () => user.HideScrollbar, () => { user.HideScrollbar = !user.HideScrollbar; ApplyScrollbar(); _ = SaveUser(); }));
+                        l.Add(DTog(Loc.T("Nascondi i nomi se c'è la copertina"), "\uE8D2", () => user.HideNames, () => HideNames_Click(null, null)));
+                        var reset = DNav(Loc.T("Ripristina"), "\uE777", "gridreset");
+                        reset.Sub = Loc.T("Valori iniziali di questa sezione");
+                        l.Add(reset);
                         return l;
                     }
 
@@ -229,7 +261,7 @@ namespace GameShelf.Widget
                             l.Add(DTog(Loc.T("Puntini di posizione"), null, () => user.CatDots, () => { user.CatDots = !user.CatDots; CatChanged(); }));
                             l.Add(DTog(Loc.T("Mostra le frecce"), null, () => user.CatArrows, () => { user.CatArrows = !user.CatArrows; CatChanged(); }));
                         }
-                        l.AddRange(AutoSlider(Loc.T("Testo e icona della barra"), () => user.CatScaleAuto, v => { user.CatScaleAuto = v; BarScaleChanged(); }, 80, () => 250,
+                        l.AddRange(AutoSlider(Loc.T("Testo e icona della barra"), null, () => user.CatScaleAuto, v => { user.CatScaleAuto = v; BarScaleChanged(); }, 80, () => 250,
                             () => user.CatScalePct, v => { user.CatScalePct = v; BarScaleChanged(); }, () => (int)Math.Round(CatScale() * 100)));
                     }
                     return l;

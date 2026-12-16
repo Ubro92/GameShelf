@@ -542,38 +542,6 @@ namespace GameShelf.Widget
             ReopenDrawer("look", "bgs");
         });
 
-        // ------------------------------------------------------------- menu del gioco: sottomenu Categorie
-        MenuFlyoutSubItem BuildCatSubMenu(Game g)
-        {
-            var sub = new MenuFlyoutSubItem { Text = Loc.T("Categorie") };
-            foreach (var c in user.Cats)
-            {
-                var cat = c;
-                var it = new ToggleMenuFlyoutItem { Text = cat.Name, IsChecked = cat.Games.Contains(g.Id) };
-                it.Click += async (s, e) =>
-                {
-                    if (!cat.Games.Remove(g.Id)) cat.Games.Add(g.Id);
-                    await SaveUser();
-                    Rebuild();
-                };
-                sub.Items.Add(it);
-            }
-            if (user.Cats.Count > 0) sub.Items.Add(new MenuFlyoutSeparator());
-            var nw = new MenuFlyoutItem { Text = Loc.T("Nuova categoria…") };
-            nw.Click += async (s, e) =>
-            {
-                var name = await AskNameAsync(Loc.T("Nuova categoria"), "");
-                if (string.IsNullOrEmpty(name)) return;
-                var c = new CustomCat { Id = NewCatId(), Name = name };
-                c.Games.Add(g.Id);
-                user.Cats.Add(c);
-                await SaveUser();
-                Rebuild();
-            };
-            sub.Items.Add(nw);
-            return sub;
-        }
-
         // ------------------------------------------------------------- pagine del menu laterale
         string CatPageTitle(string page)
         {

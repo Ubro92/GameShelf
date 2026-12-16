@@ -46,7 +46,7 @@ namespace GameShelf.Widget
             Act("diag", "Apri Diagnostica")
         };
 
-        static readonly (string Type, string Name)[] ShortcutTypes = { ("kb", "Tastiera"), ("pad", "Controller"), ("ms", "Mouse") };
+        static readonly (string Type, string Name)[] ShortcutTypes = { ("pad", "Controller"), ("kb", "Tastiera"), ("ms", "Mouse") };
 
         static readonly Dictionary<VirtualKey, string> PadNames = new Dictionary<VirtualKey, string>
         {
@@ -302,10 +302,16 @@ namespace GameShelf.Widget
             if (DateTime.UtcNow - lastCapture < TimeSpan.FromMilliseconds(450)) return;
             string id = ActionFor("ms", code);
             if (id == null) return;
+            if (gmOpen)
+            {
+                if (DrawerKeyRepeat()) return;
+                if (id == "back" && gmSub != null) CloseGameSub(); else if (id == "back" || id == "mainmenu") CloseGameMenu();
+                return;
+            }
             if (drawerOpen)
             {
                 if (DrawerKeyRepeat()) return;
-                if (id == "back") DrawerGoBack(); else if (id == "mainmenu") CloseDrawer();
+                if (id == "back") DrawerGoBack(); else if (id == "mainmenu") TryCloseDrawer();
                 return;
             }
             if (modal > 0) return;
@@ -325,7 +331,7 @@ namespace GameShelf.Widget
         string capType, capId;
         DateTime capArmed = DateTime.MinValue, lastCapture = DateTime.MinValue;
         DispatcherTimer capTimer;
-        string scTab = "kb";
+        string scTab = "pad";
         string scMsg;
         TextBlock scMsgBlock;
         readonly Dictionary<Button, string> slotRows = new Dictionary<Button, string>();

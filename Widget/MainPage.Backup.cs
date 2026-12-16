@@ -145,7 +145,7 @@ namespace GameShelf.Widget
                 TextWrapping = TextWrapping.Wrap, FontSize = 12, Opacity = 0.7, Margin = new Thickness(10, 12, 10, 8)
             });
             FooterButton(Loc.T("Annulla"), () => DrawerGoBack());
-            FooterButton(Loc.F("Esporta ({0})", BackupSelected(doc)), () => { var sel = new HashSet<string>(backupSel); RunAction(() => ExportBackupAsync(sel)); }, BackupSelected(doc) > 0);
+            FooterButton(Loc.F("Salva ({0})", BackupSelected(doc)), () => { var sel = new HashSet<string>(backupSel); RunAction(() => ExportBackupAsync(sel)); }, BackupSelected(doc) > 0);
         }
 
         void BuildImportPage()
@@ -154,7 +154,7 @@ namespace GameShelf.Widget
             {
                 DrawerList.Children.Add(new TextBlock
                 {
-                    Text = Loc.T("Scegli il file da importare (esportato da GameShelf, oppure un elenco di giochi in formato testo). Poi decidi cosa importare."),
+                    Text = Loc.T("Scegli il file di backup (salvato da GameShelf, oppure un elenco di giochi in formato testo). Poi decidi cosa ripristinare."),
                     TextWrapping = TextWrapping.Wrap, FontSize = 15, Margin = new Thickness(10, 12, 10, 8)
                 });
                 FooterButton(Loc.T("Annulla"), () => DrawerGoBack());
@@ -168,7 +168,7 @@ namespace GameShelf.Widget
                 TextWrapping = TextWrapping.Wrap, FontSize = 12, Opacity = 0.7, Margin = new Thickness(10, 12, 10, 8)
             });
             FooterButton(Loc.T("Annulla"), () => DrawerGoBack());
-            FooterButton(Loc.F("Importa ({0})", BackupSelected(importDoc)), () => { var sel = new HashSet<string>(backupSel); var doc = importDoc; RunAction(() => ImportBackupAsync(doc, sel)); }, BackupSelected(importDoc) > 0);
+            FooterButton(Loc.F("Ripristina ({0})", BackupSelected(importDoc)), () => { var sel = new HashSet<string>(backupSel); var doc = importDoc; RunAction(() => ImportBackupAsync(doc, sel)); }, BackupSelected(importDoc) > 0);
         }
 
         // ---------------------------------------------------- esportazione
@@ -195,9 +195,9 @@ namespace GameShelf.Widget
                 var json = JsonConvert.SerializeObject(doc, Formatting.Indented, new JsonSerializerSettings { NullValueHandling = NullValueHandling.Ignore });
                 await HideBarForDialogAsync();
                 var r = await HelperBridge.SendAsync(new { cmd = "savetext", name = "GameShelf-personalizzazioni.json", text = json });
-                Status.Text = string.IsNullOrEmpty((string)r["path"]) ? "" : Loc.F("{0} voci esportate", sel.Count);
+                Status.Text = string.IsNullOrEmpty((string)r["path"]) ? "" : Loc.F("Backup salvato: {0} voci", sel.Count);
             }
-            catch (Exception ex) { Status.Text = Loc.F("Esportazione non riuscita: {0}", ex.Message); }
+            catch (Exception ex) { Status.Text = Loc.F("Salvataggio del backup non riuscito: {0}", ex.Message); }
         }
 
         // ---------------------------------------------------- importazione
@@ -217,7 +217,7 @@ namespace GameShelf.Widget
                 foreach (var p in BackupParts) if (CountOf(doc, p.Tag) > 0) backupSel.Add(p.Tag);
                 if (drawerOpen && pageStack[pageStack.Count - 1] == "import") RenderDrawerPage(-1);
             }
-            catch (Exception ex) { Status.Text = Loc.F("Importazione non riuscita: {0}", ex.Message); }
+            catch (Exception ex) { Status.Text = Loc.F("Ripristino del backup non riuscito: {0}", ex.Message); }
         }
 
         /// <summary>Elenco in formato testo ("Nome | Percorso o URL | Argomenti", una riga per gioco): contiene solo giochi manuali.</summary>
@@ -384,13 +384,13 @@ namespace GameShelf.Widget
 
                 await SaveUser();
                 Rebuild();
-                var msg = Loc.F("Importato: {0} voci", sel.Count);
+                var msg = Loc.F("Ripristinato: {0} voci", sel.Count);
                 if (added + updated > 0) msg += " · " + Loc.F("{0} giochi aggiunti, {1} aggiornati", added, updated);
                 if (skipped > 0) msg += " · " + Loc.F("{0} giochi non presenti su questo PC", skipped);
                 if (errors.Count > 0) msg += " · " + Loc.F("{0} file non letti: {1}", errors.Count, string.Join("; ", errors.Take(2)));
                 Status.Text = msg;
             }
-            catch (Exception ex) { Status.Text = Loc.F("Importazione non riuscita: {0}", ex.Message); }
+            catch (Exception ex) { Status.Text = Loc.F("Ripristino del backup non riuscito: {0}", ex.Message); }
             finally { importDoc = null; }
         }
     }

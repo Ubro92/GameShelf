@@ -69,8 +69,9 @@ namespace GameShelf.Widget
             GettingFocus += (s, e) =>
             {
                 if (drawerOpen && !IsInside(e.NewFocusedElement, Drawer)) e.TryCancel();
+                else if (gmOpen && !IsInside(e.NewFocusedElement, GameMenuCanvas)) e.TryCancel();
             };
-            SizeChanged += (s, e) => { if (drawerOpen) SizeDrawer(); };
+            SizeChanged += (s, e) => { if (drawerOpen) SizeDrawer(); CloseGameMenu(); };
             // Pulsanti extra e rotellina del mouse per le scorciatoie (anche se l'evento è già stato gestito dal controllo sotto)
             AddHandler(PointerPressedEvent, new PointerEventHandler(Page_MousePressed), true);
             AddHandler(PointerWheelChangedEvent, new PointerEventHandler(Page_MouseWheel), true);
@@ -159,6 +160,7 @@ namespace GameShelf.Widget
             Log(visible ? "widget visibile" : "widget nascosto");
             if (!visible)
             {
+                CloseGameMenu();
                 if (released || scanning) return;
                 released = true;
                 Shelf.ItemsSource = null;
@@ -288,13 +290,19 @@ namespace GameShelf.Widget
                 c.PointerWheelChanged += Container_Wheel;
                 c.GotFocus += (s, e) => UpdateTile(c);
                 c.LostFocus += (s, e) => UpdateTile(c);
+                // menu del gioco: clic destro o pressione lunga (tastiera e controller passano dalle scorciatoie:
+                // la loro richiesta arriva senza posizione e va ignorata)
+                c.ContextRequested += (s, e) =>
+                {
+                    e.Handled = true;
+                    if (e.TryGetPosition(c, out _)) ShowGameMenu(c);
+                };
                 c.PointerEntered += (s, e) => { st.Hover = true; UpdateTile(c); };
                 c.PointerExited += (s, e) => { st.Hover = false; UpdateTile(c); };
             }
 
             if (!a.InRecycleQueue && a.Item is GameVM vm)
             {
-                AttachMenu(c, vm);
                 _ = vm.EnsureImageAsync();
             }
             UpdateTile(c);
@@ -690,8 +698,7 @@ namespace GameShelf.Widget
         void OpenGameMenu()
         {
             if (sel < 0 || sel >= items.Count) return;
-            if (Shelf.ContainerFromItem(items[sel]) is GridViewItem c && c.ContextFlyout != null)
-                c.ContextFlyout.ShowAt(c);
+            if (Shelf.ContainerFromItem(items[sel]) is GridViewItem c) ShowGameMenu(c);
         }
 
         /// <summary>true se il tasto è stato usato da GameShelf.</summary>
@@ -715,9 +722,12 @@ namespace GameShelf.Widget
 
             string id = ActionFor(IsPadKey(key) ? "pad" : "kb", key.ToString());
 
+            if (gmOpen) return GameMenuKey(key, id);
+
             // Menu laterale aperto: "indietro" torna indietro (dal menu principale lo chiude), "menu principale" lo chiude; il resto lo gestisce il menu
             if (drawerOpen)
             {
+                if (EditTyping(key)) return false; // si sta scrivendo in una casella
                 bool back = id == "back";
                 if (!back && id != "mainmenu")
                 {
@@ -725,7 +735,7 @@ namespace GameShelf.Widget
                     return DrawerNavKey(key);
                 }
                 if (DrawerKeyRepeat()) return true;
-                if (back) DrawerGoBack(); else CloseDrawer();
+                if (back) DrawerGoBack(); else TryCloseDrawer();
                 return true;
             }
 
@@ -781,7 +791,7 @@ namespace GameShelf.Widget
         // Un clic su una zona vuota dà il focus alla libreria
         void Page_Tapped(object s, TappedRoutedEventArgs e)
         {
-            if (!drawerOpen) Shelf.Focus(FocusState.Pointer);
+            if (!drawerOpen && !gmOpen) Shelf.Focus(FocusState.Pointer);
         }
 
         void Page_PreviewKeyDown(object s, KeyRoutedEventArgs e)

@@ -58,6 +58,8 @@
     <Compile Include="MainPage.Covers.cs" />
     <Compile Include="MainPage.Diagnostics.cs" />
     <Compile Include="MainPage.Games.cs" />
+    <Compile Include="MainPage.EditGame.cs" />
+    <Compile Include="MainPage.GameMenu.cs" />
     <Compile Include="MainPage.Options.cs" />
     <Compile Include="MainPage.Scan.cs" />
     <Compile Include="MainPage.Profiles.cs" />

@@ -163,5 +163,11 @@
                 </Grid>
             </Border>
         </Grid>
+
+        <!-- Menu del gioco: pannelli dentro la pagina, con lo stile del menu laterale -->
+        <Grid x:Name="GameMenuHost" Grid.RowSpan="2" Visibility="Collapsed">
+            <Border x:Name="GameMenuScrim" Background="#33000000" Tapped="GameMenuScrim_Tapped" RightTapped="GameMenuScrim_RightTapped" />
+            <Canvas x:Name="GameMenuCanvas" />
+        </Grid>
     </Grid>
 </Page>

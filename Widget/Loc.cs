@@ -17,6 +17,28 @@ namespace GameShelf.Widget
 
         static readonly Dictionary<string, string> En = new Dictionary<string, string>
         {
+            // Backup, Aggiungi gioco e Icone e griglia
+            { "Salva backup", "Save backup" },
+            { "Ripristina backup", "Restore backup" },
+            { "Quale client", "Which client" },
+            { "Scartare le modifiche?", "Discard changes?" },
+            { "Ripristina", "Reset" },
+            { "Ci sono modifiche non salvate. Vuoi scartarle?", "There are unsaved changes. Discard them?" },
+            { "Continua", "Keep editing" },
+            { "Scarta", "Discard" },
+            { "Icona", "Icon" },
+            { "Client", "Client" },
+            { "Manuale", "Manual" },
+            { "Indica il percorso o l'URL del gioco.", "Enter the game's path or URL." },
+            { "Valori iniziali di questa sezione", "Default values for this section" },
+            { "Dimensione, formato, colonne, spaziature, icona del client, barra di scorrimento e nomi tornano ai valori iniziali.", "Size, format, columns, spacing, client icon, scrollbar and names go back to their defaults." },
+            { "Salva ({0})", "Save ({0})" },
+            { "Ripristina ({0})", "Restore ({0})" },
+            { "Scegli il file di backup (salvato da GameShelf, oppure un elenco di giochi in formato testo). Poi decidi cosa ripristinare.", "Pick the backup file (saved by GameShelf, or a plain text list of games). Then choose what to restore." },
+            { "Backup salvato: {0} voci", "Backup saved: {0} items" },
+            { "Salvataggio del backup non riuscito: {0}", "Backup failed: {0}" },
+            { "Ripristinato: {0} voci", "Restored: {0} items" },
+            { "Ripristino del backup non riuscito: {0}", "Restore failed: {0}" },
             // Menu principale
             { "Aggiorna libreria", "Refresh library" },
             { "Formato copertine", "Cover format" },

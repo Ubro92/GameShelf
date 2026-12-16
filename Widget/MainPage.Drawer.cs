@@ -115,8 +115,13 @@ namespace GameShelf.Widget
                 case "update": return Loc.T("Aggiornamenti");
                 case "updatedetail": return updSel == null ? Loc.T("Aggiornamenti") : VersionOf(updSel.Build) + (updSel.Beta ? " (beta)" : "");
                 case "clearcache": return Loc.T("Svuota cache");
-                case "export": return Loc.T("Esporta lista giochi");
-                case "import": return Loc.T("Importa lista giochi");
+                case "export": return Loc.T("Salva backup");
+                case "import": return Loc.T("Ripristina backup");
+                case "edit":
+                    return draft?.Existing == null ? Loc.T("Aggiungi gioco") : draft.IsManual ? Loc.T("Modifica gioco") : Loc.F("Avanzate · {0}", draft.Existing.Name);
+                case "editclient": return Loc.T("Quale client");
+                case "discard": return Loc.T("Scartare le modifiche?");
+                case "gridreset": return Loc.T("Ripristina");
                 default: return CatPageTitle(page) ?? Loc.T("Menu");
             }
         }
@@ -128,7 +133,7 @@ namespace GameShelf.Widget
             {
                 case "root":
                     l.Add(DSec(Loc.T("Libreria")));
-                    l.Add(DAct(Loc.T("Aggiungi gioco"), "\uE710", () => RunAction(() => Add_Click(null, null))));
+                    l.Add(DAct(Loc.T("Aggiungi gioco"), "\uE710", () => OpenEdit(null)));
                     l.Add(DAct(Loc.T("Aggiorna libreria"), "\uE72C", () => RunAction(() => Refresh_Click(null, null))));
                     l.Add(DNav(Loc.T("Sorgenti"), "\uE8F1", "sources", () => Loc.F("{0} di {1}", SourceList.Count(x => On(x.Tag)), SourceList.Length)));
                     l.Add(DTog(Loc.T("Mostra giochi nascosti"), "\uE7B3", () => user.ShowHidden, () => ShowHidden_Click(null, null)));
@@ -168,9 +173,12 @@ namespace GameShelf.Widget
                     foreach (var f in LangList) { var t = f.Tag; l.Add(DOpt(f.Name, () => Loc.Lang == t, () => Lang_Click(TagItem(t), null))); }
                     break;
                 case "data":
-                    l.Add(DNav(Loc.T("Esporta lista giochi"), null, "export"));
-                    l.Add(DNav(Loc.T("Importa lista giochi"), null, "import"));
-                    l.Add(DNav(Loc.T("Svuota cache"), null, "clearcache"));
+                    l.Add(DNav(Loc.T("Salva backup"), "\uE74E", "export"));
+                    l.Add(DNav(Loc.T("Ripristina backup"), "\uE8E5", "import"));
+                    l.Add(DNav(Loc.T("Svuota cache"), "\uE74D", "clearcache"));
+                    break;
+                case "editclient":
+                    l.AddRange(EditClientItems());
                     break;
                 default:
                     l.AddRange(GridItems(page) ?? CatItems(page));
@@ -182,16 +190,16 @@ namespace GameShelf.Widget
         // ------------------------------------------------------------- apertura, chiusura, navigazione
         void MenuButton_Click(object s, RoutedEventArgs e)
         {
-            if (drawerOpen) CloseDrawer(); else OpenDrawer();
+            if (drawerOpen) TryCloseDrawer(); else OpenDrawer();
         }
 
         void DrawerBack_Click(object s, RoutedEventArgs e) => DrawerGoBack();
-        void DrawerClose_Click(object s, RoutedEventArgs e) => CloseDrawer();
+        void DrawerClose_Click(object s, RoutedEventArgs e) => TryCloseDrawer();
 
         void DrawerScrim_Tapped(object s, TappedRoutedEventArgs e)
         {
             e.Handled = true;
-            if (!SizePageOpen) CloseDrawer(); // nella pagina Dimensione il resto resta visibile e non si chiude con un tocco
+            if (!SizePageOpen) TryCloseDrawer(); // nella pagina Dimensione il resto resta visibile e non si chiude con un tocco
         }
 
         // Alone leggero sui pulsanti dell'intestazione quando hanno la selezione
@@ -235,6 +243,7 @@ namespace GameShelf.Widget
         {
             if (!drawerOpen) return;
             drawerOpen = false;
+            draft = null;
             CancelCapture(false, null);
             updChecked = false; // alla prossima apertura il controllo riparte
             StopDiagTimer();
@@ -258,6 +267,7 @@ namespace GameShelf.Widget
 
         void DrawerGoBack()
         {
+            if (EditGuard(false)) return;
             if (pageStack.Count <= 1) { CloseDrawer(); return; }
             if (winDirty) CommitWindowSize();
             FlushCat();
@@ -287,6 +297,8 @@ namespace GameShelf.Widget
             double off = scroll ?? (focus == -1 && !auto ? 0 : DrawerScroll.VerticalOffset);
 
             if (page != "shortcuts") CancelCapture(false, null);
+            // nella pagina di modifica le righe compaiono e spariscono: la selezione si ritrova per nome, non per posizione
+            string keep = page == "edit" && navIdx >= 0 && navIdx < navList.Count ? navList[navIdx].Tag as string : null;
             StopDiagTimer();
             int prevNav = navIdx;
             if (prevNav >= 0 && prevNav < navList.Count) PaintNav(navList[prevNav], false); // niente evidenziazioni rimaste sugli elementi riusati (pagina Dimensione)
@@ -298,9 +310,9 @@ namespace GameShelf.Widget
             DrawerButtons.Children.Clear();
             DrawerFooter.Visibility = Visibility.Collapsed;
             DrawerScroll.IsTabStop = false;
-            bool root = pageStack.Count == 1;
-            DrawerBack.Visibility = root ? Visibility.Collapsed : Visibility.Visible;
-            DrawerTitle.Text = PageTitle(root ? "root" : page);
+            bool root = page == "root";
+            DrawerBack.Visibility = pageStack.Count == 1 ? Visibility.Collapsed : Visibility.Visible;
+            DrawerTitle.Text = PageTitle(page);
             ToolTipService.SetToolTip(DrawerBack, Loc.T("Indietro"));
             ToolTipService.SetToolTip(DrawerClose, Loc.T("Chiudi"));
 
@@ -322,6 +334,9 @@ namespace GameShelf.Widget
             else if (page == "clearcache") BuildClearCachePage();
             else if (page == "export") BuildExportPage();
             else if (page == "import") BuildImportPage();
+            else if (page == "edit") BuildEditPage();
+            else if (page == "discard") BuildDiscardPage();
+            else if (page == "gridreset") BuildGridResetPage();
             else
             {
                 foreach (var it in DrawerItems(page))
@@ -353,6 +368,11 @@ namespace GameShelf.Widget
                     }
                 pendingCatFocus = null;
             }
+            if (keep != null)
+            {
+                int k = navList.FindIndex(x => x.Tag as string == keep);
+                if (k >= 0) want = k;
+            }
             SetNav(want);
         }
 
@@ -373,6 +393,12 @@ namespace GameShelf.Widget
         void BuildNavList(string page)
         {
             navList.Clear();
+            if (page == "edit")
+            {
+                navList.AddRange(editLines.SelectMany(x => x));
+                navHorizontal = false;
+                return;
+            }
             if (page == "size")
             {
                 foreach (var ch in sizeContent.Children)
@@ -410,6 +436,14 @@ namespace GameShelf.Widget
         void ScrollForNav(int idx)
         {
             if (idx < 0 || idx >= navList.Count) return;
+            if (pageStack[pageStack.Count - 1] == "edit")
+            {
+                // le prime e le ultime voci portano la lista in cima o in fondo; in mezzo scorre in anticipo
+                if (idx == 0) DrawerScroll.ChangeView(null, 0, null);
+                else if (idx >= navList.Count - 2) DrawerScroll.ChangeView(null, DrawerScroll.ScrollableHeight, null);
+                else KeepVisible(DrawerScroll, DrawerList, navList[idx]);
+                return;
+            }
             // Gli ultimi elementi portano la lista in fondo, i primi in cima (la barra di scorrimento è nascosta)
             if (idx < drawerRows.Count && drawerRows.Count > 4)
             {
@@ -480,6 +514,12 @@ namespace GameShelf.Widget
         {
             var cur = navIdx >= 0 && navIdx < navList.Count ? navList[navIdx] : null;
             var dir = DirectionFor(key);
+            if (pageStack[pageStack.Count - 1] == "edit")
+            {
+                if (dir != null) { EditMove(dir.Value); return true; }
+                if (key == VirtualKey.GamepadA || key == VirtualKey.Enter || key == VirtualKey.Space) { EditActivate(cur, key); return true; }
+                return false;
+            }
             if (dir != null)
             {
                 bool vert = dir == FocusNavigationDirection.Up || dir == FocusNavigationDirection.Down;
