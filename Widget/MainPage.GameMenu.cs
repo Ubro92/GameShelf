@@ -176,8 +176,13 @@ namespace GameShelf.Widget
             {
                 var inner = (Border)main.Panel.Child; // il titolo sta fuori dalla parte che scorre
                 main.Panel.Child = null;
-                var shell = new StackPanel();
-                shell.Children.Add(GameSubHeader(gmSub == "fx" ? Loc.T("Effetto") : Loc.T("Categorie")));
+                // Grid e non StackPanel: la parte che scorre deve avere un'altezza finita, altrimenti la lista viene tagliata e non scorre
+                var shell = new Grid();
+                shell.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                shell.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+                var head = GameSubHeader(gmSub == "fx" ? Loc.T("Effetto") : Loc.T("Categorie"));
+                shell.Children.Add(head);
+                Grid.SetRow(inner, 1);
                 shell.Children.Add(inner);
                 main.Panel.Child = shell;
                 if (gmSub == "fx") BuildEffectSub(main.List, g); else BuildCategorySub(main.List, g);
