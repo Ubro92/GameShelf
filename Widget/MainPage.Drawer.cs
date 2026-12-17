@@ -105,11 +105,9 @@ namespace GameShelf.Widget
             {
                 case "sources": return Loc.T("Sorgenti");
                 case "format": return Loc.T("Formato copertine");
-                case "size": return Loc.T("Finestra");
-                case "winscr": return Loc.T("Finestra e schermi");
+                case "size": return Loc.T("Finestra e schermi");
                 case "controls": return Loc.T("Controlli");
                 case "grid": return Loc.T("Icone e griglia");
-                case "bar": return Loc.T("Barra categorie");
                 case "bgs": return Loc.T("Sfondo");
                 case "icon": return Loc.T("Icona del client");
                 case "effects": return Loc.T("Effetti per tutti i giochi");
@@ -143,15 +141,14 @@ namespace GameShelf.Widget
                     l.Add(DAct(Loc.T("Aggiungi gioco"), "\uE710", () => OpenEdit(null)));
                     l.Add(DAct(Loc.T("Aggiorna libreria"), "\uE72C", () => RunAction(() => Refresh_Click(null, null))));
                     l.Add(DNav(Loc.T("Sorgenti"), "\uE8F1", "sources", () => Loc.F("{0} di {1}", SourceList.Count(x => On(x.Tag)), SourceList.Length)));
-                    l.Add(DNav(Loc.T("Categorie"), "\uE8FD", "cats", () => user.CatOn ? Loc.T("Attive") : Loc.T("Disattivate")));
                     l.Add(DTog(Loc.T("Mostra giochi nascosti"), "\uE7B3", () => user.ShowHidden, () => ShowHidden_Click(null, null)));
                     l.Add(DAct(Loc.T("Copertine online (SteamGridDB)"), "\uE8B9", () => RunAction(() => Sgdb_Click(null, null))));
                     l.Add(DSec(Loc.T("Personalizza")));
                     l.Add(DNav(Loc.T("Icone e griglia"), "\uE80A", "grid"));
-                    l.Add(DNav(Loc.T("Barra categorie"), "\uE8FD", "bar"));
+                    l.Add(DNav(Loc.T("Categorie"), "\uE8FD", "cats", () => user.CatOn ? Loc.T("Attive") : Loc.T("Disattivate")));
                     l.Add(DNav(Loc.T("Sfondo"), "\uE790", "bgs"));
                     l.Add(DNav(Loc.T("Effetti per tutti i giochi"), "\uE945", "effects", () => LabelOf(EffectList, user.EffectAll == "none" ? "" : user.EffectAll)));
-                    l.Add(DNav(Loc.T("Finestra e schermi"), "\uE740", "winscr"));
+                    l.Add(DNav(Loc.T("Finestra e schermi"), "\uE740", "size"));
                     l.Add(DNav(Loc.T("Controlli"), "\uE765", "controls"));
                     l.Add(DSec(Loc.T("Strumenti")));
                     l.Add(DNav(Loc.T("Dati e backup"), "\uE8B7", "data"));
@@ -159,10 +156,6 @@ namespace GameShelf.Widget
                     l.Add(DNav(Loc.T("Controlla aggiornamenti"), "\uE895", "update"));
                     l.Add(DNav(Loc.T("Diagnostica"), "\uE9D9", "diag"));
                     l.Add(DNav(Loc.T("Riavvia Game Bar"), "\uE7E8", "restart"));
-                    break;
-                case "winscr":
-                    l.Add(DNav(Loc.T("Finestra"), "\uE740", "size"));
-                    l.Add(DNav(Loc.T("Profili schermo"), "\uE7F4", "profiles"));
                     break;
                 case "sources":
                     foreach (var s in SourceList)
@@ -342,6 +335,7 @@ namespace GameShelf.Widget
             {
                 SyncSlider();
                 DrawerList.Children.Add(sizeContent);
+                DrawerList.Children.Add(MakeRow(DNav(Loc.T("Profili schermo"), "\uE7F4", "profiles"), drawerRows.Count));
             }
             else if (page == "diag") BuildDiagPage();
             else if (page == "restart") BuildRestartPage();
@@ -426,7 +420,7 @@ namespace GameShelf.Widget
                     else if (ch is StackPanel sp) foreach (var bt in sp.Children.OfType<Button>()) navList.Add(bt);
                 }
             }
-            else navList.AddRange(drawerRows);
+            navList.AddRange(drawerRows);
             foreach (var bt in DrawerButtons.Children.OfType<Button>()) navList.Add(bt);
             navHorizontal = drawerRows.Count == 0 && page != "size";
         }

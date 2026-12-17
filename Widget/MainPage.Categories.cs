@@ -569,6 +569,18 @@ namespace GameShelf.Widget
                         if (user.CatRemember) user.CatLast = curCat;
                         CatChanged();
                     }));
+                    l.Add(DSec(Loc.T("Barra")));
+                    l.Add(DTog(Loc.T("Barra in alto"), null, () => user.BarPos == "top", () => { user.BarPos = user.BarPos == "top" ? "bottom" : "top"; ApplyBarPos(); _ = SaveUser(); }));
+                    l.Add(DNav(Loc.T("Stile della barra"), null, "catstyle", () => LabelOf(CatStyleList, user.CatStyle)));
+                    l.Add(DTog(Loc.T("Mostra icona"), null, () => user.CatShowIcon, () => { user.CatShowIcon = !user.CatShowIcon; CatChanged(); }));
+                    l.Add(DTog(Loc.T("Mostra nome categoria"), null, () => user.CatShowName, () => { user.CatShowName = !user.CatShowName; CatChanged(); }));
+                    if (user.CatStyle == "min")
+                    {
+                        l.Add(DTog(Loc.T("Puntini di posizione"), null, () => user.CatDots, () => { user.CatDots = !user.CatDots; CatChanged(); }));
+                        l.Add(DTog(Loc.T("Mostra le frecce"), null, () => user.CatArrows, () => { user.CatArrows = !user.CatArrows; CatChanged(); }));
+                    }
+                    l.AddRange(AutoSlider(Loc.T("Testo e icona della barra"), null, () => user.CatScaleAuto, v => { user.CatScaleAuto = v; BarScaleChanged(); }, 80, () => 250,
+                        () => user.CatScalePct, v => { user.CatScalePct = v; BarScaleChanged(); }, () => (int)Math.Round(CatScale() * 100)));
                     l.Add(DSec(Loc.T("Categorie")));
                     l.Add(CatRowItem("all"));
                     foreach (var id in CatPageIds())

@@ -263,8 +263,8 @@ namespace GameShelf.Widget
                         });
                         if (!AutoTileOn)
                             l.Add(new DItem { Kind = DK.Slider, Text = Loc.T("Dimensione icone"), Min = 1, Max = 100, Get = () => SliderFromScale(user.TileScale), Set = v => SetScale(ScaleFromSlider(v)) });
-                        l.Add(DCycle(Loc.T("Ordina icone"), "\uE8CB", () => user.TileSort == "alpha" ? Loc.T("Alfabetico") : Loc.T("Recenti"),
-                            d => { user.TileSort = user.TileSort == "alpha" ? "recent" : "alpha"; TileSortChanged(); }));
+                        l.Add(DTog(Loc.T("Ordine alfabetico"), "\uE8CB", () => user.TileSort == "alpha", () => { user.TileSort = user.TileSort == "alpha" ? "recent" : "alpha"; TileSortChanged(); })
+                            .WithSub(Loc.T("Altrimenti dai più recenti")));
                         l.Add(new DItem
                         {
                             Kind = DK.Step, Text = Loc.T("Formato copertine"), Glyph = "\uE8B9",
@@ -308,24 +308,6 @@ namespace GameShelf.Widget
                         l.Add(reset);
                         return l;
                     }
-
-                case "bar":
-                    l.Add(DCycle(Loc.T("Posizione della barra"), "\uE8FD", () => LabelOf(BarPosList, user.BarPos),
-                        d => { user.BarPos = user.BarPos == "bottom" ? "top" : "bottom"; ApplyBarPos(); _ = SaveUser(); }));
-                    if (user.CatOn)
-                    {
-                        l.Add(DNav(Loc.T("Stile della barra"), null, "catstyle", () => LabelOf(CatStyleList, user.CatStyle)));
-                        l.Add(DTog(Loc.T("Mostra icona"), null, () => user.CatShowIcon, () => { user.CatShowIcon = !user.CatShowIcon; CatChanged(); }));
-                        l.Add(DTog(Loc.T("Mostra nome categoria"), null, () => user.CatShowName, () => { user.CatShowName = !user.CatShowName; CatChanged(); }));
-                        if (user.CatStyle == "min")
-                        {
-                            l.Add(DTog(Loc.T("Puntini di posizione"), null, () => user.CatDots, () => { user.CatDots = !user.CatDots; CatChanged(); }));
-                            l.Add(DTog(Loc.T("Mostra le frecce"), null, () => user.CatArrows, () => { user.CatArrows = !user.CatArrows; CatChanged(); }));
-                        }
-                        l.AddRange(AutoSlider(Loc.T("Testo e icona della barra"), null, () => user.CatScaleAuto, v => { user.CatScaleAuto = v; BarScaleChanged(); }, 80, () => 250,
-                            () => user.CatScalePct, v => { user.CatScalePct = v; BarScaleChanged(); }, () => (int)Math.Round(CatScale() * 100)));
-                    }
-                    return l;
 
                 case "bgs":
                     l.Add(DNav(Loc.T("Sfondo del widget"), null, "bgmode", () => LabelOf(BgModeList, user.BgMode)));
