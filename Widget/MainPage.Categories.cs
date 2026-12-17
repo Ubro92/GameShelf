@@ -526,7 +526,7 @@ namespace GameShelf.Widget
             panel.Children.Add(swatches); panel.Children.Add(hex); panel.Children.Add(opLabel); panel.Children.Add(slider);
             var d = new ContentDialog
             {
-                Title = menu ? Loc.T("Sfondo del menu principale") : Loc.T("Sfondo del widget"), Content = panel,
+                Title = menu ? Loc.T("Sfondo del menu principale") : Loc.T("Sfondo del widget"), Content = panel, Tag = "nodim",
                 PrimaryButtonText = Loc.T("Salva"), CloseButtonText = Loc.T("Annulla"), DefaultButton = ContentDialogButton.Primary
             };
             var res = await ShowModal(d);
@@ -539,7 +539,7 @@ namespace GameShelf.Widget
                 await SaveUser();
             }
             ApplyBackground();
-            ReopenDrawer("look", "bgs");
+            ReopenDrawer("bgs");
         });
 
         // ------------------------------------------------------------- pagine del menu laterale

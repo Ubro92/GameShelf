@@ -23,7 +23,7 @@ namespace GameShelf.Widget
         bool gmOpen, gmLevelDirty;
         GameVM gmVm;
         string gmSub;                       // null | "fx" | "cat"
-        Point gmAnchor;                     // angolo del menu principale
+        Rect gmTile;                        // la tessera, nelle coordinate della pagina: il menu si appoggia a un suo lato
         DateTime gmOpened;
         readonly List<Control> gmMain = new List<Control>();
         readonly List<Control> gmSubItems = new List<Control>();
@@ -39,7 +39,7 @@ namespace GameShelf.Widget
             if (i >= 0) Select(i); // l'anteprima dell'effetto si vede sul gioco selezionato
             var tile = (i >= 0 ? Shelf.ContainerFromItem(vm) as GridViewItem : null) ?? c;
             var p = tile.TransformToVisual(RootGrid).TransformPoint(new Point(0, 0));
-            gmAnchor = new Point(p.X + tile.ActualWidth * 0.3, p.Y + 16);
+            gmTile = new Rect(p.X, p.Y, tile.ActualWidth, tile.ActualHeight);
 
             gmVm = vm; gmSub = null; gmKey = "play"; gmSubKey = null;
             gmMainScroll = gmSubScroll = null;
@@ -168,10 +168,21 @@ namespace GameShelf.Widget
 
             double w = ActualWidth, h = ActualHeight, width = Math.Min(GmWidth, w - 12);
 
-            // --- menu principale del gioco
+            // --- un solo pannello: il menu del gioco, oppure (Effetto, Categorie) una sua pagina con la freccia indietro
             var main = GameMenuPanel(width);
-            gmMainScroll = main.Scroll;
+            if (gmSub == null) gmMainScroll = main.Scroll; else gmSubScroll = main.Scroll;
             var vm = gmVm;
+            if (gmSub != null)
+            {
+                var inner = (Border)main.Panel.Child; // il titolo sta fuori dalla parte che scorre
+                main.Panel.Child = null;
+                var shell = new StackPanel();
+                shell.Children.Add(GameSubHeader(gmSub == "fx" ? Loc.T("Effetto") : Loc.T("Categorie")));
+                shell.Children.Add(inner);
+                main.Panel.Child = shell;
+                if (gmSub == "fx") BuildEffectSub(main.List, g); else BuildCategorySub(main.List, g);
+            }
+            else {
             GameMenuRow(gmMain, main.List, "play", Loc.T("Avvia"), "", () => GameAction(async () => await LaunchAsync(vm)));
             GameMenuRow(gmMain, main.List, "cover", Loc.T("Cerca copertina"), "", () => GameAction(async () => await PickCoverAsync(g)));
             // con una GIF già scelta la voce attiva/disattiva l'animazione (i file restano); senza, apre la scelta del file
@@ -195,27 +206,12 @@ namespace GameShelf.Widget
             if (g.Source == "manual")
                 GameMenuRow(gmMain, main.List, "remove", Loc.T("Rimuovi"), "", () => GameAction(() => RemoveGameAsync(g)));
 
-            double mh = PlaceGamePanel(main.Panel, width, gmAnchor.X, gmAnchor.Y, out double mx, out double my);
-
-            // --- sottomenu
-            if (gmSub != null)
-            {
-                var sub = GameMenuPanel(width);
-                gmSubScroll = sub.Scroll;
-                if (gmSub == "fx") BuildEffectSub(sub.List, g); else BuildCategorySub(sub.List, g);
-
-                // di fianco al menu; se non c'è posto a destra, a sinistra; in una finestra molto stretta lo copre in parte
-                double x = mx + width + 4;
-                if (x + width > w - 6) x = mx - width - 4 >= 6 ? mx - width - 4 : w - width - 6;
-                var parent = gmMain.FirstOrDefault(c => (string)c.Tag == gmSub);
-                double y = my + (parent == null ? 0 : gmMain.IndexOf(parent) * 40);
-                PlaceGamePanel(sub.Panel, width, x, y, out _, out _);
             }
+            PlaceGamePanel(main.Panel, width, gmTile);
 
             GameMenuCanvas.UpdateLayout();
-            gmMainScroll.ChangeView(null, mainOff, null, true);
-            gmSubScroll?.ChangeView(null, subOff, null, true);
-            if (gmSub == null) gmSubScroll = null;
+            if (gmSub == null) { gmMainScroll.ChangeView(null, mainOff, null, true); gmSubScroll = null; }
+            else gmSubScroll.ChangeView(null, subOff, null, true);
 
             var active = gmSub == null ? gmMain : gmSubItems;
             var key = gmSub == null ? gmKey : gmSubKey;
@@ -226,19 +222,56 @@ namespace GameShelf.Widget
             SelectGameRow(want);
         }
 
-        /// <summary>Mette il pannello nella finestra senza uscirne; l'altezza non supera quella della finestra (poi scorre).</summary>
-        double PlaceGamePanel(Border panel, double width, double x, double y, out double left, out double top)
+        /// <summary>
+        /// Appoggia il pannello a un lato della tessera: prima a destra, poi a sinistra, sotto, sopra, scegliendo il primo in cui
+        /// entra tutto. Se non entra da nessuna parte usa il lato più capiente e riduce l'altezza (la lista scorre).
+        /// </summary>
+        void PlaceGamePanel(Border panel, double width, Rect tile)
         {
+            const double Gap = 8, Edge = 6;
             double w = ActualWidth, h = ActualHeight;
-            panel.MaxHeight = Math.Max(120, h - 12);
+            panel.MaxHeight = Math.Max(120, h - 2 * Edge);
             GameMenuCanvas.Children.Add(panel);
             panel.Measure(new Size(width, panel.MaxHeight));
-            double ph = panel.DesiredSize.Height;
-            left = Math.Max(6, Math.Min(x, w - width - 6));
-            top = Math.Max(6, Math.Min(y, h - ph - 6));
-            Canvas.SetLeft(panel, left);
-            Canvas.SetTop(panel, top);
-            return ph;
+            double ph = Math.Min(panel.DesiredSize.Height, panel.MaxHeight);
+
+            // spazio libero (larghezza, altezza) per lato
+            var room = new Dictionary<string, Size>
+            {
+                ["r"] = new Size(w - tile.Right - Gap - Edge, h - 2 * Edge),
+                ["l"] = new Size(tile.Left - Gap - Edge, h - 2 * Edge),
+                ["b"] = new Size(w - 2 * Edge, h - tile.Bottom - Gap - Edge),
+                ["t"] = new Size(w - 2 * Edge, tile.Top - Gap - Edge)
+            };
+            string side = new[] { "r", "l", "b", "t" }.FirstOrDefault(k => room[k].Width >= width && room[k].Height >= ph);
+            if (side == null)
+                side = room.OrderByDescending(kv => Math.Min(kv.Value.Width, width) * Math.Min(kv.Value.Height, ph)).First().Key;
+            double hh = Math.Min(ph, Math.Max(80, room[side].Height));
+            panel.MaxHeight = hh;
+            double x, y;
+            switch (side)
+            {
+                case "r": x = tile.Right + Gap; y = tile.Top; break;
+                case "l": x = tile.Left - Gap - width; y = tile.Top; break;
+                case "b": x = tile.Left; y = tile.Bottom + Gap; break;
+                default: x = tile.Left; y = tile.Top - Gap - hh; break;
+            }
+            Canvas.SetLeft(panel, Math.Max(Edge, Math.Min(x, w - width - Edge)));
+            Canvas.SetTop(panel, Math.Max(Edge, Math.Min(y, h - hh - Edge)));
+        }
+
+        /// <summary>Titolo della pagina dentro il pannello (Effetto, Categorie), con la freccia per tornare al menu.</summary>
+        FrameworkElement GameSubHeader(string title)
+        {
+            var g = new Grid { Padding = new Thickness(8, 6, 8, 6), ColumnSpacing = 10, Background = new SolidColorBrush(Colors.Transparent) };
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(20) });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            g.Children.Add(new FontIcon { Glyph = "\uE72B", FontSize = 15, VerticalAlignment = VerticalAlignment.Center });
+            var t = new TextBlock { Text = title, FontSize = 14, FontWeight = Windows.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+            Grid.SetColumn(t, 1);
+            g.Children.Add(t);
+            g.Tapped += (s, e) => { e.Handled = true; CloseGameSub(); };
+            return g;
         }
 
         string CurrentEffect(Game g) => user.Effects.TryGetValue(g.Id, out var cur) ? cur : "";

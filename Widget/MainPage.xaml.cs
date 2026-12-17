@@ -191,10 +191,10 @@ namespace GameShelf.Widget
         }
 
         int modal; // menu o finestre di dialogo aperti: in quel caso i tasti li gestisce XAML
-        async Task<ContentDialogResult> ShowModal(ContentDialog d)
+        async Task<ContentDialogResult> ShowModal(ContentDialog d, Action opened = null)
         {
             modal++;
-            try { return await d.ShowAsync(); }
+            try { return await ShowAsPanel(d, opened); }
             finally { modal--; }
         }
 

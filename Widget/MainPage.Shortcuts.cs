@@ -202,7 +202,7 @@ namespace GameShelf.Widget
                     Format_Click(TagItem(FormatList[(i + 1) % FormatList.Length].Tag), null);
                     return true;
                 }
-                case "size": OpenDrawer(); DrawerGo("look", 0); DrawerGo("grid", 0); return true;
+                case "size": OpenDrawer(); DrawerGo("grid", 0); return true;
                 case "diag": OpenDrawer(); DrawerGo("diag", 0); return true;
             }
             return false;
@@ -353,7 +353,7 @@ namespace GameShelf.Widget
             if (capType == null) return;
             capType = capId = null;
             capTimer?.Stop();
-            if (render && drawerOpen && pageStack[pageStack.Count - 1] == "shortcuts") { scMsg = msg; RenderDrawerPage(-2); }
+            if (render && drawerOpen && pageStack[pageStack.Count - 1] == "controls") { scMsg = msg; RenderDrawerPage(-2); }
         }
 
         void SetScMsg(string t)
@@ -392,7 +392,7 @@ namespace GameShelf.Widget
             lastCapture = DateTime.UtcNow;
             string lost = ShortcutSet(type, id, code);
             scMsg = lost == null ? null : Loc.F("«{0}» tolto da «{1}»", ShortcutName(type, code), Loc.T(lost));
-            if (drawerOpen && pageStack[pageStack.Count - 1] == "shortcuts") RenderDrawerPage(-2);
+            if (drawerOpen && pageStack[pageStack.Count - 1] == "controls") RenderDrawerPage(-2);
             await SaveUser();
         }
 
@@ -406,7 +406,7 @@ namespace GameShelf.Widget
 
         bool ClearSelectedSlot()
         {
-            if (pageStack[pageStack.Count - 1] != "shortcuts" || navIdx < 0 || navIdx >= navList.Count) return false;
+            if (pageStack[pageStack.Count - 1] != "controls" || navIdx < 0 || navIdx >= navList.Count) return false;
             if (!(navList[navIdx] is Button b) || !slotRows.TryGetValue(b, out var id)) return false;
             ClearSlot(id);
             return true;
@@ -416,6 +416,10 @@ namespace GameShelf.Widget
         void BuildShortcutsPage()
         {
             slotRows.Clear();
+            // prima voce: il selettore salta il pulsante menu; sotto, le scorciatoie personalizzabili
+            DrawerList.Children.Add(MakeRow(DTog(Loc.T("Escludi il menu dalla navigazione"), "\uE765", () => user.SelSkipMenu, () => { user.SelSkipMenu = !user.SelSkipMenu; ApplyMenuSkip(); _ = SaveUser(); })
+                .WithSub(Loc.T("Il pulsante ≡ si usa solo con mouse o tocco.")), drawerRows.Count));
+            DrawerList.Children.Add(MakeSection(Loc.T("Scorciatoie")));
             var tabs = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(4, 6, 4, 4) };
             double w = Math.Max(80, Math.Min(Drawer.Width, 400) / 3 - 14);
             foreach (var (type, name) in ShortcutTypes)

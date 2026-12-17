@@ -222,21 +222,21 @@ namespace GameShelf.Widget
                 {
                     info.Text = Loc.T("Scegli un'immagine nella finestra che si apre…");
                     var file = await BrowsePathAsync("image");
-                    if (!string.IsNullOrEmpty(file)) { localFile = file; dialog.Hide(); }
+                    if (!string.IsNullOrEmpty(file)) { localFile = file; DlgDone(ContentDialogResult.None); }
                     else info.Text = Loc.T("Nessun file scelto.");
                 }
                 catch (Exception ex) { info.Text = Loc.F("Impossibile aprire il file: {0}", ex.Message); }
             };
 
             // Primo elenco: SteamGridDB se c'è la chiave, altrimenti Steam
-            dialog.Opened += (s2, e2) =>
+            Action opened = () =>
             {
                 if (gridBtn.IsEnabled) gridBtn.Command = null;
                 (gridBtn.IsEnabled ? gridBtn : steamBtn).Focus(FocusState.Programmatic);
                 if (gridBtn.IsEnabled) Invoke(gridBtn); else Invoke(steamBtn);
             };
 
-            var result = await ShowModal(dialog);
+            var result = await ShowModal(dialog, opened);
 
             // La scelta finisce anche nel campo del formato in uso di Avanzate (percorso del file o indirizzo)
             var key = g.Id + "|" + format;

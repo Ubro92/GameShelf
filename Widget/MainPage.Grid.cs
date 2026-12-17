@@ -211,22 +211,24 @@ namespace GameShelf.Widget
             var l = new List<DItem>();
             switch (page)
             {
-                case "look":
-                    l.Add(DNav(Loc.T("Icone e griglia"), "\uE80A", "grid"));
-                    l.Add(DNav(Loc.T("Finestra"), "\uE740", "size"));
-                    l.Add(DNav(Loc.T("Ordine delle tessere"), "\uE8CB", "tsort", () => user.TileSort == "alpha" ? Loc.T("Alfabetico") : Loc.T("Recenti")));
-                    l.Add(DNav(Loc.T("Barra categorie"), "\uE8FD", "bar"));
-                    l.Add(DNav(Loc.T("Sfondo"), "\uE790", "bgs"));
-                    l.Add(DNav(Loc.T("Effetti per tutti i giochi"), "\uE945", "effects", () => LabelOf(EffectList, user.EffectAll == "none" ? "" : user.EffectAll)));
-                    l.Add(DTog(Loc.T("Animazioni sempre attive"), "\uE768", () => user.AlwaysAnimate, () => Always_Click(null, null)));
-                    l.Add(DTog(Loc.T("Selettore solo sulle tessere"), Loc.T("Le frecce non raggiungono il pulsante del menu"), () => user.SelSkipMenu, () => { user.SelSkipMenu = !user.SelSkipMenu; ApplyMenuSkip(); _ = SaveUser(); }));
-                    return l;
-
                 case "grid":
                     {
                         l.Add(DSec(Loc.T("Dimensione icone")));
-                        l.Add(new DItem { Kind = DK.Slider, Text = Loc.T("Dimensione icone"), Min = (int)Math.Round(MinScale * 100), Max = (int)Math.Round(MaxScale * 100), Get = () => (int)Math.Round(user.TileScale * 100), Set = v => SetScale(v / 100.0) });
-                        l.Add(DNav(Loc.T("Formato copertine"), "\uE8B9", "format", () => LabelOf(FormatList, user.Format)));
+                        // lo slide va da 0 a 100%: 100% è la dimensione massima (400%)
+                        l.Add(new DItem { Kind = DK.Slider, Text = Loc.T("Dimensione icone"), Min = (int)Math.Round(MinScale * 100), Max = (int)Math.Round(MaxScale * 100), Get = () => (int)Math.Round(user.TileScale * 100), Set = v => SetScale(v / 100.0), Fmt = v => (int)Math.Round(v / (MaxScale * 100) * 100) + "%" });
+                        l.Add(DCycle(Loc.T("Ordina icone"), "\uE8CB", () => user.TileSort == "alpha" ? Loc.T("Alfabetico") : Loc.T("Recenti"),
+                            d => { user.TileSort = user.TileSort == "alpha" ? "recent" : "alpha"; TileSortChanged(); }));
+                        l.Add(new DItem
+                        {
+                            Kind = DK.Step, Text = Loc.T("Formato copertine"), Glyph = "\uE8B9",
+                            Shapes = new[] { (13.0, 19.0), (19.0, 13.0), (16.0, 16.0) }, // verticale, orizzontale, quadrata
+                            StepIndex = () => Math.Max(0, Array.FindIndex(FormatList, f => f.Tag == user.Format)),
+                            Step = d =>
+                            {
+                                int n = FormatList.Length, cur = Math.Max(0, Array.FindIndex(FormatList, f => f.Tag == user.Format));
+                                Format_Click(TagItem(FormatList[((cur + d) % n + n) % n].Tag), null);
+                            }
+                        });
                         l.AddRange(AutoSlider(Loc.T("Colonne"), "\uE8A9", () => user.GridColsAuto, v => { user.GridColsAuto = v; GridChanged(); }, 1, () => Math.Max(1, AutoColsFor(user.TileScale)),
                             () => Math.Max(1, Math.Min(user.GridCols, AutoColsFor(user.TileScale))), v => { user.GridCols = v; GridChanged(); }, () => EffCols(), ""));
                         l.AddRange(AutoSlider(Loc.T("Spaziatura colonne"), "\uE76F", () => user.GapCAuto, v => { user.GapCAuto = v; GridChanged(); }, 0, () => 50,
@@ -244,13 +246,9 @@ namespace GameShelf.Widget
                         return l;
                     }
 
-                case "tsort":
-                    l.Add(DOpt(Loc.T("Recenti"), () => user.TileSort != "alpha", () => { user.TileSort = "recent"; TileSortChanged(); }));
-                    l.Add(DOpt(Loc.T("Alfabetico"), () => user.TileSort == "alpha", () => { user.TileSort = "alpha"; TileSortChanged(); }));
-                    return l;
-
                 case "bar":
-                    l.Add(DNav(Loc.T("Posizione della barra"), null, "barpos", () => LabelOf(BarPosList, user.BarPos)));
+                    l.Add(DCycle(Loc.T("Posizione della barra"), "\uE8FD", () => LabelOf(BarPosList, user.BarPos),
+                        d => { user.BarPos = user.BarPos == "bottom" ? "top" : "bottom"; ApplyBarPos(); _ = SaveUser(); }));
                     if (user.CatOn)
                     {
                         l.Add(DNav(Loc.T("Stile della barra"), null, "catstyle", () => LabelOf(CatStyleList, user.CatStyle)));
