@@ -19,7 +19,7 @@ namespace GameShelf.Widget
     {
         enum DK { Section, Action, Toggle, Nav, Option, Slot, Step, Slider, CatRow }
 
-        class DSub { public string Glyph, Tag; public Func<bool> Switch; public Action Do; }
+        class DSub { public string Glyph, Tag; public Func<bool> Switch, Lit; public Action Do; }
 
         class DItem
         {
@@ -818,6 +818,7 @@ namespace GameShelf.Widget
                         MinWidth = 32, Height = 30, Padding = new Thickness(3), CornerRadius = new CornerRadius(5), Child = inner,
                         BorderThickness = new Thickness(2), BorderBrush = new SolidColorBrush(Colors.Transparent), Background = new SolidColorBrush(Colors.Transparent)
                     };
+                    if (sub.Lit != null && sub.Lit()) box.Background = Accent(); // sagoma accesa (es. collegamento attivo)
                     box.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler((s2, e2) => { pendSub = kk; pendSubT = DateTime.UtcNow; }), true);
                     subBox.Add(box);
                     sp.Children.Add(box);

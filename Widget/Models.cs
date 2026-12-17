@@ -74,6 +74,8 @@ namespace GameShelf.Widget
         public int GapCPct = 10;
         public bool GapRAuto = true;
         public int GapRPct = 6;
+        public bool TileAuto = false;   // dimensione icone automatica: riempie la riga (solo con colonne e spaziature manuali)
+        public bool GapLink = false;    // la spaziatura delle righe segue quella delle colonne
 
         public bool CatOn;
         public string CatStyle = "min";           // pills | compact | min

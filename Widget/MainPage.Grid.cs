@@ -33,8 +33,45 @@ namespace GameShelf.Widget
             return Math.Max(1, (int)Math.Floor((w - 2) / (tw + ManualGap(tw) + 1)));
         }
 
+        // ------------------------------------------------------------- dimensione automatica
+        bool GapRAutoEff => user.GapLink ? user.GapCAuto : user.GapRAuto;     // con il collegamento le righe seguono le colonne
+        int GapRPctEff => user.GapLink ? user.GapCPct : user.GapRPct;
+        bool AutoTileAvailable => !user.GapCAuto && !GapRAutoEff && !user.GridColsAuto;
+        bool AutoTileOn => user.TileAuto && AutoTileAvailable;
+
+        /// <summary>Lo slide va da 1 a 100: 1 = dimensione minima, 100 = massima.</summary>
+        static double ScaleFromSlider(int v) => MinScale + (Math.Max(1, Math.Min(100, v)) - 1) / 99.0 * (MaxScale - MinScale);
+        static int SliderFromScale(double s) => Math.Max(1, Math.Min(100, (int)Math.Round(1 + (s - MinScale) / (MaxScale - MinScale) * 99)));
+
+        /// <summary>Colonne al massimo possibili con la dimensione automatica (tessera piccola quanto consentito).</summary>
+        int MaxColsAuto()
+        {
+            double r = user.GapCPct / 100.0, minTw = Math.Max(1, Math.Round(ViewState.BaseW * MinScale));
+            return Math.Max(1, (int)Math.Floor((ShelfW - 2) / (minTw * (1 + r))));
+        }
+
+        /// <summary>
+        /// Con la dimensione automatica la tessera riempie la riga: larghezza utile / (colonne x (1 + spaziatura)). La dimensione scelta a mano
+        /// (user.TileScale) non cambia, così spegnendo l'automatico si torna al valore di prima.
+        /// </summary>
+        void SyncAutoScale()
+        {
+            double target = user.TileScale;
+            if (AutoTileOn && ShelfW > 0)
+            {
+                int n = Clamp(user.GridCols, 1, MaxColsAuto());
+                double tw = Math.Floor((ShelfW - 2) / (n * (1 + user.GapCPct / 100.0))) - 1; // -1: arrotondamenti delle tessere
+                target = ClampScale(Math.Round(Math.Max(1, tw) / ViewState.BaseW, 3));
+            }
+            if (Math.Abs(ViewState.Scale - target) < 0.0004) return;
+            ViewState.Scale = target;
+            foreach (var vm in vms.Values) vm.RaiseSize();
+            ScheduleResize();
+        }
+
         int EffCols()
         {
+            if (AutoTileOn) return Clamp(user.GridCols, 1, MaxColsAuto());
             int mc = AutoColsFor(user.TileScale);
             return user.GridColsAuto ? mc : Math.Max(1, Math.Min(user.GridCols, mc));
         }
@@ -42,6 +79,7 @@ namespace GameShelf.Widget
         /// <summary>Colonne, spazi ai bordi e tra le righe, in base alle impostazioni e alla misura della finestra.</summary>
         void CenterShelf()
         {
+            SyncAutoScale();
             double W = Shelf.ActualWidth, H = Shelf.ActualHeight;
             double tw = ViewState.TileW, th = ViewState.TileH;
             if (W <= 0 || H <= 0 || tw <= 0) return;
@@ -57,7 +95,7 @@ namespace GameShelf.Widget
 
             // le righe usano la stessa unità delle colonne (% della larghezza della tessera): lo stesso valore dà lo stesso spazio in pixel
             double gy, ey, bottomExtra = 0;
-            if (user.GapRAuto)
+            if (GapRAutoEff)
             {
                 int rows = Math.Max(1, (int)Math.Floor(H / (th + GridGap)));
                 if (rows * th > H) rows = 1;
@@ -65,7 +103,7 @@ namespace GameShelf.Widget
             }
             else
             {
-                gy = user.GapRPct / 100.0 * tw;
+                gy = GapRPctEff / 100.0 * tw;
                 ey = Math.Max(GridGap, gy / 2);
                 bottomExtra = 12 - ey; // un po' di aria in fondo alla lista
             }
@@ -107,6 +145,7 @@ namespace GameShelf.Widget
 
         void GridChanged()
         {
+            if (user.TileAuto && !AutoTileAvailable) user.TileAuto = false; // senza colonne e spaziature manuali torna la dimensione scelta a mano
             CenterShelf();
             _ = SaveUser();
         }
@@ -191,7 +230,7 @@ namespace GameShelf.Widget
             var d = new UserData();
             user.GridColsAuto = d.GridColsAuto; user.GridCols = d.GridCols;
             user.GapCAuto = d.GapCAuto; user.GapCPct = d.GapCPct;
-            user.GapRAuto = d.GapRAuto; user.GapRPct = d.GapRPct;
+            user.GapRAuto = d.GapRAuto; user.GapRPct = d.GapRPct; user.GapLink = d.GapLink; user.TileAuto = d.TileAuto;
             user.BadgeAuto = d.BadgeAuto; user.BadgePct = d.BadgePct; user.BadgeCorner = d.BadgeCorner;
             user.HideScrollbar = d.HideScrollbar; user.HideNames = d.HideNames;
             user.Format = d.Format; ViewState.Format = d.Format;
@@ -214,8 +253,16 @@ namespace GameShelf.Widget
                 case "grid":
                     {
                         l.Add(DSec(Loc.T("Dimensione icone")));
-                        // lo slide va da 0 a 100%: 100% è la dimensione massima (400%)
-                        l.Add(new DItem { Kind = DK.Slider, Text = Loc.T("Dimensione icone"), Min = (int)Math.Round(MinScale * 100), Max = (int)Math.Round(MaxScale * 100), Get = () => (int)Math.Round(user.TileScale * 100), Set = v => SetScale(v / 100.0), Fmt = v => (int)Math.Round(v / (MaxScale * 100) * 100) + "%" });
+                        l.Add(new DItem
+                        {
+                            Kind = DK.Toggle, Text = Loc.T("Dimensione icone automatica"), On = () => AutoTileOn,
+                            Enabled = () => AutoTileAvailable || user.TileAuto,
+                            Sub = AutoTileOn ? Loc.T("Automatico") + " · " + (int)Math.Round(ViewState.Scale * 100) + "%"
+                                : AutoTileAvailable ? Loc.T("Riempie la riga con le spaziature scelte") : Loc.T("Disponibile con colonne e spaziature manuali"),
+                            Do = () => { user.TileAuto = !user.TileAuto; GridChanged(); }
+                        });
+                        if (!AutoTileOn)
+                            l.Add(new DItem { Kind = DK.Slider, Text = Loc.T("Dimensione icone"), Min = 1, Max = 100, Get = () => SliderFromScale(user.TileScale), Set = v => SetScale(ScaleFromSlider(v)) });
                         l.Add(DCycle(Loc.T("Ordina icone"), "\uE8CB", () => user.TileSort == "alpha" ? Loc.T("Alfabetico") : Loc.T("Recenti"),
                             d => { user.TileSort = user.TileSort == "alpha" ? "recent" : "alpha"; TileSortChanged(); }));
                         l.Add(new DItem
@@ -229,12 +276,28 @@ namespace GameShelf.Widget
                                 Format_Click(TagItem(FormatList[((cur + d) % n + n) % n].Tag), null);
                             }
                         });
-                        l.AddRange(AutoSlider(Loc.T("Colonne"), "\uE8A9", () => user.GridColsAuto, v => { user.GridColsAuto = v; GridChanged(); }, 1, () => Math.Max(1, AutoColsFor(user.TileScale)),
-                            () => Math.Max(1, Math.Min(user.GridCols, AutoColsFor(user.TileScale))), v => { user.GridCols = v; GridChanged(); }, () => EffCols(), ""));
+                        l.AddRange(AutoSlider(Loc.T("Colonne"), "\uE8A9", () => user.GridColsAuto, v => { user.GridColsAuto = v; GridChanged(); }, 1, () => user.TileAuto ? MaxColsAuto() : Math.Max(1, AutoColsFor(user.TileScale)),
+                            () => AutoTileOn ? Clamp(user.GridCols, 1, MaxColsAuto()) : Math.Max(1, Math.Min(user.GridCols, AutoColsFor(user.TileScale))), v => { user.GridCols = v; GridChanged(); }, () => EffCols(), ""));
                         l.AddRange(AutoSlider(Loc.T("Spaziatura colonne"), "\uE76F", () => user.GapCAuto, v => { user.GapCAuto = v; GridChanged(); }, 0, () => 50,
                             () => user.GapCPct, v => { user.GapCPct = v; GridChanged(); }, () => (int)Math.Round(lastGx / Math.Max(1, ViewState.TileW) * 100)));
-                        l.AddRange(AutoSlider(Loc.T("Spaziatura righe"), "\uE784", () => user.GapRAuto, v => { user.GapRAuto = v; GridChanged(); }, 0, () => 50,
-                            () => user.GapRPct, v => { user.GapRPct = v; GridChanged(); }, () => (int)Math.Round(lastGy / Math.Max(1, ViewState.TileW) * 100)));
+                        // righe: interruttore Auto con, accanto, il tastino che le collega alle colonne
+                        l.Add(new DItem
+                        {
+                            Kind = DK.CatRow, Text = Loc.T("Spaziatura righe"), Glyph = "\uE784",
+                            Sub = user.GapLink ? Loc.T("Come le colonne") : user.GapRAuto ? Loc.T("Automatico") + " · " + (int)Math.Round(lastGy / Math.Max(1, ViewState.TileW) * 100) + "%" : null,
+                            Subs = new List<DSub>
+                            {
+                                new DSub { Glyph = "\uE71B", Tag = "link", Lit = () => user.GapLink, Do = () => { user.GapLink = !user.GapLink; GridChanged(); RenderDrawerPage(); } },
+                                new DSub
+                                {
+                                    Tag = "auto", Switch = () => GapRAutoEff,
+                                    Do = () => { if (user.GapLink) return; user.GapRAuto = !user.GapRAuto; GridChanged(); RenderDrawerPage(); }
+                                }
+                            },
+                            SubDef = 1
+                        });
+                        if (!user.GapLink && !user.GapRAuto)
+                            l.Add(new DItem { Kind = DK.Slider, Text = Loc.T("Spaziatura righe"), Min = 0, Max = 50, Get = () => user.GapRPct, Set = v => { user.GapRPct = v; GridChanged(); } });
                         l.Add(DNav(Loc.T("Icona del client"), "\uE7FC", "icon", () => LabelOf(CornerList, user.BadgeCorner)));
                         l.AddRange(AutoSlider(Loc.T("Dimensione icona del client"), "\uE8E9", () => user.BadgeAuto, v => { user.BadgeAuto = v; BadgeSizeChanged(); }, 50, () => 250,
                             () => user.BadgePct, v => { user.BadgePct = v; BadgeSizeChanged(); }, () => (int)Math.Round(ViewState.BadgePx() / 22.0 * 100)));
