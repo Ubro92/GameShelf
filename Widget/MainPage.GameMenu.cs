@@ -226,6 +226,8 @@ namespace GameShelf.Widget
         /// Appoggia il pannello a un lato della tessera: prima a destra, poi a sinistra, sotto, sopra, scegliendo il primo in cui
         /// entra tutto. Se non entra da nessuna parte usa il lato più capiente e riduce l'altezza (la lista scorre).
         /// </summary>
+        static Size Room(double w, double h) => new Size(Math.Max(0, w), Math.Max(0, h)); // Size non accetta valori negativi (tessere sul bordo)
+
         void PlaceGamePanel(Border panel, double width, Rect tile)
         {
             const double Gap = 8, Edge = 6;
@@ -238,10 +240,10 @@ namespace GameShelf.Widget
             // spazio libero (larghezza, altezza) per lato
             var room = new Dictionary<string, Size>
             {
-                ["r"] = new Size(w - tile.Right - Gap - Edge, h - 2 * Edge),
-                ["l"] = new Size(tile.Left - Gap - Edge, h - 2 * Edge),
-                ["b"] = new Size(w - 2 * Edge, h - tile.Bottom - Gap - Edge),
-                ["t"] = new Size(w - 2 * Edge, tile.Top - Gap - Edge)
+                ["r"] = Room(w - tile.Right - Gap - Edge, h - 2 * Edge),
+                ["l"] = Room(tile.Left - Gap - Edge, h - 2 * Edge),
+                ["b"] = Room(w - 2 * Edge, h - tile.Bottom - Gap - Edge),
+                ["t"] = Room(w - 2 * Edge, tile.Top - Gap - Edge)
             };
             string side = new[] { "r", "l", "b", "t" }.FirstOrDefault(k => room[k].Width >= width && room[k].Height >= ph);
             if (side == null)

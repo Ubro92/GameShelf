@@ -139,9 +139,11 @@ namespace GameShelf.Widget
             c.GotFocus += (s, e) => NavFocused(c);
         }
 
-        void EditToggle(string key, string text, string glyph, Func<bool> on, Action flip)
+        void EditToggle(string key, string text, string glyph, Func<bool> on, Action flip, string sub = null)
         {
-            var row = MakeRow(DTog(text, glyph, on, flip), drawerRows.Count);
+            var item = DTog(text, glyph, on, flip);
+            if (sub != null) item.WithSub(sub);
+            var row = MakeRow(item, drawerRows.Count);
             row.Tag = key;
             DrawerList.Children.Add(row);
             EditLine(row);
@@ -173,34 +175,25 @@ namespace GameShelf.Widget
         void EditField(string key, string label, string glyph, string value, string hint, Action<string> set, string kind = null, Func<bool> auto = null, Action<bool> setAuto = null)
         {
             bool off = auto != null && auto();
-            if (label != null)
+            if (label != null && auto != null)
+                EditToggle("auto-" + key, label, glyph, () => auto(), () => setAuto(!auto()), off ? Loc.T("Automatica") : Loc.T("Da file"));
+            else if (label != null)
             {
                 var head = new Grid { Margin = new Thickness(10, 8, 6, 2), ColumnSpacing = 10 };
                 head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(22) });
                 head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 if (glyph != null) head.Children.Add(new FontIcon { Glyph = glyph, FontSize = 16, VerticalAlignment = VerticalAlignment.Center });
                 var t = new TextBlock { Text = label, FontSize = 14, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
                 Grid.SetColumn(t, 1);
                 head.Children.Add(t);
-                if (auto != null)
-                {
-                    var mark = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-                    mark.Children.Add(new FontIcon { Glyph = off ? "\uE73A" : "\uE739", FontSize = 15 });
-                    mark.Children.Add(new TextBlock { Text = "Auto", FontSize = 13 });
-                    var a = EditButton("auto-" + key, mark, () => { setAuto(!auto()); RenderDrawerPage(); });
-                    Grid.SetColumn(a, 2);
-                    head.Children.Add(a);
-                    EditLine(a);
-                }
                 DrawerList.Children.Add(head);
             }
 
-            var grid = new Grid { ColumnSpacing = 6, Margin = new Thickness(label == null ? 42 : 10, 2, 6, 2) };
+            if (off) return; // «Automatica»: niente campo da compilare
+            var grid = new Grid { ColumnSpacing = 6, Margin = new Thickness(label == null || auto != null ? 42 : 10, 2, 6, 2) };
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var tb = EditBox("box-" + key, off ? "" : value, off ? Loc.T("Automatica") : hint, set);
-            tb.IsEnabled = !off;
+            var tb = EditBox("box-" + key, value, hint, set);
             grid.Children.Add(tb);
             Button br = null;
             if (kind != null)
@@ -213,15 +206,11 @@ namespace GameShelf.Widget
                     set(p);
                     if (EditPageOpen) RenderDrawerPage();
                 });
-                br.IsEnabled = !off;
-                Grid.SetColumn(br, 1);
+                                Grid.SetColumn(br, 1);
                 grid.Children.Add(br);
             }
             DrawerList.Children.Add(grid);
-            if (!off)
-            {
-                if (br != null) EditLine(tb, br); else EditLine(tb);
-            }
+            if (br != null) EditLine(tb, br); else EditLine(tb);
         }
 
         static Border EditSeparator() => new Border
@@ -252,27 +241,8 @@ namespace GameShelf.Widget
             EditToggle("icon", Loc.T("Icona"), "\uE7FC", () => d.IconOn, () => d.IconOn = !d.IconOn);
             if (d.IconOn)
             {
-                var pair = new Grid { ColumnSpacing = 6, Margin = new Thickness(42, 2, 6, 4) };
-                var line = new List<Control>();
-                int col = 0;
-                foreach (var (file, text) in new[] { (false, "Client"), (true, "Manuale") })
-                {
-                    var f = file;
-                    pair.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                    var b = EditButton("src-" + text, Loc.T(text), () => { d.IconFromFile = f; RenderDrawerPage(); });
-                    b.HorizontalAlignment = HorizontalAlignment.Stretch;
-                    if (d.IconFromFile == f)
-                    {
-                        b.BorderBrush = Accent(); b.BorderThickness = new Thickness(2);
-                        b.FontWeight = Windows.UI.Text.FontWeights.SemiBold;
-                    }
-                    Grid.SetColumn(b, col++);
-                    pair.Children.Add(b);
-                    line.Add(b);
-                }
-                DrawerList.Children.Add(pair);
-                editLines.Add(line);
-
+                EditToggle("srcfile", Loc.T("Icona da file"), "\uE8E5", () => d.IconFromFile, () => d.IconFromFile = !d.IconFromFile,
+                    d.IconFromFile ? Loc.T("Un file scelto da te") : Loc.T("Quella del client"));
                 if (d.IconFromFile)
                     EditField("iconfile", null, null, d.IconFile, @"C:\Immagini\icona.png", v => d.IconFile = v, "icon");
                 else if (d.IsManual)

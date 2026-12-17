@@ -54,6 +54,7 @@ namespace GameShelf.Widget
         readonly List<double> navScroll = new List<double>(); // posizione di scorrimento della pagina lasciata
         readonly List<Button> drawerRows = new List<Button>();
         StackPanel sizeContent;
+        bool profilesOpen; // «Profili schermo» a fisarmonica nella pagina Finestra e schermi
         string versionText = "GameShelf";
         DateTime lastDrawerKey = DateTime.MinValue;
 
@@ -155,7 +156,7 @@ namespace GameShelf.Widget
                     l.Add(DNav(Loc.T("Lingua"), "\uE774", "lang", () => LabelOf(LangList, Loc.Lang)));
                     l.Add(DNav(Loc.T("Controlla aggiornamenti"), "\uE895", "update"));
                     l.Add(DNav(Loc.T("Diagnostica"), "\uE9D9", "diag"));
-                    l.Add(DNav(Loc.T("Riavvia Game Bar"), "\uE7E8", "restart"));
+                    l.Add(DAct(Loc.T("Riavvia Game Bar"), "\uE7E8", () => RunAction(async () => { if (await ConfirmAsync(Loc.T("Riavvia Game Bar"), Loc.T("Vuoi riavviare la Game Bar?"), Loc.T("Riavvia"))) DoRestartBar(); })));
                     break;
                 case "sources":
                     foreach (var s in SourceList)
@@ -185,7 +186,7 @@ namespace GameShelf.Widget
                 case "data":
                     l.Add(DNav(Loc.T("Salva backup"), "\uE74E", "export"));
                     l.Add(DNav(Loc.T("Ripristina backup"), "\uE8E5", "import"));
-                    l.Add(DNav(Loc.T("Svuota cache"), "\uE74D", "clearcache"));
+                    l.Add(DAct(Loc.T("Svuota cache"), "\uE74D", () => RunAction(async () => { if (await ConfirmAsync(Loc.T("Svuota cache"), Loc.T("Elimina tutte le copertine e le icone salvate. Si riscaricano quando servono. Le copertine scelte da file andranno scelte di nuovo."), Loc.T("Svuota"))) DoClearCache(); })));
                     break;
                 case "editclient":
                     l.AddRange(EditClientItems());
@@ -236,6 +237,32 @@ namespace GameShelf.Widget
             Drawer.Width = w <= 0 ? 380 : w <= 440 ? w : Math.Min(400, w * 0.88);
         }
 
+        /// <summary>Colori espliciti per campi di testo e pulsanti nel menu: niente fondo bianco al focus né testi che spariscono.</summary>
+        void ApplyDrawerTheme()
+        {
+            bool light = ActualTheme == ElementTheme.Light;
+            Color Rgb(byte a) => light ? Color.FromArgb(a, 0, 0, 0) : Color.FromArgb(a, 255, 255, 255);
+            var fg = new SolidColorBrush(light ? Colors.Black : Colors.White);
+            var r = DrawerHost.Resources;
+            void Set(string k, Brush v) => r[k] = v;
+            var field = new SolidColorBrush(Rgb(0x1A));
+            foreach (var k in new[] { "TextControlBackground", "TextControlBackgroundPointerOver", "TextControlBackgroundFocused", "TextControlBackgroundDisabled" })
+                Set(k, k.EndsWith("Focused") ? new SolidColorBrush(Rgb(0x26)) : field);
+            foreach (var k in new[] { "TextControlForeground", "TextControlForegroundPointerOver", "TextControlForegroundFocused", "TextControlHeaderForeground" })
+                Set(k, fg);
+            foreach (var k in new[] { "TextControlPlaceholderForeground", "TextControlPlaceholderForegroundPointerOver", "TextControlPlaceholderForegroundFocused" })
+                Set(k, new SolidColorBrush(Rgb(0x88)));
+            foreach (var k in new[] { "TextControlBorderBrush", "TextControlBorderBrushPointerOver" })
+                Set(k, new SolidColorBrush(Rgb(0x44)));
+            Set("TextControlBorderBrushFocused", Accent());
+            foreach (var k in new[] { "ButtonForeground", "ButtonForegroundPointerOver", "ButtonForegroundPressed" })
+                Set(k, fg);
+            Set("ButtonBackground", new SolidColorBrush(Rgb(0x22)));
+            Set("ButtonBackgroundPointerOver", new SolidColorBrush(Rgb(0x33)));
+            Set("ButtonBackgroundPressed", new SolidColorBrush(Rgb(0x44)));
+            Set("ButtonBorderBrush", new SolidColorBrush(Rgb(0x33)));
+        }
+
         void OpenDrawer()
         {
             if (drawerOpen) return;
@@ -244,6 +271,7 @@ namespace GameShelf.Widget
             pageStack.Clear(); pageStack.Add("root");
             navIndex.Clear(); navScroll.Clear();
             SizeDrawer();
+            ApplyDrawerTheme();
             DrawerHost.Visibility = Visibility.Visible;
             RenderDrawerPage(-1);
             Slide(-Drawer.Width - 20, 0, null);
@@ -335,7 +363,20 @@ namespace GameShelf.Widget
             {
                 SyncSlider();
                 DrawerList.Children.Add(sizeContent);
-                DrawerList.Children.Add(MakeRow(DNav(Loc.T("Profili schermo"), "\uE7F4", "profiles"), drawerRows.Count));
+                DrawerList.Children.Add(MakeRow(DAct(Loc.T("Profili schermo"), "\uE7F4", () => profilesOpen = !profilesOpen, null, true), drawerRows.Count));
+                if (profilesOpen)
+                {
+                    DrawerList.Children.Add(new TextBlock
+                    {
+                        Text = Loc.T("Per ogni schermo e risoluzione GameShelf ricorda la dimensione delle icone e della finestra (formato: risoluzione@scala/diagonale). Con > è indicato lo schermo in uso."),
+                        TextWrapping = TextWrapping.Wrap, FontSize = 13, Opacity = 0.8, Margin = new Thickness(10, 4, 10, 6)
+                    });
+                    DrawerList.Children.Add(new TextBlock
+                    {
+                        Text = BuildProfilesText(), TextWrapping = TextWrapping.Wrap, FontSize = 12, IsTextSelectionEnabled = true,
+                        FontFamily = new FontFamily("Consolas"), Margin = new Thickness(10, 0, 10, 8)
+                    });
+                }
             }
             else if (page == "diag") BuildDiagPage();
             else if (page == "restart") BuildRestartPage();

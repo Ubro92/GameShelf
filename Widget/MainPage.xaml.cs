@@ -190,11 +190,34 @@ namespace GameShelf.Widget
             Shelf.LayoutUpdated += once;
         }
 
+        /// <summary>Conferma sì/no in una finestra al centro.</summary>
+        async Task<bool> ConfirmAsync(string title, string text, string yes)
+        {
+            var d = new ContentDialog
+            {
+                Title = title, Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap },
+                PrimaryButtonText = yes, CloseButtonText = Loc.T("Annulla"), DefaultButton = ContentDialogButton.Close
+            };
+            return await ShowModal(d) == ContentDialogResult.Primary;
+        }
+
+        /// <summary>Messaggio con un solo pulsante, al centro.</summary>
+        async Task InfoAsync(string title, string text)
+        {
+            var d = new ContentDialog { Title = title, Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap }, CloseButtonText = "OK", DefaultButton = ContentDialogButton.Close };
+            await ShowModal(d);
+        }
+
         int modal; // menu o finestre di dialogo aperti: in quel caso i tasti li gestisce XAML
         async Task<ContentDialogResult> ShowModal(ContentDialog d, Action opened = null)
         {
             modal++;
-            try { return await ShowAsPanel(d, opened); }
+            try
+            {
+                // conferme sì/no (solo un testo): finestra nativa al centro; con campi da compilare resta nel menu laterale
+                if (d.Content is TextBlock || d.Content == null) return await d.ShowAsync();
+                return await ShowAsPanel(d, opened);
+            }
             finally { modal--; }
         }
 
@@ -476,19 +499,12 @@ namespace GameShelf.Widget
             Tune(winWSlider, winWLabel, 10, 50, false);
             Tune(winHSlider, winHLabel, 10, 50, false);
 
-            var done = new Button { Content = Loc.T("Fatto"), HorizontalAlignment = HorizontalAlignment.Right };
-            done.Click += (s, e) => CloseSizePanel();
-            var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 6, 0, 0) };
-            buttons.Children.Add(done);
-
             var panel = new StackPanel { Spacing = 6 };
             if (MyWidget != null)
             {
                 panel.Children.Add(winWLabel); panel.Children.Add(winWSlider);
                 panel.Children.Add(winHLabel); panel.Children.Add(winHSlider);
             }
-            panel.Children.Add(buttons);
-            SoftFocus(done);
             panel.Margin = new Thickness(10, 6, 10, 6);
             sizeContent = panel;
         }

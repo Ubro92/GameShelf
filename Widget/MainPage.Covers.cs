@@ -29,8 +29,9 @@ namespace GameShelf.Widget
 
         async Task<bool> AskKeyAsync()
         {
-            var box = new TextBox { Header = Loc.T("Chiave API SteamGridDB"), Text = user.SgdbKey ?? "", PlaceholderText = Loc.T("incolla qui la chiave") };
-            var paste = new Button { Content = Loc.T("Incolla dagli appunti") };
+            var box = new TextBox { Text = user.SgdbKey ?? "", PlaceholderText = Loc.T("incolla qui la chiave") };
+            var label = new TextBlock { Text = Loc.T("Chiave API SteamGridDB"), FontSize = 13, Opacity = 0.8 };
+            var paste = new Button { Content = new TextBlock { Text = Loc.T("Incolla dagli appunti"), FontSize = 14 }, HorizontalAlignment = HorizontalAlignment.Stretch };
             var info = new TextBlock { FontSize = 12, Opacity = 0.7, TextWrapping = TextWrapping.Wrap };
             var note = new TextBlock
             {
@@ -39,7 +40,7 @@ namespace GameShelf.Widget
             };
             var link = new HyperlinkButton
             {
-                Content = Loc.T("Apri la pagina della chiave"),
+                Content = new TextBlock { Text = Loc.T("Apri la pagina della chiave"), FontSize = 14, TextWrapping = TextWrapping.Wrap },
                 NavigateUri = new Uri("https://www.steamgriddb.com/profile/preferences/api")
             };
 
@@ -62,7 +63,7 @@ namespace GameShelf.Widget
             };
 
             var panel = new StackPanel { Spacing = 8, MinWidth = 320 };
-            panel.Children.Add(box); panel.Children.Add(paste); panel.Children.Add(info);
+            panel.Children.Add(label); panel.Children.Add(box); panel.Children.Add(paste); panel.Children.Add(info);
             panel.Children.Add(note); panel.Children.Add(link);
 
             var dialog = new ContentDialog
@@ -85,6 +86,7 @@ namespace GameShelf.Widget
                 Status.Text = Loc.T("Verifico la chiave…");
                 bool ok = await SteamGridDb.ValidateAsync(key);
                 Status.Text = ok ? Loc.T("Chiave SteamGridDB valida") : Loc.F("SteamGridDB: {0}", SteamGridDb.LastError ?? Loc.T("chiave non accettata"));
+                await InfoAsync(Loc.T("Copertine online"), Status.Text);
                 if (!ok) return false;
             }
             vms.Clear();

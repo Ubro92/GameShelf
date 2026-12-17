@@ -303,7 +303,11 @@ namespace GameShelf.Widget
                             () => user.BadgePct, v => { user.BadgePct = v; BadgeSizeChanged(); }, () => (int)Math.Round(ViewState.BadgePx() / 22.0 * 100)));
                         l.Add(DTog(Loc.T("Nascondi la barra di scorrimento"), "\uEC8F", () => user.HideScrollbar, () => { user.HideScrollbar = !user.HideScrollbar; ApplyScrollbar(); _ = SaveUser(); }));
                         l.Add(DTog(Loc.T("Nascondi i nomi se c'è la copertina"), "\uE8D2", () => user.HideNames, () => HideNames_Click(null, null)));
-                        var reset = DNav(Loc.T("Ripristina"), "\uE777", "gridreset");
+                        var reset = DAct(Loc.T("Ripristina"), "\uE777", () => RunAction(async () =>
+                        {
+                            if (await ConfirmAsync(Loc.T("Ripristina"), Loc.T("Dimensione, formato, colonne, spaziature, icona del client, barra di scorrimento e nomi tornano ai valori iniziali."), Loc.T("Ripristina"))) ResetGridSection();
+                            ReopenDrawer("grid");
+                        }));
                         reset.Sub = Loc.T("Valori iniziali di questa sezione");
                         l.Add(reset);
                         return l;

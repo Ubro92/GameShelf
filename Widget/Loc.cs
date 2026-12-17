@@ -120,6 +120,10 @@ namespace GameShelf.Widget
             { "Altezza finestra  {0}", "Window height  {0}" },
             { "Icone predefinite", "Default size" },
             { "Fatto", "Done" },
+            { "Da file", "From file" },
+            { "Un file scelto da te", "A file you choose" },
+            { "Quella del client", "The client's own" },
+            { "Icona da file", "Icon from file" },
 
             // Finestre di dialogo
             { "Svuota cache", "Clear cache" },
