@@ -163,9 +163,14 @@ namespace GameShelf.Widget
             var info = new TextBlock { FontSize = 12, Opacity = 0.7, TextWrapping = TextWrapping.Wrap };
             var gv = new GridView
             {
-                SelectionMode = ListViewSelectionMode.Single, Height = 280,
+                SelectionMode = ListViewSelectionMode.Single,
                 XYFocusKeyboardNavigation = XYFocusKeyboardNavigationMode.Enabled
             };
+            // niente scorrimento interno: la lista cresce e scorre il menu (con uno scorrimento dentro l'altro si vedeva una sola copertina)
+            ScrollViewer.SetVerticalScrollMode(gv, ScrollMode.Disabled);
+            ScrollViewer.SetVerticalScrollBarVisibility(gv, ScrollBarVisibility.Disabled);
+            ScrollViewer.SetHorizontalScrollMode(gv, ScrollMode.Disabled);
+            ScrollViewer.SetHorizontalScrollBarVisibility(gv, ScrollBarVisibility.Disabled);
 
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
             buttons.Children.Add(steamBtn); buttons.Children.Add(gridBtn); buttons.Children.Add(fileBtn);

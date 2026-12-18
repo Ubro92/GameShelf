@@ -139,7 +139,12 @@ namespace GameShelf.Widget
                     else if (d == FocusNavigationDirection.Right) n = i + 1;
                     else if (d == FocusNavigationDirection.Down) n = i + cols;
                     else n = i - cols;
-                    if (n >= 0 && n < gv.Items.Count) { gv.SelectedIndex = n; gv.ScrollIntoView(gv.Items[n]); return true; }
+                    if (n >= 0 && n < gv.Items.Count)
+                    {
+                        gv.SelectedIndex = n; gv.ScrollIntoView(gv.Items[n]);
+                        try { (gv.ContainerFromIndex(n) as FrameworkElement)?.StartBringIntoView(); } catch { } // scorre il menu fino alla copertina
+                        return true;
+                    }
                     if (d == FocusNavigationDirection.Up || d == FocusNavigationDirection.Down) EditMove(d);
                     return true;
                 }
