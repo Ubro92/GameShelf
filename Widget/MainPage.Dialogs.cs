@@ -47,7 +47,7 @@ namespace GameShelf.Widget
         void DlgDone(ContentDialogResult r)
         {
             var t = dlgTcs;
-            dlgTcs = null; dlgCur = null; dlgPrimary = null;
+            dlgTcs = null; dlgCur = null; dlgPrimary = null; dlgContext = null;
             t?.TrySetResult(r);
             if (drawerOpen && pageStack[pageStack.Count - 1] == "dlg") CloseDrawer();
         }
@@ -56,7 +56,7 @@ namespace GameShelf.Widget
         void DlgAbandon()
         {
             var t = dlgTcs;
-            dlgTcs = null; dlgCur = null; dlgPrimary = null;
+            dlgTcs = null; dlgCur = null; dlgPrimary = null; dlgContext = null;
             t?.TrySetResult(ContentDialogResult.None);
         }
 
@@ -87,6 +87,8 @@ namespace GameShelf.Widget
         /// <summary>Elenco dei controlli da raggiungere con le frecce: uno per riga, o più se sono affiancati.</summary>
         void DlgCollect(UIElement e)
         {
+            if (e is ButtonBase bb && bb.Content is string label)
+                bb.Content = new TextBlock { Text = label, FontSize = 14, TextWrapping = TextWrapping.NoWrap }; // il testo semplice nei pulsanti del menu non si vedeva
             if (e is TextBox || e is PasswordBox || e is GridView || e is Slider || e is ButtonBase)
             {
                 var c = (Control)e;
@@ -97,6 +99,8 @@ namespace GameShelf.Widget
             if (e is StackPanel sp && sp.Orientation == Orientation.Horizontal)
             {
                 var line = sp.Children.OfType<ButtonBase>().Cast<Control>().ToList();
+                foreach (var bb2 in sp.Children.OfType<ButtonBase>().Where(x => x.Content is string))
+                    bb2.Content = new TextBlock { Text = (string)bb2.Content, FontSize = 14, TextWrapping = TextWrapping.NoWrap };
                 foreach (var c in line) DlgPaintable(c);
                 if (line.Count > 0) editLines.Add(line);
                 return;
@@ -147,6 +151,7 @@ namespace GameShelf.Widget
                 EditMove(d);
                 return true;
             }
+            if (key == VirtualKey.GamepadX && cur is GridView && dlgContext != null) { dlgContext(); return true; }
             if (key == VirtualKey.GamepadA || key == VirtualKey.Enter || key == VirtualKey.Space)
             {
                 if (cur is TextBox tb)

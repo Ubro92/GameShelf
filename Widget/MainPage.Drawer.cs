@@ -243,12 +243,28 @@ namespace GameShelf.Widget
         }
 
         /// <summary>Colori espliciti per campi di testo e pulsanti nel menu: niente fondo bianco al focus né testi che spariscono.</summary>
-        void ApplyDrawerTheme()
+        void ApplyDrawerTheme() => FillTheme(DrawerHost.Resources);
+
+        /// <summary>Stessi colori del menu per le finestre di conferma al centro.</summary>
+        void StyleDialog(ContentDialog d)
+        {
+            FillTheme(d.Resources);
+            var back = DrawerInner.Background;
+            d.Resources["ContentDialogBackground"] = back;
+            d.Resources["ContentDialogBorderBrush"] = Drawer.BorderBrush;
+            d.Background = back;
+            d.BorderBrush = Drawer.BorderBrush;
+            d.BorderThickness = new Thickness(1);
+            d.CornerRadius = new CornerRadius(8);
+            d.DefaultButton = ContentDialogButton.None; // nessun pulsante colorato: come i pulsanti del menu
+            d.RequestedTheme = ActualTheme;
+        }
+
+        void FillTheme(ResourceDictionary r)
         {
             bool light = ActualTheme == ElementTheme.Light;
             Color Rgb(byte a) => light ? Color.FromArgb(a, 0, 0, 0) : Color.FromArgb(a, 255, 255, 255);
             var fg = new SolidColorBrush(light ? Colors.Black : Colors.White);
-            var r = DrawerHost.Resources;
             void Set(string k, Brush v) => r[k] = v;
             var field = new SolidColorBrush(Rgb(0x1A));
             foreach (var k in new[] { "TextControlBackground", "TextControlBackgroundPointerOver", "TextControlBackgroundFocused", "TextControlBackgroundDisabled" })
@@ -778,7 +794,7 @@ namespace GameShelf.Widget
             var tx = new TextBlock
             {
                 Text = it.Text, FontSize = 15, VerticalAlignment = VerticalAlignment.Center,
-                TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis,
+                TextWrapping = TextWrapping.Wrap, MaxLines = string.IsNullOrEmpty(it.Sub) ? 2 : 8, TextTrimming = TextTrimming.CharacterEllipsis,
                 FontWeight = optOn ? Windows.UI.Text.FontWeights.SemiBold : Windows.UI.Text.FontWeights.Normal
             };
             if (!string.IsNullOrEmpty(it.Sub))

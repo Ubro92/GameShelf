@@ -94,6 +94,9 @@ namespace GameShelf.Helper
                     case "savetext":
                         reply = JsonConvert.SerializeObject(new { path = Ui.SaveText((string)req["name"], (string)req["text"]) });
                         break;
+                    case "saveimage":
+                        reply = JsonConvert.SerializeObject(new { path = Ui.SaveImage((string)req["name"], (string)req["data"]) });
+                        break;
                     case "savelog":
                         reply = JsonConvert.SerializeObject(new { path = Ui.SaveToDesktop((string)req["name"], (string)req["text"]) });
                         break;

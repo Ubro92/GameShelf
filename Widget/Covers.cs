@@ -33,6 +33,9 @@ namespace GameShelf.Widget
             catch { return null; }
         }
 
+        /// <summary>Scarica un'immagine (per salvarla su disco su richiesta dell'utente).</summary>
+        public static Task<byte[]> FetchAsync(string url) => DownloadAsync(url);
+
         static async Task<StorageFile> SaveAsync(StorageFolder folder, string name, byte[] bytes)
         {
             var f = await folder.CreateFileAsync(name, CreationCollisionOption.ReplaceExisting);

@@ -215,7 +215,7 @@ namespace GameShelf.Widget
             try
             {
                 // conferme sì/no (solo un testo): finestra nativa al centro; con campi da compilare resta nel menu laterale
-                if (d.Content is TextBlock || d.Content == null) return await d.ShowAsync();
+                if (d.Content is TextBlock || d.Content == null) { StyleDialog(d); return await d.ShowAsync(); }
                 return await ShowAsPanel(d, opened);
             }
             finally { modal--; }
@@ -818,5 +818,6 @@ namespace GameShelf.Widget
         bool windowActive = true;
 
         sealed class CoverChoice { public string Url; }
+        Action dlgContext; // X del controller nella finestra aperta nel menu (es. salvare l'immagine selezionata)
     }
 }

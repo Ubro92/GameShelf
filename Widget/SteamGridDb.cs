@@ -12,6 +12,7 @@ namespace GameShelf.Widget
     {
         public string Url;
         public string Thumb;
+        public string Game; // nome del gioco a cui appartiene (se la ricerca ne ha trovati più d'uno)
     }
 
     /// <summary>Client minimale per l'API v2 di steamgriddb.com (serve una chiave API gratuita).</summary>
@@ -72,7 +73,7 @@ namespace GameShelf.Widget
             return json != null && LastError == null;
         }
 
-        static List<GridImage> Parse(JObject json, int max)
+        static List<GridImage> Parse(JObject json, int max, string game = null)
         {
             var list = new List<GridImage>();
             var data = json?["data"] as JArray;
@@ -81,14 +82,16 @@ namespace GameShelf.Widget
             {
                 var url = (string)x["url"];
                 if (string.IsNullOrEmpty(url)) continue;
-                list.Add(new GridImage { Url = url, Thumb = (string)x["thumb"] ?? url });
+                list.Add(new GridImage { Url = url, Thumb = (string)x["thumb"] ?? url, Game = game });
             }
             return list;
         }
 
-        public static async Task<List<GridImage>> GridsAsync(string key, Game g, string format, int max)
+        /// <summary>Copertine del formato richiesto (solo le sue dimensioni, statiche). page: 0 = prima pagina, poi 1, 2...</summary>
+        public static async Task<List<GridImage>> GridsAsync(string key, Game g, string format, int max, int page = 0)
         {
-            var query = "?dimensions=" + Dims(format) + "&types=static&nsfw=false&humor=false";
+            var query = "?dimensions=" + Dims(format) + "&types=static&nsfw=false&humor=false" + (page > 0 ? "&page=" + page : "");
+            var all = new List<GridImage>();
 
             // Giochi Steam: ricerca diretta per appid
             if (g.Id != null && g.Id.StartsWith("steam:"))
@@ -97,12 +100,18 @@ namespace GameShelf.Widget
                 if (bySteam.Count > 0) return bySteam;
             }
 
-            // Gli altri (o appid sconosciuto): ricerca per nome
+            // Gli altri (o appid sconosciuto): ricerca per nome; i primi giochi trovati, ognuno con le sue copertine
             var search = await GetAsync(key, "search/autocomplete/" + Uri.EscapeDataString(g.Name ?? ""));
-            var first = (search?["data"] as JArray)?.FirstOrDefault();
-            var id = first?["id"];
-            if (id == null) return new List<GridImage>();
-            return Parse(await GetAsync(key, "grids/game/" + (long)id + query), max);
+            var games = (search?["data"] as JArray)?.Take(3).ToList() ?? new List<JToken>();
+            foreach (var hit in games)
+            {
+                var id = hit["id"];
+                if (id == null) continue;
+                var found = Parse(await GetAsync(key, "grids/game/" + (long)id + query), max, games.Count > 1 ? (string)hit["name"] : null);
+                all.AddRange(found);
+                if (all.Count >= max) break;
+            }
+            return all.Take(max).ToList();
         }
     }
 }

@@ -85,6 +85,27 @@ namespace GameShelf.Helper
         }
 
         /// <summary>"Salva con nome": scrive un file di testo (UTF-8) e restituisce il percorso, o null se annullato.</summary>
+        /// <summary>Salva un'immagine (base64) dove sceglie l'utente.</summary>
+        public static string SaveImage(string fileName, string base64)
+        {
+            return WithOwner(owner =>
+            {
+                string ext = Path.GetExtension(fileName ?? "").TrimStart('.').ToLowerInvariant();
+                if (ext.Length == 0) ext = "jpg";
+                using (var dlg = new SaveFileDialog
+                {
+                    Title = "Salva immagine", FileName = fileName, DefaultExt = ext,
+                    Filter = "Immagine (*." + ext + ")|*." + ext + "|Tutti i file (*.*)|*.*", OverwritePrompt = true,
+                    InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures)
+                })
+                {
+                    if (dlg.ShowDialog(owner) != DialogResult.OK) return null;
+                    File.WriteAllBytes(dlg.FileName, Convert.FromBase64String(base64 ?? ""));
+                    return dlg.FileName;
+                }
+            });
+        }
+
         public static string SaveText(string fileName, string text)
         {
             return WithOwner(owner =>
