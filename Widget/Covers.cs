@@ -124,12 +124,40 @@ namespace GameShelf.Widget
             catch { return null; }
         }
 
-        public static async Task<StorageFile> GetAsync(Game g, string format, UserData user)
+        // richieste in corso: la tessera chiede la copertina più volte (immagine, luminosità per Flare): la ricerca parte una volta sola
+        static readonly Dictionary<string, Task<StorageFile>> inflight = new Dictionary<string, Task<StorageFile>>();
+
+        /// <summary>Tempi di caricamento delle copertine (per la Diagnostica): gioco, formato, fonte, ms. Gli ultimi 60.</summary>
+        public static readonly List<string> Timings = new List<string>();
+        static void Note(Game g, string format, string source, long ms)
         {
+            lock (Timings)
+            {
+                Timings.Add(g.Name + " [" + format + "]: " + source + ", " + ms + " ms");
+                if (Timings.Count > 60) Timings.RemoveAt(0);
+            }
+        }
+
+        public static Task<StorageFile> GetAsync(Game g, string format, UserData user)
+        {
+            var key = g.Id + "|" + format;
+            lock (inflight)
+            {
+                if (inflight.TryGetValue(key, out var t)) return t;
+                t = GetCoreAsync(g, format, user);
+                inflight[key] = t;
+                t.ContinueWith(_ => { lock (inflight) inflight.Remove(key); });
+                return t;
+            }
+        }
+
+        static async Task<StorageFile> GetCoreAsync(Game g, string format, UserData user)
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
             var folder = await FolderAsync();
             var name = FileName(g, format);
 
-            if (await folder.TryGetItemAsync(name) is StorageFile cached) return cached;
+            if (await folder.TryGetItemAsync(name) is StorageFile cached) { if (sw.ElapsedMilliseconds > 150) Note(g, format, "cache", sw.ElapsedMilliseconds); return cached; }
 
             // copertina già presente sul PC (launcher Epic anteprima): la leggo tramite l'helper, senza rete (salvo scelte online dell'utente)
             var localPath = format == "horizontal" ? g.CoverWide : g.CoverTall;
@@ -139,7 +167,7 @@ namespace GameShelf.Widget
                 {
                     var r = await HelperBridge.SendAsync(new { cmd = "readimage", path = localPath });
                     var b64 = (string)r["data"];
-                    if (!string.IsNullOrEmpty(b64)) return await SaveAsync(folder, name, Convert.FromBase64String(b64));
+                    if (!string.IsNullOrEmpty(b64)) { var lf = await SaveAsync(folder, name, Convert.FromBase64String(b64)); Note(g, format, "file locale", sw.ElapsedMilliseconds); return lf; }
                 }
                 catch { /* si prosegue con la ricerca online */ }
             }
@@ -149,6 +177,7 @@ namespace GameShelf.Widget
                 return null;
 
             await gate.WaitAsync();
+            long waited = sw.ElapsedMilliseconds; // attesa in coda
             try
             {
                 var urls = new List<string>();
@@ -179,7 +208,7 @@ namespace GameShelf.Widget
                 foreach (var url in urls)
                 {
                     var bytes = await DownloadAsync(url);
-                    if (bytes != null) return await SaveAsync(folder, name, bytes);
+                    if (bytes != null) { var sf = await SaveAsync(folder, name, bytes); Note(g, format, "rete (coda " + waited + " ms)", sw.ElapsedMilliseconds); return sf; }
                 }
 
                 if (!string.IsNullOrWhiteSpace(user.SgdbKey))
@@ -188,11 +217,12 @@ namespace GameShelf.Widget
                     foreach (var img in found)
                     {
                         var bytes = await DownloadAsync(img.Url);
-                        if (bytes != null) return await SaveAsync(folder, name, bytes);
+                        if (bytes != null) { var sf = await SaveAsync(folder, name, bytes); Note(g, format, "SteamGridDB (coda " + waited + " ms)", sw.ElapsedMilliseconds); return sf; }
                     }
                 }
 
                 await folder.CreateFileAsync(name + ".m4", CreationCollisionOption.ReplaceExisting);
+                Note(g, format, "non trovata (coda " + waited + " ms)", sw.ElapsedMilliseconds);
                 return null;
             }
             catch { return null; }

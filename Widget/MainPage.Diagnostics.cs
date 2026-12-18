@@ -60,6 +60,11 @@ namespace GameShelf.Widget
             sb.AppendLine(Loc.T("DETTAGLI DELLA SCANSIONE"));
             foreach (var l in lastDiag.Count == 0 ? new List<string> { Loc.T("nessuna scansione eseguita") } : lastDiag) sb.AppendLine("  " + l);
             sb.AppendLine();
+            sb.AppendLine(Loc.T("COPERTINE (ultime lente o dalla rete)"));
+            List<string> ct; lock (Covers.Timings) ct = Covers.Timings.ToList();
+            if (ct.Count == 0) sb.AppendLine("  " + Loc.T("nessuna"));
+            foreach (var l in ct) sb.AppendLine("  " + l);
+            sb.AppendLine();
             sb.AppendLine(Loc.T("PROFILI SCHERMO (in uso: ") + profileKey + ")");
             sb.Append(ProfileLines());
             sb.AppendLine();

@@ -164,6 +164,11 @@ namespace GameShelf.Widget
                         var tag = s.Tag;
                         l.Add(DTog(s.Name, null, () => On(tag), () => Source_Click(TagItem(tag, !On(tag)), null)));
                     }
+                    l.Add(DSec(Loc.T("Scansione")));
+                    l.Add(DTog(Loc.T("Scansione avanzata"), "\uE721", () => !user.LightScan, () => { user.LightScan = !user.LightScan; _ = SaveUser(); })
+                        .WithSub(user.LightScan
+                            ? Loc.T("La scansione legge i dati forniti dai client, meno affidabile in caso di disinstallazione o in presenza di memorie esterne. Aggiornare la libreria manualmente dal menu effettua una scansione avanzata")
+                            : Loc.T("Controlla direttamente le cartelle dei giochi. Più lenta, ma verifica che esistano ancora ed elimina eventuali conflitti nella rilevazione")));
                     break;
                 case "format":
                     foreach (var f in FormatList) { var t = f.Tag; l.Add(DOpt(Loc.T(f.Name), () => user.Format == t, () => Format_Click(TagItem(t), null))); }

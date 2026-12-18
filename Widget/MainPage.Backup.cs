@@ -41,7 +41,7 @@ namespace GameShelf.Widget
             public double TileScale;
             public int GridCols, GapCPct, GapRPct;
             public string TileSort = "recent";
-            public bool BadgeAuto = true, SelSkipMenu, TileAuto, GapLink;
+            public bool BadgeAuto = true, SelSkipMenu, TileAuto, GapLink, LightScan;
             public int BadgePct = 100;
             public Dictionary<string, bool> Sources;
         }
@@ -94,7 +94,7 @@ namespace GameShelf.Widget
                 Format = user.Format, BadgeCorner = user.BadgeCorner, EffectAll = user.EffectAll, HideNames = user.HideNames, AlwaysAnimate = user.AlwaysAnimate,
                 ShowHidden = user.ShowHidden, HideScrollbar = user.HideScrollbar, TileScale = user.TileScale, GridColsAuto = user.GridColsAuto, GridCols = user.GridCols,
                 GapCAuto = user.GapCAuto, GapCPct = user.GapCPct, GapRAuto = user.GapRAuto, GapRPct = user.GapRPct,
-                TileSort = user.TileSort, BadgeAuto = user.BadgeAuto, BadgePct = user.BadgePct, SelSkipMenu = user.SelSkipMenu, TileAuto = user.TileAuto, GapLink = user.GapLink,
+                TileSort = user.TileSort, BadgeAuto = user.BadgeAuto, BadgePct = user.BadgePct, SelSkipMenu = user.SelSkipMenu, TileAuto = user.TileAuto, GapLink = user.GapLink, LightScan = user.LightScan,
                 Sources = new Dictionary<string, bool>(user.Sources)
             },
             CatSettings = new CatCfg
@@ -374,7 +374,7 @@ namespace GameShelf.Widget
                     user.GapCAuto = gn.GapCAuto; user.GapCPct = Math.Max(0, Math.Min(50, gn.GapCPct));
                     user.GapRAuto = gn.GapRAuto; user.GapRPct = Math.Max(0, Math.Min(50, gn.GapRPct));
                     user.TileSort = gn.TileSort == "alpha" ? "alpha" : "recent";
-                    user.TileAuto = gn.TileAuto; user.GapLink = gn.GapLink;
+                    user.TileAuto = gn.TileAuto; user.GapLink = gn.GapLink; user.LightScan = gn.LightScan;
                     user.BadgeAuto = gn.BadgeAuto; user.BadgePct = Math.Max(50, Math.Min(250, gn.BadgePct));
                     user.SelSkipMenu = gn.SelSkipMenu; ApplyMenuSkip();
                     if (gn.Sources != null) foreach (var kv in gn.Sources) user.Sources[kv.Key] = kv.Value;

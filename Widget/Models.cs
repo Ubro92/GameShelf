@@ -75,6 +75,7 @@ namespace GameShelf.Widget
         public bool GapRAuto = true;
         public int GapRPct = 6;
         public bool TileAuto = false;   // dimensione icone automatica: riempie la riga (solo con colonne e spaziature manuali)
+        public bool LightScan = false;  // «Scansione avanzata» spenta: si fidano i dati dei client senza aprire le cartelle dei giochi
         public bool GapLink = false;    // la spaziatura delle righe segue quella delle colonne
 
         public bool CatOn;
