@@ -189,7 +189,7 @@ namespace GameShelf.Widget
             {
                 // le miniature della ricerca precedente si rilasciano: niente immagini accumulate
                 foreach (var it in gv.Items.OfType<StackPanel>())
-                    foreach (var im in it.Children.OfType<Image>()) im.Source = null;
+                    foreach (var im in it.Children.OfType<Grid>().SelectMany(x => x.Children.OfType<Image>())) im.Source = null;
                 gv.Items.Clear();
             }
 
@@ -199,16 +199,21 @@ namespace GameShelf.Widget
                 foreach (var (thumb, url, caption) in items)
                 {
                     var cell = new StackPanel { Tag = new CoverChoice { Url = url }, Spacing = 2, Background = new SolidColorBrush(Colors.Transparent) };
-                    cell.Children.Add(new Image
+                    var img = new Image
                     {
                         Width = w, Height = h, Stretch = Stretch.UniformToFill,
                         Source = new BitmapImage(new Uri(thumb)) { DecodePixelWidth = 220 }
-                    });
+                    };
+                    // se la miniatura non si carica la cella resta visibile (grigia) invece di sparire
+                    var holder = new Grid { Width = w, Height = h, Background = new SolidColorBrush(Color.FromArgb(0x33, 0x80, 0x80, 0x80)) };
+                    holder.Children.Add(img);
+                    ((BitmapImage)img.Source).ImageFailed += (s3, e3) => holder.Children.Add(new TextBlock { Text = "!", FontSize = 18, Opacity = 0.6, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
+                    cell.Children.Add(holder);
                     if (!string.IsNullOrEmpty(caption))
                         cell.Children.Add(new TextBlock { Text = caption, FontSize = 11, Width = w, TextTrimming = TextTrimming.CharacterEllipsis });
                     gv.Items.Add(cell);
                 }
-                info.Text = gv.Items.Count == 0 ? Loc.T("Nessun risultato.") : "";
+                info.Text = gv.Items.Count == 0 ? Loc.T("Nessun risultato.") : Loc.F("{0} risultati", gv.Items.Count) + (SteamGridDb.LastInfo != null && !append ? " (" + SteamGridDb.LastInfo + ")" : "");
             }
 
             steamBtn.Click += async (s2, e2) =>

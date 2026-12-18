@@ -120,6 +120,7 @@ namespace GameShelf.Widget
             { "Altezza finestra  {0}", "Window height  {0}" },
             { "Icone predefinite", "Default size" },
             { "Fatto", "Done" },
+            { "{0} risultati", "{0} results" },
             { "Tasto destro o X: salva l'immagine su disco", "Right-click or X: save the image to disk" },
             { "Seleziona prima un'immagine.", "Select an image first." },
             { "Scarico l'immagine…", "Downloading the image…" },
