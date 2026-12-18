@@ -78,7 +78,7 @@ namespace GameShelf.Helper
                     case "scan":
                         var sources = req["sources"]?.Select(x => (string)x).ToArray() ?? new string[0];
                         var diag = new System.Collections.Generic.List<string>();
-                        var games = Scanners.ScanAll(sources, diag, req["deep"] == null || (bool)req["deep"]);
+                        var games = Scanners.ScanAll(sources, diag, req["deep"] == null || (bool)req["deep"], req["verify"] == null || (bool)req["verify"]);
                         reply = JsonConvert.SerializeObject(new { games, diag });
                         break;
                     case "launch":
@@ -93,6 +93,9 @@ namespace GameShelf.Helper
                         break;
                     case "savetext":
                         reply = JsonConvert.SerializeObject(new { path = Ui.SaveText((string)req["name"], (string)req["text"]) });
+                        break;
+                    case "saveimage":
+                        reply = JsonConvert.SerializeObject(new { path = Ui.SaveImage((string)req["name"], (string)req["data"]) });
                         break;
                     case "savelog":
                         reply = JsonConvert.SerializeObject(new { path = Ui.SaveToDesktop((string)req["name"], (string)req["text"]) });

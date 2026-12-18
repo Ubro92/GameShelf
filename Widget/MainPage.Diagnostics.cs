@@ -60,6 +60,11 @@ namespace GameShelf.Widget
             sb.AppendLine(Loc.T("DETTAGLI DELLA SCANSIONE"));
             foreach (var l in lastDiag.Count == 0 ? new List<string> { Loc.T("nessuna scansione eseguita") } : lastDiag) sb.AppendLine("  " + l);
             sb.AppendLine();
+            sb.AppendLine(Loc.T("COPERTINE (ultime lente o dalla rete)"));
+            List<string> ct; lock (Covers.Timings) ct = Covers.Timings.ToList();
+            if (ct.Count == 0) sb.AppendLine("  " + Loc.T("nessuna"));
+            foreach (var l in ct) sb.AppendLine("  " + l);
+            sb.AppendLine();
             sb.AppendLine(Loc.T("PROFILI SCHERMO (in uso: ") + profileKey + ")");
             sb.Append(ProfileLines());
             sb.AppendLine();
@@ -68,6 +73,16 @@ namespace GameShelf.Widget
             sb.AppendLine(Loc.F("  cursori: larghezza massima {0}, altezza massima {1}", winWSlider != null ? (int)winWSlider.Maximum : 0, winHSlider != null ? (int)winHSlider.Maximum : 0));
             sb.AppendLine("  " + (resizeInfo.Length == 0 ? Loc.T("nessun ridimensionamento richiesto") : resizeInfo));
             try { var d = DisplayInformation.GetForCurrentView(); sb.AppendLine(Loc.F("  schermo {0}x{1}, scala {2}%", d.ScreenWidthInRawPixels, d.ScreenHeightInRawPixels, (int)d.ResolutionScale)); } catch { }
+            sb.AppendLine();
+            sb.AppendLine(Loc.T("GRIGLIA"));
+            sb.AppendLine(Loc.F("  icone {0}% (tessera {1}x{2} px), area {3}x{4} px, padding {5:0.#}/{6:0.#} px, margine tessere {7:0.#}/{8:0.#} px",
+                Math.Round(user.TileScale * 1000) / 10.0, (int)ViewState.TileW, (int)ViewState.TileH, (int)Shelf.ActualWidth, (int)Shelf.ActualHeight,
+                Shelf.Padding.Left, Shelf.Padding.Top, gridMargin.Left * 2, gridMargin.Top * 2));
+            Columns();
+            sb.AppendLine("  colonne misurate: " + colsInfo);
+            sb.AppendLine(Loc.F("  colonne {0} ({1}; massimo possibile {2}), spazio colonne {3:0.#} px ({4}), spazio righe {5:0.#} px ({6})",
+                EffCols(), user.GridColsAuto ? "auto" : "fisse " + user.GridCols, AutoColsFor(user.TileScale),
+                lastGx, user.GapCAuto ? "auto" : user.GapCPct + "%", lastGy, user.GapRAuto ? "auto" : user.GapRPct + "%"));
             sb.AppendLine();
             sb.AppendLine(Loc.T("INPUT (premi tasti o muovi il controller: i numeri si aggiornano)"));
             sb.AppendLine(Loc.F("  Tasti ricevuti: {0} (dal controller: {1}), ultimo: {2}", keyEvents, padKeyEvents, lastKey));

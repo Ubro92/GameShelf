@@ -33,12 +33,17 @@ namespace GameShelf.Helper
     static class Scanners
     {
         static bool deepScan = true;
+        static bool verifyDirs = true; // false: si fidano i dati dei client (registro, manifest) senza aprire le cartelle dei giochi
 
-        public static List<Game> ScanAll(string[] sources, List<string> diag, bool deep = true)
+        public static List<Game> ScanAll(string[] sources, List<string> diag, bool deep = true, bool verify = true)
         {
+            verifyDirs = verify;
             var all = new List<Game>();
             markers = null; // ogni scansione riparte da zero
+            exeCache.Clear();
+            LoadExeDisk();
             deepScan = deep;
+            if (!verify) diag.Add("scansione leggera: cartelle dei giochi non verificate");
             var swAll = Stopwatch.StartNew();
             foreach (var s in sources)
             {
@@ -65,6 +70,7 @@ namespace GameShelf.Helper
                 }
                 catch (Exception ex) { diag.Add(s + ": ERRORE " + ex.GetType().Name + " - " + ex.Message); }
             }
+            SaveExeDisk();
             foreach (var kv in IconInfo.ToList()) diag.Add("icona client " + kv.Key + ": " + kv.Value);
             diag.Add("scansione " + (deep ? "completa" : "veloce") + ": " + swAll.ElapsedMilliseconds + " ms");
             return all;
@@ -246,7 +252,7 @@ namespace GameShelf.Helper
                         var item = Pick("itemId", "catalogItemId");
                         var app = Pick("artifactId", "appName") ?? item;
                         var loc = Pick("dir", "installLocation");
-                        if (!string.IsNullOrEmpty(loc) && !Directory.Exists(loc)) { diag.Add("epic:   cartella non presente, ignorato: " + loc); continue; } // il registro può contenere giochi poi disinstallati
+                        if (verifyDirs && !string.IsNullOrEmpty(loc) && !Directory.Exists(loc)) { diag.Add("epic:   cartella non presente, ignorato: " + loc); continue; } // il registro può contenere giochi poi disinstallati
                         var title = Pick("displayName", "title", "name");
                         if (title == null && item != null && localInfo.Titles.TryGetValue(item, out var cached)) title = cached; // titolo dalla cache del catalogo del launcher
                         if (title == null) diag.Add("epic:   titolo non presente nella cache del launcher: " + item + " (" + loc + ")");
@@ -642,7 +648,53 @@ namespace GameShelf.Helper
         }
 
         /// <summary>L'exe più grande: prima nella cartella stessa, se non ce ne sono nelle sottocartelle (fino a 3 livelli).</summary>
+        static readonly Dictionary<string, string> exeCache = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>Con memoria per la durata della scansione: la ricerca nelle sottocartelle di giochi grandi è lenta, non va ripetuta.</summary>
         static string BiggestExe(string dir)
+        {
+            if (dir == null) return null;
+            if (exeCache.TryGetValue(dir, out var hit)) return hit;
+            // memoria su disco: su microSD ogni cartella percorsa costa molto; basta controllare che l'exe ricordato esista ancora
+            if (exeDisk.TryGetValue(dir, out var old) && old != null && File.Exists(old)) return exeCache[dir] = old;
+            var found = BiggestExeUncached(dir);
+            if (found != null && (!exeDisk.TryGetValue(dir, out var prev) || prev != found)) { exeDisk[dir] = found; exeDirty = true; }
+            return exeCache[dir] = found;
+        }
+
+        static readonly Dictionary<string, string> exeDisk = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        static bool exeDirty, exeLoaded;
+        static string ExeDiskPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GameShelf", "exe-cache.txt");
+
+        static void LoadExeDisk()
+        {
+            if (exeLoaded) return;
+            exeLoaded = true;
+            try
+            {
+                if (!File.Exists(ExeDiskPath)) return;
+                foreach (var line in File.ReadAllLines(ExeDiskPath))
+                {
+                    int t = line.IndexOf('\t');
+                    if (t > 0 && t < line.Length - 1) exeDisk[line.Substring(0, t)] = line.Substring(t + 1);
+                }
+            }
+            catch { }
+        }
+
+        static void SaveExeDisk()
+        {
+            if (!exeDirty) return;
+            exeDirty = false;
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(ExeDiskPath));
+                File.WriteAllLines(ExeDiskPath, exeDisk.Select(kv => kv.Key + "\t" + kv.Value));
+            }
+            catch { }
+        }
+
+        static string BiggestExeUncached(string dir)
         {
             try
             {
@@ -668,15 +720,18 @@ namespace GameShelf.Helper
                     using (var k = installs.OpenSubKey(id))
                     {
                         var dir = (k?.GetValue("InstallDir") as string)?.Replace('/', '\\').TrimEnd('\\');
-                        if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir)) continue;
+                        if (string.IsNullOrEmpty(dir)) continue;
+                        if (verifyDirs && !Directory.Exists(dir)) continue;
+                        // scansione leggera: nessuna ricerca nelle cartelle; l'exe è solo quello già ricordato (se c'è)
+                        var uexe = verifyDirs ? BiggestExe(dir) : (exeDisk.TryGetValue(dir, out var kn) ? kn : null);
                         list.Add(new Game
                         {
                             Id = "ubisoft:" + id,
-                            Name = BestTitle(Path.GetFileName(dir), BiggestExe(dir)),   // il registro non ha il titolo
+                            Name = BestTitle(Path.GetFileName(dir), verifyDirs ? uexe : null),   // il registro non ha il titolo
                             Source = "ubisoft",
                             Kind = "uri",
                             Target = "uplay://launch/" + id + "/0",
-                            IconPath = BiggestExe(dir)
+                            IconPath = uexe
                         });
                     }
                 }

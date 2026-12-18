@@ -69,8 +69,9 @@ namespace GameShelf.Widget
             GettingFocus += (s, e) =>
             {
                 if (drawerOpen && !IsInside(e.NewFocusedElement, Drawer)) e.TryCancel();
+                else if (gmOpen && !IsInside(e.NewFocusedElement, GameMenuCanvas)) e.TryCancel();
             };
-            SizeChanged += (s, e) => { if (drawerOpen) SizeDrawer(); };
+            SizeChanged += (s, e) => { if (drawerOpen) SizeDrawer(); CloseGameMenu(); };
             // Pulsanti extra e rotellina del mouse per le scorciatoie (anche se l'evento è già stato gestito dal controllo sotto)
             AddHandler(PointerPressedEvent, new PointerEventHandler(Page_MousePressed), true);
             AddHandler(PointerWheelChangedEvent, new PointerEventHandler(Page_MouseWheel), true);
@@ -108,10 +109,13 @@ namespace GameShelf.Widget
             user = await Store.LoadAsync<UserData>("user.json");
             if (user.CoverFix < 2) { await Covers.PurgePortraitsAsync(); user.CoverFix = 2; await SaveUser(); }
             if (user.CatStyle == "compact") user.CatStyle = "min"; // lo stile «Compatta» non esiste più
+            if (user.CatNames) { user.CatNames = false; user.CatShowIcon = false; _ = SaveUser(); } // «Solo il nome» → icona spenta, nome acceso
+            ApplyMenuSkip();
             ApplyView();
             curCat = user.CatOn && user.CatRemember && !string.IsNullOrEmpty(user.CatLast) ? user.CatLast : "all";
             ApplyBarPos();
             ApplyBackground();
+            ApplyScrollbar();
             ApplyLanguage();
             CheckProfile();
             SizeChanged += (s2, e2) => { if (profileKey == null) return; CheckProfile(); ScheduleResize(); };
@@ -156,6 +160,7 @@ namespace GameShelf.Widget
             Log(visible ? "widget visibile" : "widget nascosto");
             if (!visible)
             {
+                CloseGameMenu();
                 if (released || scanning) return;
                 released = true;
                 Shelf.ItemsSource = null;
@@ -185,11 +190,34 @@ namespace GameShelf.Widget
             Shelf.LayoutUpdated += once;
         }
 
+        /// <summary>Conferma sì/no in una finestra al centro.</summary>
+        async Task<bool> ConfirmAsync(string title, string text, string yes)
+        {
+            var d = new ContentDialog
+            {
+                Title = title, Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap },
+                PrimaryButtonText = yes, CloseButtonText = Loc.T("Annulla"), DefaultButton = ContentDialogButton.Close
+            };
+            return await ShowModal(d) == ContentDialogResult.Primary;
+        }
+
+        /// <summary>Messaggio con un solo pulsante, al centro.</summary>
+        async Task InfoAsync(string title, string text)
+        {
+            var d = new ContentDialog { Title = title, Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap }, CloseButtonText = "OK", DefaultButton = ContentDialogButton.Close };
+            await ShowModal(d);
+        }
+
         int modal; // menu o finestre di dialogo aperti: in quel caso i tasti li gestisce XAML
-        async Task<ContentDialogResult> ShowModal(ContentDialog d)
+        async Task<ContentDialogResult> ShowModal(ContentDialog d, Action opened = null)
         {
             modal++;
-            try { return await d.ShowAsync(); }
+            try
+            {
+                // conferme sì/no (solo un testo): finestra nativa al centro; con campi da compilare resta nel menu laterale
+                if (d.Content is TextBlock || d.Content == null) { StyleDialog(d); return await d.ShowAsync(); }
+                return await ShowAsPanel(d, opened);
+            }
             finally { modal--; }
         }
 
@@ -201,6 +229,13 @@ namespace GameShelf.Widget
             for (; d != null; d = VisualTreeHelper.GetParent(d))
                 if (ReferenceEquals(d, container)) return true;
             return false;
+        }
+
+        void ApplyMenuSkip() { MenuButton.IsTabStop = !user.SelSkipMenu; }
+
+        void ScrollShelfTop()
+        {
+            try { FindScroller(Shelf)?.ChangeView(null, 0, null, true); } catch { }
         }
 
         static ScrollViewer FindScroller(DependencyObject d)
@@ -242,10 +277,11 @@ namespace GameShelf.Widget
         void Rebuild()
         {
             FixCat();
-            var list = VisibleGames()
-                .Where(InCategory)
-                .OrderByDescending(g => user.Recent.TryGetValue(g.Id, out var t) ? t : 0L)
-                .ThenBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase)
+            var sorted = VisibleGames().Where(InCategory);
+            var list = (user.TileSort == "alpha"
+                    ? sorted.OrderBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase)
+                    : sorted.OrderByDescending(g => user.Recent.TryGetValue(g.Id, out var t) ? t : 0L)
+                            .ThenBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase))
                 .Select(g =>
                 {
                     if (!vms.TryGetValue(g.Id, out var vm)) vms[g.Id] = vm = new GameVM(g);
@@ -277,13 +313,19 @@ namespace GameShelf.Widget
                 c.PointerWheelChanged += Container_Wheel;
                 c.GotFocus += (s, e) => UpdateTile(c);
                 c.LostFocus += (s, e) => UpdateTile(c);
+                // menu del gioco: clic destro o pressione lunga (tastiera e controller passano dalle scorciatoie:
+                // la loro richiesta arriva senza posizione e va ignorata)
+                c.ContextRequested += (s, e) =>
+                {
+                    e.Handled = true;
+                    if (e.TryGetPosition(c, out _)) ShowGameMenu(c);
+                };
                 c.PointerEntered += (s, e) => { st.Hover = true; UpdateTile(c); };
                 c.PointerExited += (s, e) => { st.Hover = false; UpdateTile(c); };
             }
 
             if (!a.InRecycleQueue && a.Item is GameVM vm)
             {
-                AttachMenu(c, vm);
                 _ = vm.EnsureImageAsync();
             }
             UpdateTile(c);
@@ -457,19 +499,12 @@ namespace GameShelf.Widget
             Tune(winWSlider, winWLabel, 10, 50, false);
             Tune(winHSlider, winHLabel, 10, 50, false);
 
-            var done = new Button { Content = Loc.T("Fatto"), HorizontalAlignment = HorizontalAlignment.Right };
-            done.Click += (s, e) => CloseSizePanel();
-            var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 6, 0, 0) };
-            buttons.Children.Add(done);
-
             var panel = new StackPanel { Spacing = 6 };
             if (MyWidget != null)
             {
                 panel.Children.Add(winWLabel); panel.Children.Add(winWSlider);
                 panel.Children.Add(winHLabel); panel.Children.Add(winHSlider);
             }
-            panel.Children.Add(buttons);
-            SoftFocus(done);
             panel.Margin = new Thickness(10, 6, 10, 6);
             sizeContent = panel;
         }
@@ -525,7 +560,6 @@ namespace GameShelf.Widget
             syncing = false;
         }
 
-        void CloseSizePanel() => DrawerGoBack();
 
         void SetScale(double scale)
         {
@@ -613,7 +647,7 @@ namespace GameShelf.Widget
 
         int Columns()
         {
-            double slot = ViewState.TileW + 10; // tile + margine del contenitore
+            double slot = ViewState.TileW + gridMargin.Left + gridMargin.Right; // tessera + margini del contenitore
 
             // 1) dalla larghezza del pannello
             var panel = Shelf.ItemsPanelRoot as FrameworkElement;
@@ -651,6 +685,7 @@ namespace GameShelf.Widget
 
             if (old != null && Shelf.ContainerFromItem(old) is GridViewItem oc) UpdateTile(oc);
             Shelf.ScrollIntoView(items[sel]);
+            if (sel < Math.Max(1, lastCols)) ScrollShelfTop(); // prima riga: torna in cima (ScrollIntoView lascia fuori il padding superiore)
             Shelf.UpdateLayout();
             if (Shelf.ContainerFromItem(items[sel]) is GridViewItem nc) UpdateTile(nc);
         }
@@ -678,8 +713,7 @@ namespace GameShelf.Widget
         void OpenGameMenu()
         {
             if (sel < 0 || sel >= items.Count) return;
-            if (Shelf.ContainerFromItem(items[sel]) is GridViewItem c && c.ContextFlyout != null)
-                c.ContextFlyout.ShowAt(c);
+            if (Shelf.ContainerFromItem(items[sel]) is GridViewItem c) ShowGameMenu(c);
         }
 
         /// <summary>true se il tasto è stato usato da GameShelf.</summary>
@@ -703,9 +737,12 @@ namespace GameShelf.Widget
 
             string id = ActionFor(IsPadKey(key) ? "pad" : "kb", key.ToString());
 
+            if (gmOpen) return GameMenuKey(key, id);
+
             // Menu laterale aperto: "indietro" torna indietro (dal menu principale lo chiude), "menu principale" lo chiude; il resto lo gestisce il menu
             if (drawerOpen)
             {
+                if (EditTyping(key)) return false; // si sta scrivendo in una casella
                 bool back = id == "back";
                 if (!back && id != "mainmenu")
                 {
@@ -713,7 +750,7 @@ namespace GameShelf.Widget
                     return DrawerNavKey(key);
                 }
                 if (DrawerKeyRepeat()) return true;
-                if (back) DrawerGoBack(); else CloseDrawer();
+                if (back) DrawerGoBack(); else TryCloseDrawer();
                 return true;
             }
 
@@ -749,7 +786,11 @@ namespace GameShelf.Widget
                 if (MoveSelection(dir.Value)) return true;
                 // dalla riga più vicina alla barra si passa al pulsante del menu
                 bool edgeRow = barBottom ? sel >= 0 && sel / lastCols == (items.Count - 1) / lastCols : sel >= 0 && sel < lastCols;
-                if (dir == toBar && edgeRow) { MenuButton.Focus(FocusState.Programmatic); return true; }
+                if (dir == toBar && edgeRow)
+                {
+                    if (user.SelSkipMenu) return true; // il selettore resta sulle tessere: il pulsante del menu si usa solo con mouse o tocco
+                    MenuButton.Focus(FocusState.Programmatic); return true;
+                }
                 return false;
             }
 
@@ -765,7 +806,7 @@ namespace GameShelf.Widget
         // Un clic su una zona vuota dà il focus alla libreria
         void Page_Tapped(object s, TappedRoutedEventArgs e)
         {
-            if (!drawerOpen) Shelf.Focus(FocusState.Pointer);
+            if (!drawerOpen && !gmOpen) Shelf.Focus(FocusState.Pointer);
         }
 
         void Page_PreviewKeyDown(object s, KeyRoutedEventArgs e)
@@ -776,5 +817,6 @@ namespace GameShelf.Widget
         bool windowActive = true;
 
         sealed class CoverChoice { public string Url; }
+        Action dlgContext; // X del controller nella finestra aperta nel menu (es. salvare l'immagine selezionata)
     }
 }

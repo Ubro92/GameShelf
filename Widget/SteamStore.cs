@@ -152,7 +152,19 @@ namespace GameShelf.Widget
         }
 
         /// <summary>AppID Steam del gioco con lo stesso nome (ignorando marchi, edizioni e simboli), oppure 0.</summary>
-        public static async Task<int> MatchExactAsync(string name)
+        static readonly Dictionary<string, Task<int>> matchMemo = new Dictionary<string, Task<int>>();
+
+        /// <summary>Con memoria per la sessione: la stessa ricerca non si ripete per ogni formato della copertina.</summary>
+        public static Task<int> MatchExactAsync(string name)
+        {
+            lock (matchMemo)
+            {
+                if (!matchMemo.TryGetValue(name ?? "", out var t)) matchMemo[name ?? ""] = t = MatchExactCoreAsync(name);
+                return t;
+            }
+        }
+
+        static async Task<int> MatchExactCoreAsync(string name)
         {
             var clean = Clean(name);
             var want = Norm(clean);

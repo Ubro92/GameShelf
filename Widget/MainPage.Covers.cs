@@ -29,8 +29,9 @@ namespace GameShelf.Widget
 
         async Task<bool> AskKeyAsync()
         {
-            var box = new TextBox { Header = Loc.T("Chiave API SteamGridDB"), Text = user.SgdbKey ?? "", PlaceholderText = Loc.T("incolla qui la chiave") };
-            var paste = new Button { Content = Loc.T("Incolla dagli appunti") };
+            var box = new TextBox { Text = user.SgdbKey ?? "", PlaceholderText = Loc.T("incolla qui la chiave") };
+            var label = new TextBlock { Text = Loc.T("Chiave API SteamGridDB"), FontSize = 13, Opacity = 0.8 };
+            var paste = new Button { Content = new TextBlock { Text = Loc.T("Incolla dagli appunti"), FontSize = 14 }, HorizontalAlignment = HorizontalAlignment.Stretch };
             var info = new TextBlock { FontSize = 12, Opacity = 0.7, TextWrapping = TextWrapping.Wrap };
             var note = new TextBlock
             {
@@ -39,7 +40,7 @@ namespace GameShelf.Widget
             };
             var link = new HyperlinkButton
             {
-                Content = Loc.T("Apri la pagina della chiave"),
+                Content = new TextBlock { Text = Loc.T("Apri la pagina della chiave"), FontSize = 14, TextWrapping = TextWrapping.Wrap },
                 NavigateUri = new Uri("https://www.steamgriddb.com/profile/preferences/api")
             };
 
@@ -62,7 +63,7 @@ namespace GameShelf.Widget
             };
 
             var panel = new StackPanel { Spacing = 8, MinWidth = 320 };
-            panel.Children.Add(box); panel.Children.Add(paste); panel.Children.Add(info);
+            panel.Children.Add(label); panel.Children.Add(box); panel.Children.Add(paste); panel.Children.Add(info);
             panel.Children.Add(note); panel.Children.Add(link);
 
             var dialog = new ContentDialog
@@ -85,6 +86,7 @@ namespace GameShelf.Widget
                 Status.Text = Loc.T("Verifico la chiave…");
                 bool ok = await SteamGridDb.ValidateAsync(key);
                 Status.Text = ok ? Loc.T("Chiave SteamGridDB valida") : Loc.F("SteamGridDB: {0}", SteamGridDb.LastError ?? Loc.T("chiave non accettata"));
+                await InfoAsync(Loc.T("Copertine online"), Status.Text);
                 if (!ok) return false;
             }
             vms.Clear();
@@ -111,13 +113,6 @@ namespace GameShelf.Widget
         async void SetFlip(Game g, bool on)
         {
             if (on) user.FxFlip.Add(g.Id); else user.FxFlip.Remove(g.Id);
-            await SaveUser();
-            if (vms.TryGetValue(g.Id, out var v) && Shelf.ContainerFromItem(v) is GridViewItem ci) UpdateTile(ci);
-        }
-
-        async void SetLevel(Game g, int pct)
-        {
-            if (pct == 100) user.FxLevel.Remove(g.Id); else user.FxLevel[g.Id] = pct;
             await SaveUser();
             if (vms.TryGetValue(g.Id, out var v) && Shelf.ContainerFromItem(v) is GridViewItem ci) UpdateTile(ci);
         }
@@ -154,21 +149,24 @@ namespace GameShelf.Widget
             double w = format == "horizontal" ? 150 : format == "square" ? 110 : 96;
             double h = format == "horizontal" ? 70 : format == "square" ? 110 : 144;
 
-            var box = new TextBox { Header = Loc.T("Cerca per nome o App ID Steam"), Text = g.Name ?? "" };
+            var boxLabel = new TextBlock { Text = Loc.T("Cerca per nome o App ID Steam"), FontSize = 13, Opacity = 0.8 };
+            var box = new TextBox { Text = g.Name ?? "" };
             var steamBtn = new Button { Content = "Steam" };
             var gridBtn = new Button { Content = "SteamGridDB", IsEnabled = !string.IsNullOrWhiteSpace(user.SgdbKey) };
             var fileBtn = new Button { Content = Loc.T("Sfoglia") };
             var info = new TextBlock { FontSize = 12, Opacity = 0.7, TextWrapping = TextWrapping.Wrap };
-            var gv = new GridView
-            {
-                SelectionMode = ListViewSelectionMode.Single, Height = 280,
-                XYFocusKeyboardNavigation = XYFocusKeyboardNavigationMode.Enabled
-            };
+            // Risultati: righe di pulsanti (non una GridView: dentro il menu si vedeva una sola copertina e non era selezionabile)
+            var resultsHost = new StackPanel { Spacing = 8 };
+            var cells = new List<Button>();
+            CoverChoice selected = null;
+            int perRow = Math.Max(1, (int)((Math.Min(Drawer.Width <= 0 ? 380 : Drawer.Width, 400) - 40) / (w + 14)));
 
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
             buttons.Children.Add(steamBtn); buttons.Children.Add(gridBtn); buttons.Children.Add(fileBtn);
+            var moreBtn = new Button { Content = Loc.T("Carica altri"), HorizontalAlignment = HorizontalAlignment.Stretch, IsEnabled = false };
             var panel = new StackPanel { Spacing = 8, Width = 440 };
-            panel.Children.Add(box); panel.Children.Add(buttons); panel.Children.Add(info); panel.Children.Add(gv);
+            panel.Children.Add(boxLabel); panel.Children.Add(box); panel.Children.Add(buttons); panel.Children.Add(info); panel.Children.Add(resultsHost); panel.Children.Add(moreBtn);
+            panel.Children.Add(new TextBlock { Text = Loc.T("Tasto destro o X: salva l'immagine su disco"), FontSize = 12, Opacity = 0.6, TextWrapping = TextWrapping.Wrap });
 
             var dialog = new ContentDialog
             {
@@ -179,42 +177,99 @@ namespace GameShelf.Widget
                 CloseButtonText = Loc.T("Annulla"),
                 IsPrimaryButtonEnabled = false
             };
-            gv.SelectionChanged += (s2, e2) => dialog.IsPrimaryButtonEnabled = gv.SelectedItem != null;
-
-            void Show(IEnumerable<(string url, string caption)> items)
+            void PaintCells()
             {
-                gv.Items.Clear();
-                foreach (var (url, caption) in items)
+                var sel = new SolidColorBrush(Color.FromArgb(0x77, Accent().Color.R, Accent().Color.G, Accent().Color.B));
+                foreach (var c in cells) c.Background = c.Tag == selected ? (Brush)sel : new SolidColorBrush(Colors.Transparent);
+                dialog.IsPrimaryButtonEnabled = selected != null;
+            }
+
+            Button MakeCell(string thumb, string url, string caption)
+            {
+                var choice = new CoverChoice { Url = url };
+                var img = new Image { Width = w, Height = h, Stretch = Stretch.UniformToFill, Source = new BitmapImage(new Uri(thumb)) { DecodePixelWidth = 220 } };
+                // se la miniatura non si carica la cella resta visibile (grigia, con "!")
+                var holder = new Grid { Width = w, Height = h, Background = new SolidColorBrush(Color.FromArgb(0x33, 0x80, 0x80, 0x80)) };
+                holder.Children.Add(img);
+                ((BitmapImage)img.Source).ImageFailed += (s3, e3) => holder.Children.Add(new TextBlock { Text = "!", FontSize = 18, Opacity = 0.6, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
+                var content = new StackPanel { Spacing = 2 };
+                content.Children.Add(holder);
+                if (!string.IsNullOrEmpty(caption))
+                    content.Children.Add(new TextBlock { Text = caption, FontSize = 11, Width = w, TextTrimming = TextTrimming.CharacterEllipsis });
+                var b = new Button { Tag = choice, Content = content, Padding = new Thickness(3), Background = new SolidColorBrush(Colors.Transparent), BorderThickness = new Thickness(2), UseSystemFocusVisuals = false };
+                b.Click += (s3, e3) =>
                 {
-                    var cell = new StackPanel { Tag = new CoverChoice { Url = url }, Spacing = 2 };
-                    cell.Children.Add(new Image
-                    {
-                        Width = w, Height = h, Stretch = Stretch.UniformToFill,
-                        Source = new BitmapImage(new Uri(url)) { DecodePixelWidth = 220 }
-                    });
-                    if (!string.IsNullOrEmpty(caption))
-                        cell.Children.Add(new TextBlock { Text = caption, FontSize = 11, Width = w, TextTrimming = TextTrimming.CharacterEllipsis });
-                    gv.Items.Add(cell);
+                    if (selected == choice) { DlgDone(ContentDialogResult.Primary); return; } // secondo clic / A sulla stessa: la usa
+                    selected = choice; PaintCells();
+                };
+                b.RightTapped += (s3, e3) => { selected = choice; PaintCells(); e3.Handled = true; dlgContext?.Invoke(); };
+                return b;
+            }
+
+            void Show(IEnumerable<(string thumb, string url, string caption)> items, bool append = false)
+            {
+                if (!append)
+                {
+                    // le miniature della ricerca precedente si rilasciano: niente immagini accumulate
+                    foreach (var c in cells)
+                        foreach (var im in ((StackPanel)c.Content).Children.OfType<Grid>().SelectMany(x => x.Children.OfType<Image>())) im.Source = null;
+                    cells.Clear(); selected = null;
                 }
-                info.Text = gv.Items.Count == 0 ? Loc.T("Nessun risultato.") : "";
+                foreach (var (thumb, url, caption) in items) cells.Add(MakeCell(thumb, url, caption));
+
+                foreach (var row in resultsHost.Children.OfType<StackPanel>()) row.Children.Clear();
+                resultsHost.Children.Clear();
+                for (int k = 0; k < cells.Count; k += perRow)
+                {
+                    var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+                    foreach (var c in cells.Skip(k).Take(perRow)) row.Children.Add(c);
+                    resultsHost.Children.Add(row);
+                }
+                PaintCells();
+                info.Text = cells.Count == 0 ? Loc.T("Nessun risultato.") : Loc.F("{0} risultati", cells.Count) + (SteamGridDb.LastInfo != null && !append ? " (" + SteamGridDb.LastInfo + ")" : "");
+                // i controlli nuovi vanno raggiunti anche con il controller: la pagina si ricostruisce
+                if (drawerOpen && pageStack[pageStack.Count - 1] == "dlg") RenderDrawerPage(-2);
             }
 
             steamBtn.Click += async (s2, e2) =>
             {
                 info.Text = Loc.T("Cerco su Steam…");
+                moreBtn.IsEnabled = false;
                 var hits = await SteamStore.SearchAsync(box.Text);
                 var urls = await Task.WhenAll(hits.Select(async x => await SteamStore.FirstExistingAsync(await SteamStore.CoverUrlsAsync(x.Id, format))));
-                Show(hits.Select((x, i) => (urls[i], x.Name)).Where(t => t.Item1 != null));
+                Show(hits.Select((x, i) => (urls[i], urls[i], x.Name)).Where(t => t.Item1 != null));
             };
 
-            gridBtn.Click += async (s2, e2) =>
+            int gridPage = 0;
+            async Task GridSearch(bool more)
             {
                 info.Text = Loc.T("Cerco su SteamGridDB…");
-                var found = await SteamGridDb.GridsAsync(user.SgdbKey, new Game { Id = g.Id, Name = box.Text.Trim() }, format, 24);
-                Show(found.Select(x => (x.Thumb, (string)null)));
+                moreBtn.IsEnabled = false;
+                if (!more) gridPage = 0; else gridPage++;
+                var found = await SteamGridDb.GridsAsync(user.SgdbKey, new Game { Id = g.Id, Name = box.Text.Trim() }, format, 50, gridPage);
+                Show(found.Select(x => (x.Thumb, x.Url, x.Game)), more);
+                moreBtn.IsEnabled = found.Count >= 10; // una pagina piena: probabilmente ce ne sono altre
                 if (found.Count == 0 && SteamGridDb.LastError != null) info.Text = Loc.F("SteamGridDB: {0}", SteamGridDb.LastError);
-            };
+            }
+            gridBtn.Click += async (s2, e2) => await GridSearch(false);
+            moreBtn.Click += async (s2, e2) => await GridSearch(true);
 
+            // salvare l'immagine selezionata su disco (opzionale: scegliendola va comunque in cache)
+            async Task SaveSelected()
+            {
+                var choice = selected;
+                if (choice == null) { info.Text = Loc.T("Seleziona prima un'immagine."); return; }
+                info.Text = Loc.T("Scarico l'immagine…");
+                var bytes = await Covers.FetchAsync(choice.Url);
+                if (bytes == null) { info.Text = Loc.T("Impossibile scaricare l'immagine."); return; }
+                string ext = System.IO.Path.GetExtension(new Uri(choice.Url).AbsolutePath);
+                if (string.IsNullOrEmpty(ext) || ext.Length > 5) ext = ".jpg";
+                await HideBarForDialogAsync();
+                var r = await HelperBridge.SendAsync(new { cmd = "saveimage", name = Store.Safe(g.Name ?? "copertina") + "_" + format + ext, data = Convert.ToBase64String(bytes) });
+                var path = (string)r["path"];
+                info.Text = string.IsNullOrEmpty(path) ? "" : Loc.F("Salvata in {0}", path);
+            }
+            dlgContext = async () => { try { await SaveSelected(); } catch (Exception ex) { info.Text = ex.Message; } };
             string localFile = null;
             fileBtn.Click += async (s2, e2) =>
             {
@@ -222,21 +277,21 @@ namespace GameShelf.Widget
                 {
                     info.Text = Loc.T("Scegli un'immagine nella finestra che si apre…");
                     var file = await BrowsePathAsync("image");
-                    if (!string.IsNullOrEmpty(file)) { localFile = file; dialog.Hide(); }
+                    if (!string.IsNullOrEmpty(file)) { localFile = file; DlgDone(ContentDialogResult.None); }
                     else info.Text = Loc.T("Nessun file scelto.");
                 }
                 catch (Exception ex) { info.Text = Loc.F("Impossibile aprire il file: {0}", ex.Message); }
             };
 
             // Primo elenco: SteamGridDB se c'è la chiave, altrimenti Steam
-            dialog.Opened += (s2, e2) =>
+            Action opened = () =>
             {
                 if (gridBtn.IsEnabled) gridBtn.Command = null;
                 (gridBtn.IsEnabled ? gridBtn : steamBtn).Focus(FocusState.Programmatic);
                 if (gridBtn.IsEnabled) Invoke(gridBtn); else Invoke(steamBtn);
             };
 
-            var result = await ShowModal(dialog);
+            var result = await ShowModal(dialog, opened);
 
             // La scelta finisce anche nel campo del formato in uso di Avanzate (percorso del file o indirizzo)
             var key = g.Id + "|" + format;
@@ -246,7 +301,7 @@ namespace GameShelf.Widget
                 if (!await ApplyLocalCoverAsync(g, format, localFile, errors)) { Status.Text = string.Join(" · ", errors); return; }
                 user.CoverPaths[key] = localFile;
             }
-            else if (result == ContentDialogResult.Primary && (gv.SelectedItem as FrameworkElement)?.Tag is CoverChoice chosen)
+            else if (result == ContentDialogResult.Primary && selected is CoverChoice chosen)
             {
                 await Covers.SetOverrideAsync(g, format, user, chosen.Url);
                 user.CoverPaths[key] = chosen.Url;

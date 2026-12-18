@@ -47,14 +47,41 @@ namespace GameShelf.Widget
             var xboxTask = On("xbox") ? XboxScanner.ScanAsync() : null;
 
             // ---- fase 1: scansione veloce (registro e manifest, senza ricerca sui dischi) → la mostro subito
+            // I giochi aggiunti a mano sono già in libreria (non servono scansioni). I client vanno dal più veloce al più lento, a gruppi:
+            // dopo il primo gruppo la libreria è già aggiornata, il secondo (Ubisoft, EA: cartelle grandi, spesso su microSD) arriva dopo.
+            bool verify = force || !user.LightScan;
             if (helperSources.Length > 0)
             {
+                var diagAll = new List<string>();
+                var groups = new[]
+                {
+                    helperSources.Where(x => x == "steam" || x == "epic" || x == "gog" || x == "rockstar").ToArray(),
+                    helperSources.Where(x => x == "ubisoft" || x == "ea").ToArray()
+                }.Where(x => x.Length > 0).ToList();
                 try
                 {
-                    var r = await HelperBridge.SendAsync(new { cmd = "scan", sources = helperSources, deep = false });
-                    if (r["error"] != null) throw new Exception((string)r["error"]);
-                    found.AddRange(r["games"].ToObject<List<Game>>());
-                    lastDiag = r["diag"]?.ToObject<List<string>>() ?? new List<string>();
+                    for (int gi = 0; gi < groups.Count; gi++)
+                    {
+                        var grp = groups[gi];
+                        var swG = System.Diagnostics.Stopwatch.StartNew();
+                        var r = await HelperBridge.SendAsync(new { cmd = "scan", sources = grp, deep = false, verify });
+                        if (r["error"] != null) throw new Exception((string)r["error"]);
+                        found.AddRange(r["games"].ToObject<List<Game>>());
+                        diagAll.AddRange(r["diag"]?.ToObject<List<string>>() ?? new List<string>());
+                        diagAll.Add("gruppo " + (gi + 1) + " (" + string.Join(", ", grp) + "): " + swG.ElapsedMilliseconds + " ms");
+                        if (gi < groups.Count - 1)
+                        {
+                            // mostro subito quello che c'è; per i client non ancora letti vale la cache precedente
+                            var rest = groups.Skip(gi + 1).SelectMany(x => x).ToArray();
+                            var partial = found.Concat(cache.Where(g => rest.Contains(g.Source))).ToList();
+                            ApplyKnownTitles(partial);
+                            bool partChanged = !SameIds(partial, cache);
+                            cache = partial;
+                            if (!released && partChanged) Rebuild();
+                            found = found.ToList();
+                        }
+                    }
+                    lastDiag = diagAll;
                     lastScanFailed = false;
                     // i giochi trovati in passato solo con la ricerca sui dischi restano finché la fase 2 non li conferma o li scarta
                     if (deepSources.Length > 0)
@@ -66,6 +93,7 @@ namespace GameShelf.Widget
                     lastDiag = new List<string> { Loc.F("helper non raggiungibile: {0}", ex.Message) };
                     errors.Add("helper: " + ex.Message);
                     found.AddRange(cache.Where(g => g.Source != "xbox")); // tieni la cache precedente
+                    found = found.GroupBy(g => g.Id).Select(x => x.First()).ToList();
                 }
             }
 

@@ -26,13 +26,23 @@ namespace GameShelf.Widget
             public Dictionary<string, int> FxLevel; // intensità degli effetti per gioco
         }
 
-        class CatCfg { public bool On, Names, Dots, Remember; public string Style, AllName, ManName; public List<string> Off; }
+        class CatCfg
+        {
+            public bool On, Names, Dots, Remember; public string Style, AllName, ManName; public List<string> Off;
+            public bool ShowIcon = true, ShowName = true, Arrows = true, ScaleAuto = true;
+            public int ScalePct = 100;
+            public List<string> Order;
+            public Dictionary<string, string> NameMap;
+        }
         class GenCfg
         {
             public string Format, BadgeCorner, EffectAll;
-            public bool HideNames, AlwaysAnimate, ShowHidden, GridColsAuto, GapCAuto, GapRAuto;
+            public bool HideNames, AlwaysAnimate, ShowHidden, HideScrollbar, GridColsAuto, GapCAuto, GapRAuto;
             public double TileScale;
             public int GridCols, GapCPct, GapRPct;
+            public string TileSort = "recent";
+            public bool BadgeAuto = true, SelSkipMenu, TileAuto, GapLink, LightScan;
+            public int BadgePct = 100;
             public Dictionary<string, bool> Sources;
         }
         class LookCfg { public string BarPos, BgMode, BgColor, MenuBgMode, MenuBgColor; public int BgOpacity, MenuBgOpacity; }
@@ -82,13 +92,15 @@ namespace GameShelf.Widget
             General = new GenCfg
             {
                 Format = user.Format, BadgeCorner = user.BadgeCorner, EffectAll = user.EffectAll, HideNames = user.HideNames, AlwaysAnimate = user.AlwaysAnimate,
-                ShowHidden = user.ShowHidden, TileScale = user.TileScale, GridColsAuto = user.GridColsAuto, GridCols = user.GridCols,
+                ShowHidden = user.ShowHidden, HideScrollbar = user.HideScrollbar, TileScale = user.TileScale, GridColsAuto = user.GridColsAuto, GridCols = user.GridCols,
                 GapCAuto = user.GapCAuto, GapCPct = user.GapCPct, GapRAuto = user.GapRAuto, GapRPct = user.GapRPct,
+                TileSort = user.TileSort, BadgeAuto = user.BadgeAuto, BadgePct = user.BadgePct, SelSkipMenu = user.SelSkipMenu, TileAuto = user.TileAuto, GapLink = user.GapLink, LightScan = user.LightScan,
                 Sources = new Dictionary<string, bool>(user.Sources)
             },
             CatSettings = new CatCfg
             {
-                On = user.CatOn, Names = user.CatNames, Dots = user.CatDots, Remember = user.CatRemember, Style = user.CatStyle,
+                On = user.CatOn, Names = false, Dots = user.CatDots, Remember = user.CatRemember, Style = user.CatStyle,
+                ShowIcon = user.CatShowIcon, ShowName = user.CatShowName, Arrows = user.CatArrows, ScaleAuto = user.CatScaleAuto, ScalePct = user.CatScalePct, Order = user.CatOrder.ToList(), NameMap = new Dictionary<string, string>(user.CatNameMap),
                 AllName = user.CatAllName, ManName = user.CatManName, Off = user.CatOff.ToList()
             },
             Look = new LookCfg
@@ -133,7 +145,7 @@ namespace GameShelf.Widget
                 TextWrapping = TextWrapping.Wrap, FontSize = 12, Opacity = 0.7, Margin = new Thickness(10, 12, 10, 8)
             });
             FooterButton(Loc.T("Annulla"), () => DrawerGoBack());
-            FooterButton(Loc.F("Esporta ({0})", BackupSelected(doc)), () => { var sel = new HashSet<string>(backupSel); RunAction(() => ExportBackupAsync(sel)); }, BackupSelected(doc) > 0);
+            FooterButton(Loc.F("Salva ({0})", BackupSelected(doc)), () => { var sel = new HashSet<string>(backupSel); RunAction(() => ExportBackupAsync(sel)); }, BackupSelected(doc) > 0);
         }
 
         void BuildImportPage()
@@ -142,7 +154,7 @@ namespace GameShelf.Widget
             {
                 DrawerList.Children.Add(new TextBlock
                 {
-                    Text = Loc.T("Scegli il file da importare (esportato da GameShelf, oppure un elenco di giochi in formato testo). Poi decidi cosa importare."),
+                    Text = Loc.T("Scegli il file di backup (salvato da GameShelf, oppure un elenco di giochi in formato testo). Poi decidi cosa ripristinare."),
                     TextWrapping = TextWrapping.Wrap, FontSize = 15, Margin = new Thickness(10, 12, 10, 8)
                 });
                 FooterButton(Loc.T("Annulla"), () => DrawerGoBack());
@@ -156,7 +168,7 @@ namespace GameShelf.Widget
                 TextWrapping = TextWrapping.Wrap, FontSize = 12, Opacity = 0.7, Margin = new Thickness(10, 12, 10, 8)
             });
             FooterButton(Loc.T("Annulla"), () => DrawerGoBack());
-            FooterButton(Loc.F("Importa ({0})", BackupSelected(importDoc)), () => { var sel = new HashSet<string>(backupSel); var doc = importDoc; RunAction(() => ImportBackupAsync(doc, sel)); }, BackupSelected(importDoc) > 0);
+            FooterButton(Loc.F("Ripristina ({0})", BackupSelected(importDoc)), () => { var sel = new HashSet<string>(backupSel); var doc = importDoc; RunAction(() => ImportBackupAsync(doc, sel)); }, BackupSelected(importDoc) > 0);
         }
 
         // ---------------------------------------------------- esportazione
@@ -183,9 +195,9 @@ namespace GameShelf.Widget
                 var json = JsonConvert.SerializeObject(doc, Formatting.Indented, new JsonSerializerSettings { NullValueHandling = NullValueHandling.Ignore });
                 await HideBarForDialogAsync();
                 var r = await HelperBridge.SendAsync(new { cmd = "savetext", name = "GameShelf-personalizzazioni.json", text = json });
-                Status.Text = string.IsNullOrEmpty((string)r["path"]) ? "" : Loc.F("{0} voci esportate", sel.Count);
+                Status.Text = string.IsNullOrEmpty((string)r["path"]) ? "" : Loc.F("Backup salvato: {0} voci", sel.Count);
             }
-            catch (Exception ex) { Status.Text = Loc.F("Esportazione non riuscita: {0}", ex.Message); }
+            catch (Exception ex) { Status.Text = Loc.F("Salvataggio del backup non riuscito: {0}", ex.Message); }
         }
 
         // ---------------------------------------------------- importazione
@@ -205,7 +217,7 @@ namespace GameShelf.Widget
                 foreach (var p in BackupParts) if (CountOf(doc, p.Tag) > 0) backupSel.Add(p.Tag);
                 if (drawerOpen && pageStack[pageStack.Count - 1] == "import") RenderDrawerPage(-1);
             }
-            catch (Exception ex) { Status.Text = Loc.F("Importazione non riuscita: {0}", ex.Message); }
+            catch (Exception ex) { Status.Text = Loc.F("Ripristino del backup non riuscito: {0}", ex.Message); }
         }
 
         /// <summary>Elenco in formato testo ("Nome | Percorso o URL | Argomenti", una riga per gioco): contiene solo giochi manuali.</summary>
@@ -328,7 +340,11 @@ namespace GameShelf.Widget
                 if (sel.Contains("catcfg") && d.CatSettings != null)
                 {
                     var cs = d.CatSettings;
-                    user.CatOn = cs.On; user.CatNames = cs.Names; user.CatDots = cs.Dots; user.CatRemember = cs.Remember;
+                    user.CatOn = cs.On; user.CatNames = false; user.CatDots = cs.Dots; user.CatRemember = cs.Remember;
+                    user.CatShowIcon = cs.ShowIcon && !cs.Names; user.CatShowName = cs.ShowName; user.CatArrows = cs.Arrows;
+                    user.CatScaleAuto = cs.ScaleAuto; user.CatScalePct = Math.Max(80, Math.Min(250, cs.ScalePct));
+                    user.CatOrder = cs.Order != null ? new List<string>(cs.Order) : new List<string>();
+                    user.CatNameMap = cs.NameMap != null ? new Dictionary<string, string>(cs.NameMap) : new Dictionary<string, string>();
                     user.CatStyle = cs.Style == "min" || cs.Style == "compact" ? "min" : "pills";
                     user.CatAllName = cs.AllName ?? ""; user.CatManName = cs.ManName ?? "";
                     user.CatOff = new HashSet<string>(cs.Off ?? new List<string>());
@@ -352,11 +368,15 @@ namespace GameShelf.Widget
                     if (gn.Format == "vertical" || gn.Format == "horizontal" || gn.Format == "square") user.Format = gn.Format;
                     if (gn.BadgeCorner == "tl" || gn.BadgeCorner == "tr" || gn.BadgeCorner == "bl" || gn.BadgeCorner == "br" || gn.BadgeCorner == "none") user.BadgeCorner = gn.BadgeCorner;
                     user.EffectAll = gn.EffectAll ?? "";
-                    user.HideNames = gn.HideNames; user.AlwaysAnimate = gn.AlwaysAnimate; user.ShowHidden = gn.ShowHidden;
+                    user.HideNames = gn.HideNames; user.AlwaysAnimate = gn.AlwaysAnimate; user.ShowHidden = gn.ShowHidden; user.HideScrollbar = gn.HideScrollbar; ApplyScrollbar();
                     if (gn.TileScale > 0) user.TileScale = ClampScale(gn.TileScale);
                     user.GridColsAuto = gn.GridColsAuto; user.GridCols = Math.Max(1, Math.Min(30, gn.GridCols));
                     user.GapCAuto = gn.GapCAuto; user.GapCPct = Math.Max(0, Math.Min(50, gn.GapCPct));
                     user.GapRAuto = gn.GapRAuto; user.GapRPct = Math.Max(0, Math.Min(50, gn.GapRPct));
+                    user.TileSort = gn.TileSort == "alpha" ? "alpha" : "recent";
+                    user.TileAuto = gn.TileAuto; user.GapLink = gn.GapLink; user.LightScan = gn.LightScan;
+                    user.BadgeAuto = gn.BadgeAuto; user.BadgePct = Math.Max(50, Math.Min(250, gn.BadgePct));
+                    user.SelSkipMenu = gn.SelSkipMenu; ApplyMenuSkip();
                     if (gn.Sources != null) foreach (var kv in gn.Sources) user.Sources[kv.Key] = kv.Value;
                     ApplyView();
                     foreach (var vm in vms.Values) vm.RaiseSize();
@@ -365,13 +385,13 @@ namespace GameShelf.Widget
 
                 await SaveUser();
                 Rebuild();
-                var msg = Loc.F("Importato: {0} voci", sel.Count);
+                var msg = Loc.F("Ripristinato: {0} voci", sel.Count);
                 if (added + updated > 0) msg += " · " + Loc.F("{0} giochi aggiunti, {1} aggiornati", added, updated);
                 if (skipped > 0) msg += " · " + Loc.F("{0} giochi non presenti su questo PC", skipped);
                 if (errors.Count > 0) msg += " · " + Loc.F("{0} file non letti: {1}", errors.Count, string.Join("; ", errors.Take(2)));
                 Status.Text = msg;
             }
-            catch (Exception ex) { Status.Text = Loc.F("Importazione non riuscita: {0}", ex.Message); }
+            catch (Exception ex) { Status.Text = Loc.F("Ripristino del backup non riuscito: {0}", ex.Message); }
             finally { importDoc = null; }
         }
     }

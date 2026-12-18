@@ -67,16 +67,31 @@ namespace GameShelf.Widget
 
         // Categorie (spente di base: la libreria resta com'era)
         // Griglia: colonne e spaziatura (automatiche di base; la spaziatura è in % della tessera)
+        public bool HideScrollbar;          // nasconde la barra di scorrimento della libreria (si scorre comunque)
         public bool GridColsAuto = true;
         public int GridCols = 3;
         public bool GapCAuto = true;
         public int GapCPct = 10;
         public bool GapRAuto = true;
         public int GapRPct = 6;
+        public bool TileAuto = false;   // dimensione icone automatica: riempie la riga (solo con colonne e spaziature manuali)
+        public bool LightScan = false;  // «Scansione avanzata» spenta: si fidano i dati dei client senza aprire le cartelle dei giochi
+        public bool GapLink = false;    // la spaziatura delle righe segue quella delle colonne
 
         public bool CatOn;
         public string CatStyle = "min";           // pills | compact | min
-        public bool CatNames;                    // solo il nome, senza icona del client
+        public bool CatNames;                    // vecchia opzione «solo il nome»: migrata in CatShowIcon
+        public bool CatShowIcon = true;          // barra categorie: mostra l'icona del client
+        public bool CatShowName = true;          // barra categorie: mostra il nome
+        public bool CatArrows = true;            // stile minimale: frecce precedente/successiva
+        public bool CatScaleAuto = true;         // testo e icona della barra: automatico (cresce con la finestra)
+        public int CatScalePct = 100;
+        public bool BadgeAuto = true;            // icona del client sulla tessera: dimensione automatica
+        public int BadgePct = 100;
+        public string TileSort = "recent";       // recent | alpha
+        public Dictionary<string, string> CatNameMap = new Dictionary<string, string>(); // nomi scelti per le categorie delle sorgenti (ID → nome)
+        public List<string> CatOrder = new List<string>(); // ordine delle categorie (ID); «Tutti» resta sempre prima
+        public bool SelSkipMenu;                 // il selettore con i tasti non raggiunge il pulsante del menu
         public bool CatDots = false;             // stile minimale: puntini di posizione
         public bool CatRemember = true;          // alla riapertura torna all'ultima categoria
         public string CatLast = "all";
@@ -145,6 +160,15 @@ namespace GameShelf.Widget
                     default: return 168;
                 }
             }
+        }
+
+        /// <summary>Lato dell'icona del client sulla tessera: automatico = 22 px, che crescono con tessere molto larghe; manuale = % di 22 px.</summary>
+        public static double AutoBadgePx() => Math.Max(22, Math.Round(TileW * 0.075));
+        public static double BadgePx()
+        {
+            var u = User;
+            if (u == null || u.BadgeAuto) return AutoBadgePx();
+            return Math.Max(10, Math.Round(22 * Math.Max(50, Math.Min(250, u.BadgePct)) / 100.0));
         }
 
         public static double TileW => Math.Round(BaseW * Scale);
@@ -247,7 +271,9 @@ namespace GameShelf.Widget
         public Visibility IconVisibility => ShowIcon ? Visibility.Visible : Visibility.Collapsed;
         public Visibility LetterVisibility => ShowIcon ? Visibility.Collapsed : Visibility.Visible;
         // con un'icona il badge non si ritaglia più a cerchio: l'icona si vede per intero, nella sua forma; la lettera resta nel cerchio colorato
-        public CornerRadius BadgeRadius => ShowIcon ? new CornerRadius(0) : new CornerRadius(11);
+        public CornerRadius BadgeRadius => ShowIcon ? new CornerRadius(0) : new CornerRadius(BadgeSize / 2);
+        public double BadgeSize => ViewState.BadgePx();
+        public double BadgeFont => Math.Max(8, Math.Round(BadgeSize * 0.45));
         public Brush BadgeBrush => ShowIcon ? new SolidColorBrush(Colors.Transparent)
             : (BadgeColors.TryGetValue(BadgeSrc, out var c) ? new SolidColorBrush(c) : null);
         public Visibility BadgeVisibility => (!ShowIcon && BadgeText.Length == 0) || Corner == "none" || IconMode == "none" ? Visibility.Collapsed : Visibility.Visible;
@@ -272,6 +298,7 @@ namespace GameShelf.Widget
             Raise(nameof(TileWidth));
             Raise(nameof(TileHeight));
             Raise(nameof(IconSize));
+            Raise(nameof(BadgeSize)); Raise(nameof(BadgeFont)); Raise(nameof(BadgeRadius));
         }
 
         ImageSource art, icon;

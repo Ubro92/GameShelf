@@ -95,12 +95,12 @@
                         </Grid>
 
                         <Border HorizontalAlignment="{x:Bind BadgeH}" VerticalAlignment="{x:Bind BadgeV}" Margin="5"
-                                MinWidth="22" Height="22" CornerRadius="{x:Bind BadgeRadius, Mode=OneWay}" Padding="0"
+                                MinWidth="{x:Bind BadgeSize, Mode=OneWay}" Height="{x:Bind BadgeSize, Mode=OneWay}" CornerRadius="{x:Bind BadgeRadius, Mode=OneWay}" Padding="0"
                                 Background="{x:Bind BadgeBrush, Mode=OneWay}" Visibility="{x:Bind BadgeVisibility, Mode=OneWay}">
                             <Grid>
-                                <Image Source="{x:Bind BadgeIcon, Mode=OneWay}" Width="22" Height="22" Stretch="Uniform"
+                                <Image Source="{x:Bind BadgeIcon, Mode=OneWay}" Width="{x:Bind BadgeSize, Mode=OneWay}" Height="{x:Bind BadgeSize, Mode=OneWay}" Stretch="Uniform"
                                        Visibility="{x:Bind IconVisibility, Mode=OneWay}" />
-                                <TextBlock Text="{x:Bind BadgeText}" FontSize="10" FontWeight="SemiBold" Foreground="White"
+                                <TextBlock Text="{x:Bind BadgeText}" FontSize="{x:Bind BadgeFont, Mode=OneWay}" FontWeight="SemiBold" Foreground="White"
                                            HorizontalAlignment="Center" VerticalAlignment="Center"
                                            Visibility="{x:Bind LetterVisibility, Mode=OneWay}" />
                             </Grid>
@@ -162,6 +162,12 @@
                     </Border>
                 </Grid>
             </Border>
+        </Grid>
+
+        <!-- Menu del gioco: pannelli dentro la pagina, con lo stile del menu laterale -->
+        <Grid x:Name="GameMenuHost" Grid.RowSpan="2" Visibility="Collapsed">
+            <Border x:Name="GameMenuScrim" Background="#33000000" Tapped="GameMenuScrim_Tapped" RightTapped="GameMenuScrim_RightTapped" />
+            <Canvas x:Name="GameMenuCanvas" />
         </Grid>
     </Grid>
 </Page>
