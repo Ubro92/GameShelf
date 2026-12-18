@@ -156,7 +156,7 @@ namespace GameShelf.Widget
                 EditMove(d);
                 return true;
             }
-            if (key == VirtualKey.GamepadX && cur is GridView && dlgContext != null) { dlgContext(); return true; }
+            if (key == VirtualKey.GamepadX && cur?.Tag is CoverChoice && dlgContext != null) { dlgContext(); return true; }
             if (key == VirtualKey.GamepadA || key == VirtualKey.Enter || key == VirtualKey.Space)
             {
                 if (cur is TextBox tb)
