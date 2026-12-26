@@ -78,7 +78,7 @@ namespace GameShelf.Widget
         {
             ("", "Nessuno"), ("shine", "Riflesso"), ("zoom", "Zoom lento"), ("breath", "Respiro"), ("fog", "Nebbia"),
             ("embers", "Brace"), ("flare", "Flare"), ("particles", "Particelle"), ("rain", "Pioggia"),
-            ("lightning", "Fulmini"), ("wind", "Vento"), ("snow", "Neve"), ("cherry", "Ciliegio")
+            ("lightning", "Fulmini"), ("wind", "Vento"), ("snow", "Neve"), ("cherry", "Ciliegio"), ("fireworks", "Fuochi d'artificio")
         };
         static readonly (string Tag, string Name)[] LangList = { ("it", "Italiano"), ("en", "English") };
 
@@ -96,8 +96,6 @@ namespace GameShelf.Widget
             new DItem { Kind = DK.Action, Text = t, Glyph = g, Do = a, Enabled = en, Stay = stay };
         static DItem DTog(string t, string g, Func<bool> on, Action a) => new DItem { Kind = DK.Toggle, Text = t, Glyph = g, On = on, Do = a };
         static DItem DNav(string t, string g, string page, Func<string> val = null) => new DItem { Kind = DK.Nav, Text = t, Glyph = g, Page = page, Value = val };
-        /// <summary>Riga che cicla tra i valori: A, clic e destra vanno al successivo, sinistra al precedente.</summary>
-        static DItem DCycle(string t, string g, Func<string> val, Action<int> step) => new DItem { Kind = DK.Step, Text = t, Glyph = g, StepText = val, Step = step };
         static DItem DOpt(string t, Func<bool> on, Action a) => new DItem { Kind = DK.Option, Text = t, On = on, Do = a };
 
         string PageTitle(string page)
@@ -115,18 +113,14 @@ namespace GameShelf.Widget
                 case "lang": return Loc.T("Lingua");
                 case "data": return Loc.T("Dati e backup");
                 case "diag": return Loc.T("Diagnostica");
-                case "restart": return Loc.T("Riavvia Game Bar");
-                case "profiles": return Loc.T("Profili schermo");
                 case "update": return Loc.T("Aggiornamenti");
                 case "updatedetail": return updSel == null ? Loc.T("Aggiornamenti") : VersionOf(updSel.Build) + (updSel.Beta ? " (beta)" : "");
-                case "clearcache": return Loc.T("Svuota cache");
                 case "export": return Loc.T("Salva backup");
                 case "import": return Loc.T("Ripristina backup");
                 case "edit":
                     return draft?.Existing == null ? Loc.T("Aggiungi gioco") : draft.IsManual ? Loc.T("Modifica gioco") : Loc.F("Avanzate · {0}", draft.Existing.Name);
                 case "editclient": return Loc.T("Quale client");
                 case "discard": return Loc.T("Scartare le modifiche?");
-                case "gridreset": return Loc.T("Ripristina");
                 case "dlg": return dlgCur?.Title?.ToString() ?? Loc.T("Menu");
                 default: return CatPageTitle(page) ?? Loc.T("Menu");
             }
@@ -400,18 +394,14 @@ namespace GameShelf.Widget
                 }
             }
             else if (page == "diag") BuildDiagPage();
-            else if (page == "restart") BuildRestartPage();
-            else if (page == "profiles") BuildProfilesPage();
             else if (page == "controls") BuildShortcutsPage();
             else if (page == "update") BuildUpdatePage();
             else if (page == "updatedetail") BuildUpdateDetailPage();
-            else if (page == "clearcache") BuildClearCachePage();
             else if (page == "export") BuildExportPage();
             else if (page == "import") BuildImportPage();
             else if (page == "edit") BuildEditPage();
             else if (page == "dlg") BuildDlgPage();
             else if (page == "discard") BuildDiscardPage();
-            else if (page == "gridreset") BuildGridResetPage();
             else
             {
                 foreach (var it in DrawerItems(page))
@@ -713,42 +703,6 @@ namespace GameShelf.Widget
             FooterButton(Loc.T(off ? "Attiva" : "Disattiva"), () => { DiagToggle_Click(null, null); RenderDrawerPage(0); });
         }
         Button copyBtn, saveBtn;
-
-        void BuildRestartPage()
-        {
-            DrawerList.Children.Add(new TextBlock
-            {
-                Text = Loc.T("Vuoi riavviare la Game Bar?"), TextWrapping = TextWrapping.Wrap, FontSize = 16, Margin = new Thickness(10, 12, 10, 8)
-            });
-            FooterButton(Loc.T("Annulla"), () => DrawerGoBack());
-            FooterButton(Loc.T("Riavvia"), () => { CloseDrawer(); DoRestartBar(); });
-        }
-
-        void BuildProfilesPage()
-        {
-            DrawerList.Children.Add(new TextBlock
-            {
-                Text = Loc.T("Per ogni schermo e risoluzione GameShelf ricorda la dimensione delle icone e della finestra (formato: risoluzione@scala/diagonale). Con > è indicato lo schermo in uso."),
-                TextWrapping = TextWrapping.Wrap, FontSize = 14, Opacity = 0.8, Margin = new Thickness(10, 8, 10, 8)
-            });
-            DrawerList.Children.Add(new TextBlock
-            {
-                Text = BuildProfilesText(), TextWrapping = TextWrapping.Wrap, FontSize = 12, IsTextSelectionEnabled = true,
-                FontFamily = new FontFamily("Consolas"), Margin = new Thickness(10, 0, 10, 8)
-            });
-            FooterButton(Loc.T("Chiudi"), () => DrawerGoBack());
-        }
-
-        void BuildClearCachePage()
-        {
-            DrawerList.Children.Add(new TextBlock
-            {
-                Text = Loc.T("Elimina tutte le copertine e le icone salvate. Si riscaricano quando servono. Le copertine scelte da file andranno scelte di nuovo."),
-                TextWrapping = TextWrapping.Wrap, FontSize = 15, Margin = new Thickness(10, 12, 10, 8)
-            });
-            FooterButton(Loc.T("Annulla"), () => DrawerGoBack());
-            FooterButton(Loc.T("Svuota"), () => { CloseDrawer(); DoClearCache(); });
-        }
 
         static TextBlock MakeSection(string text) => new TextBlock
         {

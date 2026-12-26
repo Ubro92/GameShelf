@@ -166,29 +166,6 @@ namespace GameShelf.Widget
             return lo / 10.0;
         }
 
-        void StepScale(int dir)
-        {
-            double p = Pct, np;
-            int cur = AutoColsFor(p / 100);
-            bool auto = user.GridColsAuto;
-            if (dir > 0)
-            {
-                double t = Math.Floor(p + 1e-9) + 1;
-                if (auto && AutoColsFor(t / 100) < cur) { double b = MaxPctFor(cur); np = p < b - 1e-9 ? b : t; }
-                else np = t;
-            }
-            else
-            {
-                double t = Math.Ceiling(p - 1e-9) - 1;
-                int more = AutoColsFor(t / 100);
-                if (auto && more > cur) { double b = MaxPctFor(more); np = p > b + 1e-9 ? b : t; }
-                else np = t;
-            }
-            SetScale(np / 100.0);
-        }
-
-        static string PctText(double p) => (Math.Abs(p - Math.Round(p)) < 0.05 ? Math.Round(p).ToString() : p.ToString("0.0")) + "%";
-
         // ------------------------------------------------------------- pagine del menu
         /// <summary>Voce con AUTO (interruttore, acceso di partenza): spento, sotto compare lo slide.</summary>
         IEnumerable<DItem> AutoSlider(string text, string glyph, Func<bool> auto, Action<bool> setAuto, int min, Func<int> max, Func<int> get, Action<int> set, Func<int> autoVal, string unit = "%")
@@ -213,17 +190,6 @@ namespace GameShelf.Widget
             _ = SaveUser();
         }
 
-        /// <summary>Conferma di «Ripristina»: tutte le voci di Icone e griglia tornano ai valori di partenza.</summary>
-        void BuildGridResetPage()
-        {
-            DrawerList.Children.Add(new TextBlock
-            {
-                Text = Loc.T("Dimensione, formato, colonne, spaziature, icona del client, barra di scorrimento e nomi tornano ai valori iniziali."),
-                TextWrapping = TextWrapping.Wrap, FontSize = 15, Margin = new Thickness(10, 12, 10, 8)
-            });
-            FooterButton(Loc.T("Annulla"), () => DrawerGoBack());
-            FooterButton(Loc.T("Ripristina"), () => { ResetGridSection(); DrawerGoBack(); });
-        }
 
         void ResetGridSection()
         {

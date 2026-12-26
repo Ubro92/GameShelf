@@ -47,7 +47,7 @@ namespace GameShelf.Widget
         bool released; // immagini rilasciate perché il widget è nascosto
 
         // Stato per-tile (mouse sopra)
-        class TileState { public bool Hover; public string Fx; public bool Flip; public double Level = 1; public bool Hooked; public int Retries; }
+        class TileState { public bool Hover; public string Fx; public bool Flip; public double Level = 1; public string Opt = ""; public bool Hooked; public int Retries; }
 
         public MainPage()
         {
@@ -372,11 +372,12 @@ namespace GameShelf.Widget
                 if (want == "flare" && (user.FxFlip.Contains(vm.G.Id) ? vm.CornerLumRight : vm.CornerLum) < 0) { _ = MeasureThenUpdate(vm, c); want = st.Fx; }
                 bool flip = user.FxFlip.Contains(vm.G.Id);
                 double level = user.FxLevel.TryGetValue(vm.G.Id, out var lv) ? lv / 100.0 : 1.0;
-                if (want != st.Fx || (want != null && (flip != st.Flip || Math.Abs(level - st.Level) > 0.001)))
+                string optKey = user.FxOpt.TryGetValue(vm.G.Id, out var ok0) ? ok0 : "";
+                if (want != st.Fx || (want != null && (flip != st.Flip || Math.Abs(level - st.Level) > 0.001 || optKey != st.Opt)))
                 {
                     if (st.Fx != null) Effects.Stop(art, host);
-                    st.Flip = flip; st.Level = level;
-                    st.Fx = want != null && Effects.Start(root, art, host, want, flip ? vm.CornerLumRight : vm.CornerLum, flip, level) ? want : null;
+                    st.Flip = flip; st.Level = level; st.Opt = optKey;
+                    st.Fx = want != null && Effects.Start(root, art, host, want, flip ? vm.CornerLumRight : vm.CornerLum, flip, level, FxOptions.Parse(optKey)) ? want : null;
                 }
             }
             if (root.FindName("TitleBar") is UIElement bar)
@@ -560,7 +561,6 @@ namespace GameShelf.Widget
             syncing = false;
         }
 
-        void CloseSizePanel() => DrawerGoBack();
 
         void SetScale(double scale)
         {

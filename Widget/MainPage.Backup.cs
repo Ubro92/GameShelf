@@ -24,6 +24,7 @@ namespace GameShelf.Widget
             public LookCfg Look;           // posizione della barra e sfondi
             public GenCfg General;         // impostazioni generali di aspetto, griglia e sorgenti
             public Dictionary<string, int> FxLevel; // intensità degli effetti per gioco
+            public Dictionary<string, string> FxOpt; // tono filmico, esposizione e colori per gioco
         }
 
         class CatCfg
@@ -71,7 +72,7 @@ namespace GameShelf.Widget
                 case "cv": case "ch": case "cs":
                     return d.CoverPaths?.Keys.Count(k => k.EndsWith("|" + FormatOfPart(tag))) ?? 0;
                 case "gif": return d.GifPaths?.Count ?? 0;
-                case "eff": return (d.Effects?.Count ?? 0) + (d.FxFlip?.Count ?? 0) + (d.FxLevel?.Count ?? 0);
+                case "eff": return (d.Effects?.Count ?? 0) + (d.FxFlip?.Count ?? 0) + (d.FxLevel?.Count ?? 0) + (d.FxOpt?.Count ?? 0);
                 case "gen": return d.General == null ? 0 : 1;
                 case "hid": return d.Hidden?.Count ?? 0;
                 case "icon": return d.IconMode?.Count ?? 0;
@@ -87,7 +88,7 @@ namespace GameShelf.Widget
         BackupDoc CurrentBackup() => new BackupDoc
         {
             Manual = user.Manual, CoverPaths = user.CoverPaths, GifPaths = user.GifPaths, GifOff = user.GifOff.ToList(),
-            Effects = user.Effects, FxLevel = user.FxLevel, Hidden = user.Hidden.ToList(), NameShown = user.NameShown.ToList(), FxFlip = user.FxFlip.ToList(), IconMode = user.IconMode, IconFile = user.IconFile, Shortcuts = user.Shortcuts,
+            Effects = user.Effects, FxLevel = user.FxLevel, FxOpt = user.FxOpt, Hidden = user.Hidden.ToList(), NameShown = user.NameShown.ToList(), FxFlip = user.FxFlip.ToList(), IconMode = user.IconMode, IconFile = user.IconFile, Shortcuts = user.Shortcuts,
             Cats = user.Cats,
             General = new GenCfg
             {
@@ -182,7 +183,7 @@ namespace GameShelf.Widget
                 var formats = new HashSet<string>(new[] { "cv", "ch", "cs" }.Where(sel.Contains).Select(FormatOfPart));
                 if (formats.Count > 0) doc.CoverPaths = full.CoverPaths.Where(kv => formats.Contains(kv.Key.Split('|').Last())).ToDictionary(kv => kv.Key, kv => kv.Value);
                 if (sel.Contains("gif")) { doc.GifPaths = full.GifPaths; doc.GifOff = full.GifOff; }
-                if (sel.Contains("eff")) { doc.Effects = full.Effects; doc.FxFlip = full.FxFlip; doc.FxLevel = full.FxLevel; }
+                if (sel.Contains("eff")) { doc.Effects = full.Effects; doc.FxFlip = full.FxFlip; doc.FxLevel = full.FxLevel; doc.FxOpt = full.FxOpt; }
                 if (sel.Contains("hid")) doc.Hidden = full.Hidden;
                 if (sel.Contains("icon")) { doc.IconMode = full.IconMode; doc.IconFile = full.IconFile; }
                 if (sel.Contains("name")) doc.NameShown = full.NameShown;
@@ -309,6 +310,7 @@ namespace GameShelf.Widget
                     foreach (var kv in d.Effects ?? new Dictionary<string, string>()) { user.Effects[Map(kv.Key)] = kv.Value; vms.Remove(Map(kv.Key)); }
                     foreach (var id in d.FxFlip ?? new List<string>()) { user.FxFlip.Add(Map(id)); vms.Remove(Map(id)); }
                     foreach (var kv in d.FxLevel ?? new Dictionary<string, int>()) { user.FxLevel[Map(kv.Key)] = Math.Max(20, Math.Min(200, kv.Value)); vms.Remove(Map(kv.Key)); }
+                    foreach (var kv in d.FxOpt ?? new Dictionary<string, string>()) { user.FxOpt[Map(kv.Key)] = kv.Value; vms.Remove(Map(kv.Key)); }
                 }
                 if (sel.Contains("hid"))
                     foreach (var id in d.Hidden ?? new List<string>()) user.Hidden.Add(Map(id));

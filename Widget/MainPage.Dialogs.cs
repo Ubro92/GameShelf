@@ -89,7 +89,7 @@ namespace GameShelf.Widget
         {
             if (e is ButtonBase bb && bb.Content is string label)
                 bb.Content = new TextBlock { Text = label, FontSize = 14, TextWrapping = TextWrapping.NoWrap }; // il testo semplice nei pulsanti del menu non si vedeva
-            if (e is TextBox || e is PasswordBox || e is GridView || e is Slider || e is ButtonBase)
+            if (e is TextBox || e is PasswordBox || e is Slider || e is ButtonBase)
             {
                 var c = (Control)e;
                 DlgPaintable(c);
@@ -131,23 +131,6 @@ namespace GameShelf.Widget
             if (dir != null)
             {
                 var d = dir.Value;
-                if (cur is GridView gv && gv.Items.Count > 0)
-                {
-                    int cols = DlgGridCols(gv), i = gv.SelectedIndex, n = i;
-                    if (i < 0) n = 0;
-                    else if (d == FocusNavigationDirection.Left) n = i - 1;
-                    else if (d == FocusNavigationDirection.Right) n = i + 1;
-                    else if (d == FocusNavigationDirection.Down) n = i + cols;
-                    else n = i - cols;
-                    if (n >= 0 && n < gv.Items.Count)
-                    {
-                        gv.SelectedIndex = n; gv.ScrollIntoView(gv.Items[n]);
-                        try { (gv.ContainerFromIndex(n) as FrameworkElement)?.StartBringIntoView(); } catch { } // scorre il menu fino alla copertina
-                        return true;
-                    }
-                    if (d == FocusNavigationDirection.Up || d == FocusNavigationDirection.Down) EditMove(d);
-                    return true;
-                }
                 if (cur is Slider sl && (d == FocusNavigationDirection.Left || d == FocusNavigationDirection.Right))
                 {
                     sl.Value = Math.Max(sl.Minimum, Math.Min(sl.Maximum, sl.Value + (d == FocusNavigationDirection.Right ? 1 : -1) * Math.Max(1, sl.StepFrequency)));
@@ -169,22 +152,11 @@ namespace GameShelf.Widget
                     else if (dlgPrimary != null && dlgPrimary.IsEnabled) InvokeButton(dlgPrimary);
                     else EditMove(FocusNavigationDirection.Down);
                 }
-                else if (cur is GridView gv)
-                {
-                    if (gv.SelectedIndex < 0 && gv.Items.Count > 0) gv.SelectedIndex = 0;
-                    else InvokeButton(dlgPrimary);
-                }
                 else if (cur is HyperlinkButton h) { try { new HyperlinkButtonAutomationPeer(h).Invoke(); } catch { } }
                 else InvokeButton(cur as Button);
                 return true;
             }
             return false;
-        }
-
-        static int DlgGridCols(GridView gv)
-        {
-            double cw = (gv.ContainerFromIndex(0) as FrameworkElement)?.ActualWidth ?? 110;
-            return Math.Max(1, (int)Math.Floor(Math.Max(1, gv.ActualWidth - 8) / Math.Max(40, cw)));
         }
     }
 }

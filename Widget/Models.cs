@@ -46,6 +46,7 @@ namespace GameShelf.Widget
         public Dictionary<string, string> CoverPaths = new Dictionary<string, string>(); // "id|formato" -> percorso dell'immagine scelta
         public Dictionary<string, string> GifPaths = new Dictionary<string, string>();   // "id" o "id|formato" -> percorso della GIF scelta
         public Dictionary<string, int> FxLevel = new Dictionary<string, int>();         // intensità dell'effetto per gioco, in % (assente = 100)
+        public Dictionary<string, string> FxOpt = new Dictionary<string, string>();      // opzioni extra dell'effetto per gioco: tono filmico, esposizione, colori di fiamme e fumo (vedi FxOptions)
         public HashSet<string> FxFlip = new HashSet<string>();                           // giochi con l'effetto invertito (specchiato in orizzontale)
         public HashSet<string> NameShown = new HashSet<string>();                       // giochi con il nome sempre visibile sulla tessera
         public HashSet<string> GifOff = new HashSet<string>();                           // giochi con le GIF disattivate (i file restano salvati)

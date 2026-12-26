@@ -13,15 +13,16 @@ namespace GameShelf.Widget
     /// Sono strati disegnati dalla scheda grafica con la composizione di Windows: la copertina non viene modificata
     /// e l'effetto esiste solo finché il gioco è selezionato.
     /// </summary>
-    static class Effects
+    static partial class Effects
     {
         static readonly Random Rng = new Random();
         static double Level = 1; // intensità dell'effetto in corso di avvio (0,5 bassa, 1 predefinita, 1,5 alta)
 
         /// <summary>Avvia l'effetto. Restituisce false se la tessera non ha ancora una dimensione.</summary>
-        public static bool Start(FrameworkElement root, FrameworkElement art, FrameworkElement host, string kind, double cornerLum = -1, bool flip = false, double level = 1)
+        public static bool Start(FrameworkElement root, FrameworkElement art, FrameworkElement host, string kind, double cornerLum = -1, bool flip = false, double level = 1, FxOptions opt = null)
         {
             Stop(art, host);
+            Opt = opt ?? new FxOptions();
             Level = Math.Max(0.2, Math.Min(2, level));
             float w = (float)host.ActualWidth, h = (float)host.ActualHeight;
             if (w < 20 || h < 20) return false;
@@ -37,7 +38,8 @@ namespace GameShelf.Widget
                 case "zoom": Zoom(c, root, art, w, h, 1.10f, 14); break;
                 case "breath": Zoom(c, root, art, w, h, 1.03f, 4); Vignette(c, layer, w, h); break;
                 case "fog": Fog(c, layer, w, h); break;
-                case "embers": Embers(c, layer, w, h); break;
+                case "embers": Embers(c, layer, w, h, Opt); break;
+                case "fireworks": Fireworks(c, layer, w, h); break;
                 case "flare": Flare(c, layer, w, h, cornerLum < 0 ? 0.4 : cornerLum); break;
                 case "particles": Particles(c, layer, w, h); break;
                 case "snow": Snow(c, layer, w, h); break;
@@ -55,7 +57,20 @@ namespace GameShelf.Widget
                 layer.CenterPoint = new Vector3(w / 2, h / 2, 0);
                 layer.Scale = new Vector3(-1, 1, 1);
             }
-            ElementCompositionPreview.SetElementChildVisual(host, layer);
+            Visual top = layer;
+            if (Opt.Tone)
+            {
+                var tone = ToneLayer(c, w, h, Opt.Exp);
+                if (tone != null)
+                {
+                    var wrap = c.CreateContainerVisual();
+                    wrap.Size = new Vector2(w, h);
+                    wrap.Children.InsertAtTop(layer);
+                    wrap.Children.InsertAtTop(tone); // fuori dallo specchio dell'"Inverti": agisce su ciò che sta sotto
+                    top = wrap;
+                }
+            }
+            ElementCompositionPreview.SetElementChildVisual(host, top);
             return true;
         }
 
@@ -329,80 +344,13 @@ namespace GameShelf.Widget
         }
 
         /// <summary>
-        /// Brace: un vero fuoco sul fondo (sequenza di 40 fotogrammi di fiamme turbolente, in ciclo perfetto, su due strati sfasati e
-        /// specchiati e semitrasparenti), con un alone rosso, fumo nero che sale, puntini dorati lenti e scintille che scoppiettano.
-        /// </summary>
-        static void Embers(Compositor c, ContainerVisual layer, float w, float h)
-        {
-            bool wide = w > h * 1.25f;
-            float hb = h * (wide ? 0.29f : 0.21f);
-
-            // bordi che si scuriscono e arrossano, alone rosso dal basso
-            Fill(c, layer, Radial(c, 0.5f, 0.45f, 0.85f, 0.85f, (0.55f, Col(0, 0, 0, 0)), (1f, Col(0.55, 10, 0, 0))), 0, 0, w, h);
-            Fill(c, layer, VGradient(c, true, (0f, Col(0.34, 150, 25, 0)), (0.45f, Col(0.22, 110, 15, 0)), (0.85f, Col(0, 60, 0, 0)), (1f, Col(0, 60, 0, 0))), 0, 0, w, h);
-
-            // fumo nero: nasce dalle fiamme, denso in basso, e sale sfumandosi (sequenza di 60 fotogrammi, 10x6)
-            Frames(c, layer, ref smokeSheet, "smoke_sheet.png", 256, 192, 10, 6, 60, w, h * 0.62f, 0, h * 0.38f, 0.85f, false, 8, 0);
-            Frames(c, layer, ref smokeSheet, "smoke_sheet.png", 256, 192, 10, 6, 60, w, h * 0.46f, 0, h * 0.54f, 0.55f, true, 9, 30);
-
-            // alone caldo: giallo al centro delle fiamme, poi rosso, che si dissolve piano salendo
-            Fill(c, layer, Radial(c, 0.5f, 1f, 0.75f, 0.62f,
-                (0f, Col(0.46, 255, 196, 70)), (0.3f, Col(0.30, 255, 130, 30)), (0.58f, Col(0.16, 225, 60, 12)), (1f, Col(0, 200, 40, 0))), 0, 0, w, h);
-
-            // fumo ai lati: colonne che salgono molto in alto e si dissolvono verso il centro (vignetta fumosa)
-            float sw = w * (wide ? 0.3f : 0.45f);
-            Frames(c, layer, ref smokeSide, "smoke_side_sheet.png", 192, 256, 10, 6, 60, sw, h * 0.92f, 0, h * 0.08f, 0.65f, false, 8, 12);
-            Frames(c, layer, ref smokeSide, "smoke_side_sheet.png", 192, 256, 10, 6, 60, sw, h * 0.92f, w - sw, h * 0.08f, 0.55f, true, 9, 40);
-
-            // fuoco: due strati sfasati e specchiati, bassi e semitrasparenti (sequenza di 40 fotogrammi, 8x5)
-            float fh = hb * 1.05f;
-            Frames(c, layer, ref fireSheet, "fire_sheet.png", 256, 128, 8, 5, 40, w, fh * 1.2f, 0, h - fh * 1.2f + fh * 0.024f, 0.38f, true, 11, 20);
-            Frames(c, layer, ref fireSheet, "fire_sheet.png", 256, 128, 8, 5, 40, w, fh, 0, h - fh + fh * 0.02f, 0.62f, false, 13, 0);
-
-            // puntini dorati che salgono piano, ogni tanto uno più grande e fievole
-            var glow = Radial(c, 0.5f, 0.5f, 0.5f, 0.5f,
-                (0f, Col(1, 255, 235, 150)), (0.35f, Col(1, 255, 200, 40)), (0.65f, Col(0.35, 255, 140, 10)), (1f, Col(0, 255, 100, 0)));
-            for (int i = 0, count = (int)Math.Round(34 * Area(w, h)); i < count; i++)
-            {
-                bool big = i % 6 == 0;
-                float size = big ? R(5, 8) : R(1.8f, 3.6f);
-                var e = c.CreateSpriteVisual();
-                e.Brush = glow;
-                e.Size = new Vector2(size, size);
-                float x = R(0, w), y = h * (1 - 0.75f * (float)Math.Pow(Rng.NextDouble(), 1.1)), rise = h * R(0.1f, 0.4f), dx = R(-12, 20), peak = big ? 0.4f : 0.9f, phase = R(0, 1);
-                double secs = R(5, 11);
-                e.StartAnimation("Offset.Y", Loop(c, secs, phase, (0f, y), (1f, y - rise)));
-                e.StartAnimation("Offset.X", Loop(c, secs, phase, (0f, x), (1f, x + dx)));
-                e.StartAnimation("Opacity", Loop(c, secs, phase, (0f, 0), (0.15f, peak), (0.4f, peak * 0.5f), (0.6f, peak), (1f, 0)));
-                layer.Children.InsertAtTop(e);
-            }
-
-            // scintille: lanci brevi e veloci che partono dalle fiamme, salgono ad arco e si spengono, a raffiche irregolari
-            var spark = VGradient(c, false, (0f, Col(1, 255, 250, 215)), (0.35f, Col(1, 255, 200, 90)), (1f, Col(0, 255, 110, 20)));
-            for (int i = 0, count = (int)Math.Round(10 * Area(w, h)); i < count; i++)
-            {
-                float len = R(4, 9), th = R(1.1f, 2);
-                var e = c.CreateSpriteVisual();
-                e.Brush = spark;
-                e.Size = new Vector2(th, len);
-                e.CenterPoint = new Vector3(th / 2, len / 2, 0);
-                float x0 = R(w * 0.05f, w * 0.95f), y0 = h - R(0, hb * 0.55f), up = h * R(0.14f, 0.4f), dx = R(-w * 0.22f, w * 0.22f), phase = R(0, 1);
-                double period = R(2.2f, 6.5f);
-                e.RotationAngleInDegrees = (float)(Math.Atan2(dx, up) * 180 / Math.PI);
-                e.StartAnimation("Offset.X", Loop(c, period, phase, (0f, x0), (0.06f, x0 + dx * 0.55f), (0.17f, x0 + dx), (1f, x0 + dx)));
-                e.StartAnimation("Offset.Y", Loop(c, period, phase, (0f, y0), (0.06f, y0 - up), (0.17f, y0 - up * 0.62f), (1f, y0 - up * 0.62f)));
-                e.StartAnimation("Opacity", Loop(c, period, phase, (0f, 0), (0.005f, 1), (0.07f, 1), (0.1f, 0.3f), (0.12f, 1), (0.17f, 0), (1f, 0)));
-                layer.Children.InsertAtTop(e);
-            }
-        }
-
-        /// <summary>
         /// Sequenza di fotogrammi: l'immagine è una griglia di fotogrammi; lo strato ne mostra uno alla volta spostando la griglia a scatti.
         /// Ogni fotogramma ha 4 px di bordo ripetuto e lo strato mostra solo la parte interna: così il filtro non prende nulla dal fotogramma
         /// vicino (niente righe). Dall'ultimo si torna al primo senza stacco (il rumore è costruito in ciclo).
         /// </summary>
         static void Frames(Compositor c, ContainerVisual layer, ref LoadedImageSurface cache, string file, int fw, int fhh, int cols, int rows, int n,
-                           float w, float h, float x, float y, float opacity, bool flip, double fps, int start)
+                           float w, float h, float x, float y, float opacity, bool flip, double fps, int start,
+                           Func<CompositionSurfaceBrush, CompositionBrush> wrap = null)
         {
             const int Pad = 4;
             float cw = fw + 2 * Pad, ch = fhh + 2 * Pad;
@@ -415,7 +363,8 @@ namespace GameShelf.Widget
             if (flip) { holder.CenterPoint = new Vector3(w / 2, 0, 0); holder.Scale = new Vector3(-1, 1, 1); }
 
             var sheet = c.CreateSpriteVisual();
-            sheet.Brush = Surface(c, ref cache, file);
+            var sb = Surface(c, ref cache, file);
+            sheet.Brush = wrap != null ? wrap(sb) : sb;
             sheet.Size = new Vector2(cols * cw / fw * w, rows * ch / fhh * h);
             holder.Children.InsertAtTop(sheet);
 

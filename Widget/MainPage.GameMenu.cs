@@ -22,7 +22,7 @@ namespace GameShelf.Widget
 
         bool gmOpen, gmLevelDirty;
         GameVM gmVm;
-        string gmSub;                       // null | "fx" | "cat"
+        string gmSub;                       // null | "fx" | "cat" | "fire" | "smoke" (le ultime due sono pagine dentro "fx")
         Rect gmTile;                        // la tessera, nelle coordinate della pagina: il menu si appoggia a un suo lato
         DateTime gmOpened;
         readonly List<Control> gmMain = new List<Control>();
@@ -73,6 +73,13 @@ namespace GameShelf.Widget
 
         void CloseGameSub()
         {
+            if (gmSub == "fire" || gmSub == "smoke") // si torna alla pagina dell'effetto, sulla voce da cui si era entrati
+            {
+                gmSubKey = gmSub == "fire" ? "colfire" : "colsmoke";
+                gmSub = "fx"; gmSubScroll = null;
+                RenderGameMenu();
+                return;
+            }
             gmKey = gmSub; // si torna sulla voce da cui si era entrati
             gmSub = null; gmSubKey = null; gmSubScroll = null;
             RenderGameMenu();
@@ -180,12 +187,14 @@ namespace GameShelf.Widget
                 var shell = new Grid();
                 shell.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
                 shell.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-                var head = GameSubHeader(gmSub == "fx" ? Loc.T("Effetto") : Loc.T("Categorie"));
+                var head = GameSubHeader(gmSub == "fx" ? Loc.T("Effetto") : gmSub == "fire" ? Loc.T("Colore fiamme") : gmSub == "smoke" ? Loc.T("Colore fumo") : Loc.T("Categorie"));
                 shell.Children.Add(head);
                 Grid.SetRow(inner, 1);
                 shell.Children.Add(inner);
                 main.Panel.Child = shell;
-                if (gmSub == "fx") BuildEffectSub(main.List, g); else BuildCategorySub(main.List, g);
+                if (gmSub == "fx") BuildEffectSub(main.List, g);
+                else if (gmSub == "fire" || gmSub == "smoke") BuildColorSub(main.List, g, gmSub);
+                else BuildCategorySub(main.List, g);
             }
             else {
             GameMenuRow(gmMain, main.List, "play", Loc.T("Avvia"), "", () => GameAction(async () => await LaunchAsync(vm)));
@@ -222,6 +231,7 @@ namespace GameShelf.Widget
             var key = gmSub == null ? gmKey : gmSubKey;
             var want = active.FirstOrDefault(c => (string)c.Tag == key)
                        ?? (gmSub == "fx" ? active.FirstOrDefault(c => (string)c.Tag == "fx:" + CurrentEffect(g)) : null)
+                       ?? (gmSub == "fire" || gmSub == "smoke" ? active.FirstOrDefault(c => (string)c.Tag == gmSub + ":" + ColorKeyOf(g, gmSub)) : null)
                        ?? active.FirstOrDefault();
             foreach (var c in gmMain.Concat(gmSubItems)) if (c != want) gmPaint[c](false);
             SelectGameRow(want);
@@ -321,11 +331,143 @@ namespace GameShelf.Widget
             gmPaint[slider] = on => frame.Background = new SolidColorBrush(on ? Color.FromArgb(0x44, 0x80, 0x80, 0x80) : Colors.Transparent);
             gmSubItems.Add(slider);
 
+            // esposizione: vale solo con il tono filmico acceso (spenta, la barra resta ma è smorzata)
+            var fo = OptOf(g);
+            var etitle = new TextBlock { Text = Loc.T("Esposizione") + "  " + fo.Exp + "%", FontSize = 13, Margin = new Thickness(8, 2, 8, 0) };
+            var eslider = new Slider
+            {
+                Minimum = 30, Maximum = 200, StepFrequency = 2, Value = fo.Exp, IsThumbToolTipEnabled = false,
+                Margin = new Thickness(8, 0, 8, 0), UseSystemFocusVisuals = false
+            };
+            var ebox = new StackPanel { Opacity = fo.Tone ? 1 : 0.5 };
+            ebox.Children.Add(etitle); ebox.Children.Add(eslider);
+            var eframe = new Border { Child = ebox, CornerRadius = new CornerRadius(6), Padding = new Thickness(0, 4, 0, 0) };
+            list.Children.Add(eframe);
+            eslider.Tag = "exposure";
+            eslider.ValueChanged += (s, e) =>
+            {
+                int v = (int)Math.Round(e.NewValue);
+                var o = OptOf(g); o.Exp = v;
+                SaveOpt(g, o);
+                etitle.Text = Loc.T("Esposizione") + "  " + v + "%";
+            };
+            gmPaint[eslider] = on => eframe.Background = new SolidColorBrush(on ? Color.FromArgb(0x44, 0x80, 0x80, 0x80) : Colors.Transparent);
+            gmSubItems.Add(eslider);
+
             GameMenuRow(gmSubItems, list, "flip", Loc.T("Inverti"), null, () =>
             {
                 SetFlip(g, !user.FxFlip.Contains(g.Id));
                 RenderGameMenu();
             }, sw: user.FxFlip.Contains(g.Id));
+
+            GameMenuRow(gmSubItems, list, "tone", Loc.T("Tono filmico"), null, () =>
+            {
+                var o = OptOf(g); o.Tone = !o.Tone;
+                SaveOpt(g, o);
+                RenderGameMenu();
+            }, sw: fo.Tone);
+
+            if (EffectFor(g.Id) == "embers") // colori di fiamme e fumo: solo per la Brace
+            {
+                list.Children.Add(EditSeparator());
+                GameMenuRow(gmSubItems, list, "colfire", Loc.T("Colore fiamme"), null, () => OpenGameSub("fire"), chevron: true);
+                GameMenuRow(gmSubItems, list, "colsmoke", Loc.T("Colore fumo"), null, () => OpenGameSub("smoke"), chevron: true);
+            }
+        }
+
+        FxOptions OptOf(Game g) => FxOptions.Parse(user.FxOpt.TryGetValue(g.Id, out var s) ? s : "");
+
+        /// <summary>Memorizza le opzioni dell'effetto (si salvano alla chiusura del menu) e aggiorna subito la tessera.</summary>
+        void SaveOpt(Game g, FxOptions o)
+        {
+            var t = o.ToString();
+            if (t.Length == 0) user.FxOpt.Remove(g.Id); else user.FxOpt[g.Id] = t;
+            gmLevelDirty = true;
+            if (vms.TryGetValue(g.Id, out var vm) && Shelf.ContainerFromItem(vm) is GridViewItem ci) UpdateTile(ci);
+        }
+
+        /// <summary>Voce scelta di una pagina colore: l'id predefinito, oppure "custom" se è un colore libero.</summary>
+        string ColorKeyOf(Game g, string sub)
+        {
+            var o = OptOf(g);
+            var v = sub == "fire" ? o.Fire : o.Smoke;
+            return FxOptions.IsHex(v) ? "custom" : v;
+        }
+
+        static readonly string[] FireColors = { "fire", "blue", "ice", "green", "violet" };
+        static readonly string[] FireNames = { "Fuoco", "Blu", "Ghiaccio", "Verde", "Viola" };
+
+        void BuildColorSub(StackPanel list, Game g, string sub)
+        {
+            bool fire = sub == "fire";
+            string cur = ColorKeyOf(g, sub);
+            string[] keys = fire ? FireColors : new[] { "soot", "flame" };
+            string[] names = fire ? FireNames : new[] { "Soot", "Come le fiamme" };
+            for (int i = 0; i < keys.Length; i++)
+            {
+                var k = keys[i];
+                GameMenuRow(gmSubItems, list, sub + ":" + k, Loc.T(names[i]), null, () =>
+                {
+                    var o = OptOf(g);
+                    if (fire) o.Fire = k; else o.Smoke = k;
+                    SaveOpt(g, o);
+                    RenderGameMenu();
+                }, check: cur == k);
+            }
+            GameMenuRow(gmSubItems, list, sub + ":custom", Loc.T("Personalizzato…"), null, () => GameAction(async () =>
+            {
+                var o = OptOf(g);
+                var hex = await PickColorAsync(Loc.T(fire ? "Colore fiamme" : "Colore fumo"), FxOptions.IsHex(fire ? o.Fire : o.Smoke) ? (fire ? o.Fire : o.Smoke) : (fire ? "#FF6A00" : "#5A5A64"));
+                if (hex == null) return;
+                if (fire) o.Fire = hex; else o.Smoke = hex;
+                SaveOpt(g, o);
+                gmLevelDirty = false;
+                await SaveUser();
+            }), check: cur == "custom");
+        }
+
+        /// <summary>Finestra per un colore libero: alcune tinte pronte e il codice esadecimale (#RRGGBB). Restituisce il codice, o null se si annulla.</summary>
+        async Task<string> PickColorAsync(string title, string initial)
+        {
+            var tb = new TextBox { Text = initial ?? "#FF6A00", MaxLength = 7, MinWidth = 320 };
+            var preview = new Border { Height = 28, CornerRadius = new CornerRadius(6) };
+            Action refresh = () =>
+            {
+                Color c;
+                preview.Background = new SolidColorBrush(FxOptions.TryHex(NormHex(tb.Text), out c) ? c : Colors.Transparent);
+            };
+            tb.TextChanged += (s, e) => refresh();
+            var swatches = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+            foreach (var hx in new[] { "#FF6A00", "#FF2A2A", "#FFC21A", "#22D36B", "#19C3FF", "#3366FF", "#A64DFF", "#FF4DB8" })
+            {
+                var code = hx;
+                Color c;
+                FxOptions.TryHex(code, out c);
+                var b = new Button { Width = 34, Height = 34, Padding = new Thickness(0), Background = new SolidColorBrush(c), CornerRadius = new CornerRadius(6) };
+                b.Click += (s, e) => tb.Text = code;
+                swatches.Children.Add(b);
+            }
+            var panel = new StackPanel { Spacing = 8 };
+            panel.Children.Add(swatches);
+            panel.Children.Add(tb);
+            panel.Children.Add(preview);
+            refresh();
+            var d = new ContentDialog
+            {
+                Title = title, Content = panel, PrimaryButtonText = Loc.T("Salva"), CloseButtonText = Loc.T("Annulla"),
+                DefaultButton = ContentDialogButton.Primary
+            };
+            if (await ShowModal(d) != ContentDialogResult.Primary) return null;
+            Color ok;
+            var h = NormHex(tb.Text);
+            return FxOptions.TryHex(h, out ok) ? h : null;
+        }
+
+        static string NormHex(string t)
+        {
+            t = (t ?? "").Trim().ToUpperInvariant();
+            if (t.Length == 6) t = "#" + t;
+            return t;
         }
 
         void BuildCategorySub(StackPanel list, Game g)
@@ -412,6 +554,7 @@ namespace GameShelf.Widget
                 }
                 else if (cur is Slider sl) sl.Value += dir == FocusNavigationDirection.Right ? 5 : -5;
                 else if (dir == FocusNavigationDirection.Left) { if (gmSub != null) CloseGameSub(); }
+                else if (gmSub == "fx" && (gmSubKey == "colfire" || gmSubKey == "colsmoke")) OpenGameSub(gmSubKey == "colfire" ? "fire" : "smoke");
                 else if (gmSub == null && (gmKey == "fx" || gmKey == "cat")) OpenGameSub(gmKey);
                 return true;
             }

@@ -445,19 +445,6 @@ namespace GameShelf.Widget
             RenderDrawerPage(-1);
         }
 
-        void RenameBaseCat(bool all) => RunAction(async () =>
-        {
-            var n = await AskNameAsync(all ? Loc.T("Nome della categoria con tutti i giochi") : Loc.T("Nome della categoria dei giochi aggiunti a mano"),
-                all ? CatAllName() : CatManName(), true);
-            if (n != null)
-            {
-                if (all) user.CatAllName = n; else user.CatManName = n;
-                await SaveUser();
-                Rebuild();
-            }
-            ReopenDrawer("cats");
-        });
-
         void NewCat() => RunAction(async () =>
         {
             var n = await AskNameAsync(Loc.T("Nuova categoria"), "");

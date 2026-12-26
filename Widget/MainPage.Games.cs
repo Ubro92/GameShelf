@@ -67,7 +67,7 @@ namespace GameShelf.Widget
             await RemoveGifsAsync(id);
             foreach (var k in user.CoverPaths.Keys.Where(x => KeyOf(x, id)).ToList()) user.CoverPaths.Remove(k);
             user.IconMode.Remove(id); user.IconFile.Remove(id);
-            user.NameShown.Remove(id); user.FxFlip.Remove(id); user.FxLevel.Remove(id);
+            user.NameShown.Remove(id); user.FxFlip.Remove(id); user.FxLevel.Remove(id); user.FxOpt.Remove(id);
             await Store.DeleteBadgeIconAsync(id);
         }
 
