@@ -331,41 +331,11 @@ namespace GameShelf.Widget
             gmPaint[slider] = on => frame.Background = new SolidColorBrush(on ? Color.FromArgb(0x44, 0x80, 0x80, 0x80) : Colors.Transparent);
             gmSubItems.Add(slider);
 
-            // esposizione: vale solo con il tono filmico acceso (spenta, la barra resta ma è smorzata)
-            var fo = OptOf(g);
-            var etitle = new TextBlock { Text = Loc.T("Esposizione") + "  " + fo.Exp + "%", FontSize = 13, Margin = new Thickness(8, 2, 8, 0) };
-            var eslider = new Slider
-            {
-                Minimum = 30, Maximum = 200, StepFrequency = 2, Value = fo.Exp, IsThumbToolTipEnabled = false,
-                Margin = new Thickness(8, 0, 8, 0), UseSystemFocusVisuals = false
-            };
-            var ebox = new StackPanel { Opacity = fo.Tone ? 1 : 0.5 };
-            ebox.Children.Add(etitle); ebox.Children.Add(eslider);
-            var eframe = new Border { Child = ebox, CornerRadius = new CornerRadius(6), Padding = new Thickness(0, 4, 0, 0) };
-            list.Children.Add(eframe);
-            eslider.Tag = "exposure";
-            eslider.ValueChanged += (s, e) =>
-            {
-                int v = (int)Math.Round(e.NewValue);
-                var o = OptOf(g); o.Exp = v;
-                SaveOpt(g, o);
-                etitle.Text = Loc.T("Esposizione") + "  " + v + "%";
-            };
-            gmPaint[eslider] = on => eframe.Background = new SolidColorBrush(on ? Color.FromArgb(0x44, 0x80, 0x80, 0x80) : Colors.Transparent);
-            gmSubItems.Add(eslider);
-
             GameMenuRow(gmSubItems, list, "flip", Loc.T("Inverti"), null, () =>
             {
                 SetFlip(g, !user.FxFlip.Contains(g.Id));
                 RenderGameMenu();
             }, sw: user.FxFlip.Contains(g.Id));
-
-            GameMenuRow(gmSubItems, list, "tone", Loc.T("Tono filmico"), null, () =>
-            {
-                var o = OptOf(g); o.Tone = !o.Tone;
-                SaveOpt(g, o);
-                RenderGameMenu();
-            }, sw: fo.Tone);
 
             if (EffectFor(g.Id) == "embers") // colori di fiamme e fumo: solo per la Brace
             {

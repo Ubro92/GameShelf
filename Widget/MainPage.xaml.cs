@@ -378,6 +378,7 @@ namespace GameShelf.Widget
                     if (st.Fx != null) Effects.Stop(art, host);
                     st.Flip = flip; st.Level = level; st.Opt = optKey;
                     st.Fx = want != null && Effects.Start(root, art, host, want, flip ? vm.CornerLumRight : vm.CornerLum, flip, level, FxOptions.Parse(optKey)) ? want : null;
+                    foreach (var note in Effects.TakeNotes()) Log("effetti: " + note);
                 }
             }
             if (root.FindName("TitleBar") is UIElement bar)

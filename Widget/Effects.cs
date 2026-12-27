@@ -57,20 +57,7 @@ namespace GameShelf.Widget
                 layer.CenterPoint = new Vector3(w / 2, h / 2, 0);
                 layer.Scale = new Vector3(-1, 1, 1);
             }
-            Visual top = layer;
-            if (Opt.Tone)
-            {
-                var tone = ToneLayer(c, w, h, Opt.Exp);
-                if (tone != null)
-                {
-                    var wrap = c.CreateContainerVisual();
-                    wrap.Size = new Vector2(w, h);
-                    wrap.Children.InsertAtTop(layer);
-                    wrap.Children.InsertAtTop(tone); // fuori dallo specchio dell'"Inverti": agisce su ciò che sta sotto
-                    top = wrap;
-                }
-            }
-            ElementCompositionPreview.SetElementChildVisual(host, top);
+            ElementCompositionPreview.SetElementChildVisual(host, layer);
             return true;
         }
 

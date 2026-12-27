@@ -2,21 +2,17 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Numerics;
-using Microsoft.Graphics.Canvas;
-using Microsoft.Graphics.Canvas.Effects;
 using Windows.UI;
 using Windows.UI.Composition;
 
 namespace GameShelf.Widget
 {
     /// <summary>
-    /// Opzioni extra di un effetto per gioco: tono filmico (con esposizione) e colori di fiamme e fumo della Brace.
-    /// Si salvano come testo compatto ("t=1;e=86;f=blue;s=#aabbcc"); i valori predefiniti non si scrivono.
+    /// Opzioni extra di un effetto per gioco: colori di fiamme e fumo della Brace.
+    /// Si salvano come testo compatto ("f=blue;s=#aabbcc"); i valori predefiniti non si scrivono.
     /// </summary>
     sealed class FxOptions
     {
-        public bool Tone;
-        public int Exp = 86;            // esposizione in % (86 = neutra per il tono filmico)
         public string Fire = "fire";    // fire | blue | ice | green | violet | #RRGGBB
         public string Smoke = "soot";   // soot | flame (come le fiamme) | #RRGGBB
 
@@ -29,9 +25,7 @@ namespace GameShelf.Widget
                 int i = part.IndexOf('=');
                 if (i < 1) continue;
                 string k = part.Substring(0, i), v = part.Substring(i + 1);
-                if (k == "t") o.Tone = v == "1";
-                else if (k == "e") { int e; if (int.TryParse(v, out e)) o.Exp = Math.Max(30, Math.Min(200, e)); }
-                else if (k == "f" && v.Length > 0) o.Fire = v;
+                if (k == "f" && v.Length > 0) o.Fire = v;
                 else if (k == "s" && v.Length > 0) o.Smoke = v;
             }
             return o;
@@ -40,8 +34,6 @@ namespace GameShelf.Widget
         public override string ToString()
         {
             var l = new List<string>();
-            if (Tone) l.Add("t=1");
-            if (Exp != 86) l.Add("e=" + Exp);
             if (Fire != "fire") l.Add("f=" + Fire);
             if (Smoke != "soot") l.Add("s=" + Smoke);
             return string.Join(";", l);
@@ -63,6 +55,12 @@ namespace GameShelf.Widget
     static partial class Effects
     {
         static FxOptions Opt = new FxOptions();
+
+        // messaggi sulla riuscita o sul fallimento delle parti nuove della Brace: finiscono nella Diagnostica del widget
+        static readonly System.Collections.Generic.List<string> Notes = new System.Collections.Generic.List<string>();
+        static void Note(string text) { lock (Notes) { if (Notes.Count < 30) Notes.Add(text); } }
+        static void Fail(string where, Exception ex) => Note(where + ": " + ex.GetType().Name + " " + ex.Message.Replace('\r', ' ').Replace('\n', ' '));
+        public static string[] TakeNotes() { lock (Notes) { var a = Notes.ToArray(); Notes.Clear(); return a; } }
 
         // ------------------------------------------------------------------ colore
 
@@ -91,99 +89,6 @@ namespace GameShelf.Widget
             Color c;
             if (FxOptions.TryHex(mode, out c)) return ToLin(c);
             return null; // fuoco
-        }
-
-        static readonly double[][] FireStops =
-        {
-            new[] { 0, .05, .001, .002 }, new[] { .25, .74, .006, .007 }, new[] { .5, 1, .095, .003 },
-            new[] { .72, 1, .6, .016 }, new[] { .86, 1, .95, .48 }, new[] { 1, .28, .72, 1 }
-        };
-
-        /// <summary>Rampa di calore: da 0 (spento) a 1 (nucleo) restituisce il colore lineare.</summary>
-        static double[] Ramp(string mode, double t)
-        {
-            double[][] st = FireStops;
-            var a = Accent(mode);
-            if (a != null)
-            {
-                var wh = new[] { 1.0, 1, 1 };
-                var m = Mul(a, 1);
-                st = new[]
-                {
-                    Cat(0, Mul(a, .12)), Cat(.2, Mul(a, .75)), Cat(.5, m), Cat(.75, Mix(a, wh, .3)), Cat(1, Mix(a, wh, .75))
-                };
-            }
-            t = Math.Max(0, Math.Min(1, t));
-            for (int i = 1; i < st.Length; i++)
-                if (t <= st[i][0])
-                {
-                    double u = (t - st[i - 1][0]) / Math.Max(1e-6, st[i][0] - st[i - 1][0]);
-                    return Mix(new[] { st[i - 1][1], st[i - 1][2], st[i - 1][3] }, new[] { st[i][1], st[i][2], st[i][3] }, u);
-                }
-            var l = st[st.Length - 1];
-            return new[] { l[1], l[2], l[3] };
-        }
-        static double[] Cat(double t, double[] c) => new[] { t, c[0], c[1], c[2] };
-
-        /// <summary>Adatta (minimi quadrati) il canale della rampa a una curva a*x^e+b, che è quel che sa fare l'effetto di trasferimento gamma.</summary>
-        static void FitGamma(string mode, int ch, out float amp, out float exp, out float off)
-        {
-            const int N = 33;
-            var y = new double[N];
-            for (int i = 0; i < N; i++) y[i] = L2S(Ramp(mode, i / (double)(N - 1))[ch]);
-            double best = double.MaxValue, ba = 1, bb = 0, be = 1;
-            for (double e = 0.2; e <= 6.0001; e += 0.05)
-            {
-                double sx = 0, sy = 0, sxx = 0, sxy = 0;
-                for (int i = 0; i < N; i++)
-                {
-                    double x = Math.Pow(i / (double)(N - 1), e);
-                    sx += x; sy += y[i]; sxx += x * x; sxy += x * y[i];
-                }
-                double den = N * sxx - sx * sx;
-                if (Math.Abs(den) < 1e-9) continue;
-                double a = (N * sxy - sx * sy) / den, b = (sy - a * sx) / N, err = 0;
-                for (int i = 0; i < N; i++)
-                {
-                    double x = Math.Pow(i / (double)(N - 1), e), d = a * x + b - y[i];
-                    err += d * d;
-                }
-                if (err < best) { best = err; ba = a; bb = b; be = e; }
-            }
-            amp = (float)ba; exp = (float)be; off = (float)bb;
-        }
-
-        // ------------------------------------------------------------------ fuoco ricolorabile (Win2D)
-
-        /// <summary>
-        /// Il fuoco ha un canale di densità (verde e alpha della sequenza di fotogrammi): lo si converte in "calore" e lo si colora con una rampa.
-        /// Catena: toglie la premoltiplicazione, calcola il calore, applica la rampa (una curva per canale), ripristina la premoltiplicazione.
-        /// </summary>
-        static CompositionEffectFactory FireFactory(Compositor c, string mode)
-        {
-            const float Peak = 0.9f, Cool = 0.9f;
-            var m = new Matrix5x4();
-            m.M21 = m.M22 = m.M23 = Cool * 0.956f;   // verde -> calore
-            m.M41 = m.M42 = m.M43 = Cool * 0.40f;    // alpha -> calore
-            m.M44 = 1;                                // l'alpha resta quella della sequenza
-            m.M51 = m.M52 = m.M53 = Peak - Cool;
-
-            float ra, re, ro, ga, ge, go, ba, be, bo;
-            FitGamma(mode, 0, out ra, out re, out ro);
-            FitGamma(mode, 1, out ga, out ge, out go);
-            FitGamma(mode, 2, out ba, out be, out bo);
-
-            var un = new UnPremultiplyEffect { Source = new CompositionEffectSourceParameter("src") };
-            var cm = new ColorMatrixEffect { Source = un, ColorMatrix = m, AlphaMode = CanvasAlphaMode.Straight, ClampOutput = true };
-            var gt = new GammaTransferEffect
-            {
-                Source = cm, ClampOutput = true, AlphaDisable = true,
-                RedAmplitude = ra, RedExponent = re, RedOffset = ro,
-                GreenAmplitude = ga, GreenExponent = ge, GreenOffset = go,
-                BlueAmplitude = ba, BlueExponent = be, BlueOffset = bo
-            };
-            var pm = new PremultiplyEffect { Source = gt };
-            return c.CreateEffectFactory(pm);
         }
 
         // ------------------------------------------------------------------ tavolozza dei bagliori e delle scintille
@@ -271,21 +176,8 @@ namespace GameShelf.Widget
         {
             const int Cols = 10, Rows = 6, FrW = 256, FrH = 192, Pad = 4, Nf = 60;
             const float Cw = FrW + 2 * Pad, Ch = FrH + 2 * Pad;
+            const float Crop = 0.1f, FwC = FrW * (1 - 2 * Crop), FhC = FrH * (1 - 2 * Crop); // si mostra solo la parte centrale del fotogramma: i bordi non si vedono
             int n = Math.Max(4, (int)Math.Round(9 * Area(w, h)));
-
-            // bordi morbidi dello sbuffo: la maschera è il fotogramma moltiplicato per un'ellisse sfumata
-            var radial = Radial(c, 0.5f, 0.5f, 0.5f, 0.5f, (0f, Col(1, 255, 255, 255)), (0.55f, Col(0.85, 255, 255, 255)), (1f, Col(0, 255, 255, 255)));
-            CompositionEffectFactory fac = null;
-            try
-            {
-                var ar = new ArithmeticCompositeEffect
-                {
-                    Source1 = new CompositionEffectSourceParameter("f"), Source2 = new CompositionEffectSourceParameter("r"),
-                    MultiplyAmount = 1, Source1Amount = 0, Source2Amount = 0, Offset = 0, ClampOutput = true
-                };
-                fac = c.CreateEffectFactory(ar);
-            }
-            catch { fac = null; }
 
             // istante di ogni fotogramma: il fumo si espande in fretta e poi rallenta
             var times = new float[Nf];
@@ -322,28 +214,17 @@ namespace GameShelf.Widget
 
                 // fotogramma (a scatti) usato come maschera
                 var fb = Surface(c, ref smokeSheet, "smoke_sheet.png");
-                fb.Scale = new Vector2(Cols * Cw / FrW, Rows * Ch / FrH);
+                fb.Scale = new Vector2(Cols * Cw / FwC, Rows * Ch / FhC);
                 int off = (i * 17) % Nf;
                 var vals = new Vector2[Nf];
                 for (int q = 0; q < Nf; q++)
                 {
                     int fr = (q + off) % Nf;
-                    vals[q] = new Vector2(-((fr % Cols) * Cw + Pad) / FrW * pw, -((fr / Cols) * Ch + Pad) / FrH * ph);
+                    vals[q] = new Vector2(-((fr % Cols) * Cw + Pad + Crop * FrW) / FwC * pw, -((fr / Cols) * Ch + Pad + Crop * FrH) / FhC * ph);
                 }
                 fb.StartAnimation("Offset", Flipbook(c, life, phase, times, vals));
 
                 CompositionBrush mask = fb;
-                if (fac != null)
-                {
-                    try
-                    {
-                        var eb = fac.CreateBrush();
-                        eb.SetSourceParameter("f", fb);
-                        eb.SetSourceParameter("r", radial);
-                        mask = eb;
-                    }
-                    catch { mask = fb; }
-                }
                 var mb = c.CreateMaskBrush();
                 mb.Source = cb;
                 mb.Mask = mask;
@@ -434,6 +315,39 @@ namespace GameShelf.Widget
             }
         }
 
+        /// <summary>Fiamme ricolorate: la sequenza di fotogrammi (griglia 8x5) fa da maschera a un colore sfumato dal basso verso l'alto.</summary>
+        static void FireTinted(Compositor c, ContainerVisual layer, float w, float h, float x, float y, float opacity, bool flip, double fps, int start, Pal P)
+        {
+            const int Fw = 256, Fh = 128, Cols = 8, Rows = 5, N = 40, Pad = 4;
+            const float Cw = Fw + 2 * Pad, Ch = Fh + 2 * Pad;
+            var holder = c.CreateContainerVisual();
+            holder.Size = new Vector2(w, h);
+            holder.Offset = new Vector3(x, y, 0);
+            holder.Clip = c.CreateInsetClip();
+            holder.Opacity = opacity;
+            if (flip) { holder.CenterPoint = new Vector3(w / 2, 0, 0); holder.Scale = new Vector3(-1, 1, 1); }
+
+            var fb = Surface(c, ref fireSheet, "fire_sheet.png");
+            fb.Scale = new Vector2(Cols * Cw / Fw, Rows * Ch / Fh);
+            var times = new float[N]; var vals = new Vector2[N];
+            for (int i = 0; i < N; i++)
+            {
+                int k = (i + start) % N;
+                times[i] = i / (float)N;
+                vals[i] = new Vector2(-((k % Cols) * Cw + Pad) / Fw * w, -((k / Cols) * Ch + Pad) / Fh * h);
+            }
+            fb.StartAnimation("Offset", Flipbook(c, N / fps, 0f, times, vals));
+
+            var mb = c.CreateMaskBrush();
+            mb.Source = VGradient(c, true, (0f, P.Hot), (0.35f, P.Mid), (0.8f, P.Red), (1f, P.Deep));
+            mb.Mask = fb;
+            var sp = c.CreateSpriteVisual();
+            sp.Size = new Vector2(w, h);
+            sp.Brush = mb;
+            holder.Children.InsertAtTop(sp);
+            layer.Children.InsertAtTop(holder);
+        }
+
         // ------------------------------------------------------------------ Brace
 
         static void Embers(Compositor c, ContainerVisual layer, float w, float h, FxOptions o)
@@ -447,9 +361,10 @@ namespace GameShelf.Widget
             Fill(c, layer, VGradient(c, true, (0f, WithA(P.Deep, 0.34)), (0.45f, WithA(MixC(P.Deep, Colors.Black, 0.25), 0.22)), (0.85f, WithA(MixC(P.Deep, Colors.Black, 0.6), 0)), (1f, WithA(P.Deep, 0))), 0, 0, w, h);
 
             // fumo: sbuffi con rampa soot (se la maschera non si può costruire resta il fumo a fotogrammi)
-            try { Puffs(c, layer, w, h, o); }
-            catch
+            try { Puffs(c, layer, w, h, o); Note("fumo: sbuffi ok"); }
+            catch (Exception ex)
             {
+                Fail("fumo (sbuffi)", ex);
                 Frames(c, layer, ref smokeSheet, "smoke_sheet.png", 256, 192, 10, 6, 60, w, h * 0.62f, 0, h * 0.38f, 0.85f, false, 8, 0);
                 Frames(c, layer, ref smokeSheet, "smoke_sheet.png", 256, 192, 10, 6, 60, w, h * 0.46f, 0, h * 0.54f, 0.55f, true, 9, 30);
             }
@@ -458,17 +373,20 @@ namespace GameShelf.Widget
             Fill(c, layer, Radial(c, 0.5f, 1f, 0.75f, 0.62f,
                 (0f, WithA(P.Hot, 0.46)), (0.3f, WithA(P.Mid, 0.30)), (0.58f, WithA(P.Red, 0.16)), (1f, WithA(P.Red, 0))), 0, 0, w, h);
 
-            // fuoco: due strati sfasati e specchiati, ricolorati dalla rampa; se Win2D non risponde, le fiamme originali
+            // fuoco: due strati sfasati e specchiati. Con la rampa "Fuoco" sono le fiamme originali; con le altre l'immagine fa da maschera
+            // a un colore sfumato dal basso (caldo) verso l'alto
             float fh = hb * 1.05f;
-            Func<CompositionSurfaceBrush, CompositionBrush> wrap = null;
-            try
+            bool tint = o.Fire != "fire";
+            if (tint)
             {
-                var fac = FireFactory(c, o.Fire);
-                wrap = sb => { var b = fac.CreateBrush(); b.SetSourceParameter("src", sb); return b; };
+                FireTinted(c, layer, w, fh * 1.2f, 0, h - fh * 1.2f + fh * 0.024f, 0.38f, true, 11, 20, P);
+                FireTinted(c, layer, w, fh, 0, h - fh + fh * 0.02f, 0.62f, false, 13, 0, P);
             }
-            catch { wrap = null; }
-            Frames(c, layer, ref fireSheet, "fire_sheet.png", 256, 128, 8, 5, 40, w, fh * 1.2f, 0, h - fh * 1.2f + fh * 0.024f, 0.38f, true, 11, 20, wrap);
-            Frames(c, layer, ref fireSheet, "fire_sheet.png", 256, 128, 8, 5, 40, w, fh, 0, h - fh + fh * 0.02f, 0.62f, false, 13, 0, wrap);
+            else
+            {
+                Frames(c, layer, ref fireSheet, "fire_sheet.png", 256, 128, 8, 5, 40, w, fh * 1.2f, 0, h - fh * 1.2f + fh * 0.024f, 0.38f, true, 11, 20);
+                Frames(c, layer, ref fireSheet, "fire_sheet.png", 256, 128, 8, 5, 40, w, fh, 0, h - fh + fh * 0.02f, 0.62f, false, 13, 0);
+            }
 
             // puntini che salgono piano (distribuzione a bassa discrepanza), uno ogni tanto più grande e fievole
             var glow = Radial(c, 0.5f, 0.5f, 0.5f, 0.5f,
@@ -681,34 +599,5 @@ namespace GameShelf.Widget
             return r;
         }
 
-        // ------------------------------------------------------------------ tono filmico
-
-        /// <summary>
-        /// Tono filmico (curva ACES) con esposizione: una curva a potenza sui colori già disegnati sotto lo strato (copertina ed effetto).
-        /// ACES è approssimata da una sola curva a potenza (amp 1,084, esponente 0,8, offset -0,109 a esposizione 0,86);
-        /// l'esposizione moltiplica l'ingresso, e per una potenza equivale a scalare l'ampiezza.
-        /// </summary>
-        static SpriteVisual ToneLayer(Compositor c, float w, float h, int exposure)
-        {
-            try
-            {
-                double m = Math.Max(0.3, Math.Min(2.0, exposure / 86.0));
-                float amp = (float)(1.084 * Math.Pow(m, 0.8));
-                var gt = new GammaTransferEffect
-                {
-                    Source = new CompositionEffectSourceParameter("backdrop"), ClampOutput = true, AlphaDisable = true,
-                    RedAmplitude = amp, RedExponent = 0.8f, RedOffset = -0.109f,
-                    GreenAmplitude = amp, GreenExponent = 0.8f, GreenOffset = -0.109f,
-                    BlueAmplitude = amp, BlueExponent = 0.8f, BlueOffset = -0.109f
-                };
-                var b = c.CreateEffectFactory(gt).CreateBrush();
-                b.SetSourceParameter("backdrop", c.CreateBackdropBrush());
-                var sv = c.CreateSpriteVisual();
-                sv.Brush = b;
-                sv.Size = new Vector2(w, h);
-                return sv;
-            }
-            catch { return null; }
-        }
     }
 }

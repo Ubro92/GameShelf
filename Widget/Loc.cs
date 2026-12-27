@@ -355,8 +355,6 @@ namespace GameShelf.Widget
             { "Spaziatura colonne", "Column spacing" },
             { "Spaziatura righe", "Row spacing" },
             { "Intensità", "Intensity" },
-            { "Esposizione", "Exposure" },
-            { "Tono filmico", "Filmic tone" },
             { "Colore fiamme", "Flame color" },
             { "Colore fumo", "Smoke color" },
             { "Fuoco", "Fire" },
