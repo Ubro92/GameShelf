@@ -55,6 +55,7 @@ namespace GameShelf.Widget
     static partial class Effects
     {
         static FxOptions Opt = new FxOptions();
+        static Windows.UI.Xaml.Media.LoadedImageSurface puffSheet;
 
         // messaggi sulla riuscita o sul fallimento delle parti nuove della Brace: finiscono nella Diagnostica del widget
         static readonly System.Collections.Generic.List<string> Notes = new System.Collections.Generic.List<string>();
@@ -176,7 +177,7 @@ namespace GameShelf.Widget
         {
             const int Cols = 10, Rows = 6, FrW = 256, FrH = 192, Pad = 4, Nf = 60;
             const float Cw = FrW + 2 * Pad, Ch = FrH + 2 * Pad;
-            const float Crop = 0.1f, FwC = FrW * (1 - 2 * Crop), FhC = FrH * (1 - 2 * Crop); // si mostra solo la parte centrale del fotogramma: i bordi non si vedono
+            const float Crop = 0f, FwC = FrW * (1 - 2 * Crop), FhC = FrH * (1 - 2 * Crop); // si mostra solo la parte centrale del fotogramma: i bordi non si vedono
             int n = Math.Max(4, (int)Math.Round(9 * Area(w, h)));
 
             // istante di ogni fotogramma: il fumo si espande in fretta e poi rallenta
@@ -213,7 +214,7 @@ namespace GameShelf.Widget
                 cb.StartAnimation("Color", ca);
 
                 // fotogramma (a scatti) usato come maschera
-                var fb = Surface(c, ref smokeSheet, "smoke_sheet.png");
+                var fb = Surface(c, ref puffSheet, "smoke_puff_sheet.png"); // bordi già sfumati nell'immagine
                 fb.Scale = new Vector2(Cols * Cw / FwC, Rows * Ch / FhC);
                 int off = (i * 17) % Nf;
                 var vals = new Vector2[Nf];
